@@ -8,7 +8,7 @@ We need structured extraction and email drafting at no cost, and certificates co
 
 ## Decision
 
-Use Groq for the app and the evals, behind one LLM interface. Groq [does not retain inference data by default](https://console.groq.com/docs/your-data), and its services agreement bars training on it without permission. Some of its models support strict JSON schemas.
+Use Groq for the app and the evals, behind one LLM interface. Groq [does not retain inference data by default](https://console.groq.com/docs/your-data), but may log it for up to 30 days to investigate errors or abuse. Its Zero Data Retention setting stops that and must be turned on. Also, its services agreement bars training on it without permission. Some of its models support strict JSON schemas.
 
 ## Alternatives
 

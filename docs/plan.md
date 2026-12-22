@@ -1,6 +1,6 @@
 # Delivery plan
 
-One phase at a time, stopping for approval at the end of each. Phases 0 and 1 are released together as `v0.1.0`, because Phase 0 has nothing to show on its own. Phases 2 to 5 are split into pull requests when they start.
+One phase at a time, stopping for approval at the end of each. Phases 0 and 1 are released together as `v0.1.0`, because Phase 0 has nothing to show on its own. Phases 3 to 5 are split into pull requests when they start.
 
 ## Phase 0: Foundation
 
@@ -37,6 +37,15 @@ Extraction and findings are hardcoded. There is no UI, and no API endpoint for c
 Synthetic data, extraction with evidence, the rules engine, LLM-written email drafts and evals. Measure memory again, because PDF handling adds to it. Start with a small trial of extraction quality within Groq's free token limit, the largest risk Phase 1 does not cover.
 
 **Done when** one command runs the evals and saves accuracy per field.
+
+| Status | Branch | Delivers |
+|---|---|---|
+| Planned | `feat/extraction-trial` | Synthetic PDFs, PDF reading, evidence checks, Groq adapter, a measured trial and a model decision |
+| Planned | `feat/certificate-extraction` | Extraction in the workflow, file storage, `extracted_fields`, recorded responses for CI |
+| Planned | `feat/requirement-rules` | Requirements stored per organization, all eight rules, a `needs_review` status |
+| Planned | `feat/drafts-and-evals` | LLM-written drafts, about 30 PDFs with a held-out set, one eval command, changelog |
+
+Correcting fields arrives in Phase 3. Until then, a run that needs review stops at `needs_review` and cannot continue.
 
 ## Phase 3: Review experience
 
