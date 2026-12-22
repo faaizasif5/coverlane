@@ -53,4 +53,12 @@ def create_tenant(admin: psycopg.Connection, name: str) -> Tenant:
         organization_id,
         check_run_id,
     )
+    insert(
+        """
+        INSERT INTO app.jobs (organization_id, check_run_id, status)
+        VALUES (%s, %s, 'completed') RETURNING id
+        """,
+        organization_id,
+        check_run_id,
+    )
     return Tenant(organization_id, vendor_id, certificate_id, check_run_id)

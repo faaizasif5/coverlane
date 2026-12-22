@@ -6,6 +6,10 @@ import psycopg
 import pytest
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
+from psycopg_pool import ConnectionPool
+from tenants import Tenant, create_tenant
+
+from coverlane.infrastructure.database import create_pool
 
 TEST_DATABASE = "coverlane_test"
 SUPABASE_FOLDER = Path(__file__).parents[3] / "supabase"
@@ -46,3 +50,14 @@ def api_url(admin_url: str) -> str:
 @pytest.fixture(scope="session")
 def worker_url(admin_url: str) -> str:
     return make_conninfo(admin_url, user="coverlane_worker", password="local-worker")  # noqa: S106
+
+
+@pytest.fixture
+def worker_pool(worker_url: str) -> Iterator[ConnectionPool]:
+    with create_pool(worker_url, max_size=5) as pool:
+        yield pool
+
+
+@pytest.fixture
+def tenant(admin: psycopg.Connection) -> Tenant:
+    return create_tenant(admin, "Example Construction")

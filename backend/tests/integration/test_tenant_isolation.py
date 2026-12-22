@@ -7,11 +7,13 @@ import pytest
 from psycopg import errors, sql
 from psycopg_pool import ConnectionPool
 from tenants import Tenant, create_tenant
-from test_schema import API, TABLE_GRANTS, UPDATABLE_COLUMNS
+from test_schema import API, TABLE_GRANTS, UPDATABLE_COLUMNS, WORKER
 
 from coverlane.infrastructure.database import create_pool, organization_transaction
 
 READABLE = sorted((role, table) for role, table, action in TABLE_GRANTS if action == "SELECT")
+# The worker claims jobs before it knows the organization, so test_jobs.py covers that case.
+HIDDEN_WITHOUT_ORGANIZATION = [item for item in READABLE if item != (WORKER, "jobs")]
 INSERTABLE = sorted((role, table) for role, table, action in TABLE_GRANTS if action == "INSERT")
 
 
@@ -60,7 +62,7 @@ def test_only_the_current_organizations_rows_are_visible(
             assert connection.execute(query).fetchall() == [(tenant.organization_id,)]
 
 
-@pytest.mark.parametrize(("role", "table"), READABLE)
+@pytest.mark.parametrize(("role", "table"), HIDDEN_WITHOUT_ORGANIZATION)
 @pytest.mark.usefixtures("theirs")
 def test_a_reused_connection_without_an_organization_sees_nothing(
     pools: dict[str, ConnectionPool], ours: Tenant, role: str, table: str

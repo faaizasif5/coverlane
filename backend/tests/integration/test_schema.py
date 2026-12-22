@@ -14,11 +14,19 @@ TABLE_GRANTS = {
     (API, "check_runs", "SELECT"),
     (API, "check_runs", "INSERT"),
     (API, "audit_events", "INSERT"),
+    (API, "jobs", "INSERT"),
     (WORKER, "check_runs", "SELECT"),
+    (WORKER, "jobs", "SELECT"),
     (WORKER, "audit_events", "INSERT"),
 }
 UPDATABLE_COLUMNS = {
     (WORKER, "check_runs", "status"),
+    (WORKER, "jobs", "status"),
+    (WORKER, "jobs", "attempts"),
+    (WORKER, "jobs", "available_at"),
+    (WORKER, "jobs", "lease_owner"),
+    (WORKER, "jobs", "lease_token"),
+    (WORKER, "jobs", "lease_expires_at"),
 }
 
 
