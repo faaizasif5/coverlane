@@ -10,6 +10,7 @@ from typing import cast
 
 import pytest
 from pdfplumber.page import Page
+from pdfplumber.utils.exceptions import PdfminerException
 from PIL import Image
 from reportlab.lib.pdfencrypt import StandardEncryption
 from reportlab.pdfgen.canvas import Canvas
@@ -117,6 +118,19 @@ def test_nul_characters_are_removed() -> None:
     (line,) = pdf_text._lines_of_words(cast(Page, page))  # pyright: ignore[reportPrivateUsage]
 
     assert [found.text for found in line] == ["Roofing"]
+
+
+@pytest.mark.parametrize("error", [MemoryError(), SystemError("returned NULL")])
+def test_running_out_of_memory_is_too_complex(
+    monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    def fail(_: object) -> None:
+        raise PdfminerException(error)
+
+    monkeypatch.setattr(pdf_text, "_lines_of_words", fail)
+
+    with pytest.raises(UnsupportedPdfError, match="too_complex"):
+        read_pdf(pdf(write))
 
 
 def test_text_off_the_page_is_ignored() -> None:
