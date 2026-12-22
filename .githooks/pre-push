@@ -1,0 +1,10 @@
+#!/bin/sh
+# main and dev change only through pull requests.
+while read -r _ _ remote_ref _; do
+  case "$remote_ref" in
+    refs/heads/main | refs/heads/dev)
+      echo "Push blocked: '${remote_ref#refs/heads/}' changes only through pull requests." >&2
+      exit 1
+      ;;
+  esac
+done

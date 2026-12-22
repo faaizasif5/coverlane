@@ -1,0 +1,110 @@
+from dataclasses import dataclass
+from datetime import date
+from uuid import UUID, uuid4
+
+import psycopg
+
+from coverlane.application.audit import SYSTEM, record_event
+from coverlane.application.jobs import ClaimedJob, enqueue_job, require_lease
+
+
+class VendorNotFoundError(Exception):
+    """The vendor does not exist in this organization."""
+
+
+class PreviousRunNotFoundError(Exception):
+    """This vendor has no such run in this organization."""
+
+
+@dataclass(frozen=True)
+class NewCheck:
+    vendor_id: UUID
+    storage_path: str
+    sha256: str
+    as_of: date
+    actor: str
+    # The run whose certificate this one corrects.
+    previous_run_id: UUID | None = None
+
+
+def start_check(connection: psycopg.Connection, organization_id: UUID, check: NewCheck) -> UUID:
+    """Save a certificate and queue its check, in the caller's transaction."""
+    supersedes_id = _earlier_certificate(connection, organization_id, check)
+    certificate_id = uuid4()
+    certificate = connection.execute(
+        """
+        INSERT INTO app.certificates
+          (id, organization_id, vendor_id, storage_path, sha256, supersedes_id)
+        SELECT %s, organization_id, id, %s, %s, %s FROM app.vendors
+        WHERE organization_id = %s AND id = %s
+        """,
+        [
+            certificate_id,
+            check.storage_path,
+            check.sha256,
+            supersedes_id,
+            organization_id,
+            check.vendor_id,
+        ],
+    )
+    if certificate.rowcount == 0:
+        raise VendorNotFoundError
+
+    check_run_id = uuid4()
+    connection.execute(
+        """
+        INSERT INTO app.check_runs (id, organization_id, certificate_id, as_of, previous_run_id)
+        VALUES (%s, %s, %s, %s, %s)
+        """,
+        [check_run_id, organization_id, certificate_id, check.as_of, check.previous_run_id],
+    )
+    enqueue_job(connection, organization_id, check_run_id)
+    record_event(
+        connection, organization_id, check_run_id, actor=check.actor, action="check_started"
+    )
+    return check_run_id
+
+
+def _earlier_certificate(
+    connection: psycopg.Connection, organization_id: UUID, check: NewCheck
+) -> UUID | None:
+    if check.previous_run_id is None:
+        return None
+    certificate = connection.execute(
+        """
+        SELECT certificate.id FROM app.check_runs AS run
+        JOIN app.certificates AS certificate
+          ON certificate.organization_id = run.organization_id
+          AND certificate.id = run.certificate_id
+        WHERE run.organization_id = %s AND run.id = %s AND certificate.vendor_id = %s
+        """,
+        [organization_id, check.previous_run_id, check.vendor_id],
+    ).fetchone()
+    if certificate is None:
+        raise PreviousRunNotFoundError
+    return certificate[0]
+
+
+def finish_check(connection: psycopg.Connection, job: ClaimedJob) -> None:
+    """Mark the job's run as completed. Safe to repeat."""
+    _leave_queue(connection, job, status="completed", action="check_completed")
+
+
+def request_approval(connection: psycopg.Connection, job: ClaimedJob) -> None:
+    """Mark the job's run as waiting for a person's decision. Safe to repeat."""
+    _leave_queue(connection, job, status="awaiting_approval", action="approval_requested")
+
+
+def _leave_queue(
+    connection: psycopg.Connection, job: ClaimedJob, *, status: str, action: str
+) -> None:
+    require_lease(connection, job)
+    run = connection.execute(
+        """
+        UPDATE app.check_runs SET status = %s
+        WHERE organization_id = %s AND id = %s AND status = 'queued'
+        """,
+        [status, job.organization_id, job.check_run_id],
+    )
+    if run.rowcount > 0:
+        record_event(connection, job.organization_id, job.check_run_id, actor=SYSTEM, action=action)

@@ -1,0 +1,109 @@
+"""Creates organizations that have one row in every table."""
+
+from dataclasses import dataclass
+from typing import LiteralString
+from uuid import UUID
+
+import psycopg
+
+
+@dataclass(frozen=True)
+class Tenant:
+    organization_id: UUID
+    vendor_id: UUID
+    certificate_id: UUID
+    check_run_id: UUID
+
+
+def create_tenant(admin: psycopg.Connection, name: str) -> Tenant:
+    def insert(query: LiteralString, *values: object) -> UUID:
+        row = admin.execute(query, values).fetchone()
+        assert row is not None
+        return row[0]
+
+    organization_id = insert("INSERT INTO app.organizations (name) VALUES (%s) RETURNING id", name)
+    vendor_id = insert(
+        """
+        INSERT INTO app.vendors (organization_id, name, contact_email)
+        VALUES (%s, 'Example Roofing', 'office@example.com') RETURNING id
+        """,
+        organization_id,
+    )
+    certificate_id = insert(
+        """
+        INSERT INTO app.certificates (organization_id, vendor_id, storage_path, sha256)
+        VALUES (%s, %s, 'samples/one.pdf', repeat('a', 64)) RETURNING id
+        """,
+        organization_id,
+        vendor_id,
+    )
+    check_run_id = insert(
+        """
+        INSERT INTO app.check_runs (organization_id, certificate_id, as_of)
+        VALUES (%s, %s, '2027-01-15') RETURNING id
+        """,
+        organization_id,
+        certificate_id,
+    )
+    insert(
+        """
+        INSERT INTO app.findings (organization_id, check_run_id, rule, outcome, reason)
+        VALUES (%s, %s, 'example_rule', 'issue', 'Example reason') RETURNING id
+        """,
+        organization_id,
+        check_run_id,
+    )
+    email_draft_id = insert(
+        """
+        INSERT INTO app.email_drafts
+          (organization_id, check_run_id, version, recipient, subject, body)
+        VALUES (%s, %s, 1, 'office@example.com', 'Example subject', 'Example body') RETURNING id
+        """,
+        organization_id,
+        check_run_id,
+    )
+    approval_id = insert(
+        """
+        INSERT INTO app.approvals
+          (organization_id, check_run_id, email_draft_id, decision, decided_by)
+        VALUES (%s, %s, %s, 'approved', 'test') RETURNING id
+        """,
+        organization_id,
+        check_run_id,
+        email_draft_id,
+    )
+    insert(
+        """
+        INSERT INTO app.outbox_emails (organization_id, approval_id, idempotency_key)
+        VALUES (%s, %s, %s) RETURNING id
+        """,
+        organization_id,
+        approval_id,
+        f"approval-{approval_id}",
+    )
+    insert(
+        """
+        INSERT INTO app.inbox_messages
+          (organization_id, idempotency_key, recipient, subject, body)
+        VALUES (%s, %s, 'office@example.com', 'Example subject', 'Example body') RETURNING id
+        """,
+        organization_id,
+        f"approval-{approval_id}",
+    )
+    insert(
+        """
+        INSERT INTO app.audit_events (organization_id, check_run_id, actor, action)
+        VALUES (%s, %s, 'test', 'created') RETURNING id
+        """,
+        organization_id,
+        check_run_id,
+    )
+    insert(
+        """
+        INSERT INTO app.jobs (organization_id, check_run_id, status)
+        VALUES (%s, %s, 'completed') RETURNING id
+        """,
+        organization_id,
+        check_run_id,
+    )
+    return Tenant(organization_id, vendor_id, certificate_id, check_run_id)

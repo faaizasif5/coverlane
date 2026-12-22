@@ -1,0 +1,59 @@
+# Coverlane
+
+Checks subcontractors' insurance certificates and drafts follow-up emails for a person to approve.
+
+- Scope and rules that must hold: `docs/spec.md`. If a request conflicts with it, say so before building.
+- Order of work and current status: `docs/plan.md`
+- Why things are the way they are: `docs/adr/`
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `pnpm dev` | Start Postgres, apply migrations, and run the API, worker and web app. Needs Docker. |
+| `pnpm check` | Every check CI runs except secret scanning and API type drift. Needs Postgres running. |
+| `pnpm api:types` | Regenerate the web app's API types. Run after any API change and commit the result. |
+| `pnpm exec supabase db start` | Start only Postgres |
+| `cd backend && uv run pytest tests/unit` | Fast backend tests, no Postgres |
+
+Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node is version 24.
+
+## Working rules
+
+1. **Explore, then plan.** For anything non-trivial, show a plan with files, tests and risks, and wait for approval.
+2. **Branch** from an up-to-date `dev` as `type/short-description`. Every pull request targets `dev`, except the release one: use `gh pr create --base dev`, because GitHub's default branch is `main`.
+3. **Test first.** Write a failing test, make it pass, then tidy up. Never weaken, skip or delete a test to make it pass.
+4. **Verify** with `pnpm check`. For UI changes, also run the app and look at it. Show real output before saying something works.
+5. **Review** before opening a pull request: `git diff dev...HEAD > .claude/review.diff`, then ask the `reviewer` agent to compare it with the spec. Fix gaps in correctness, security or requirements. Skip style.
+6. **Open the pull request and stop.** The owner reviews and merges. Never merge.
+
+- Commits follow Conventional Commits. Each is one logical change that passes the checks.
+- Never add Claude attribution or co-author lines to commits or pull requests.
+- Work on one phase at a time and stop at the end of it.
+- After two failed attempts at the same problem, stop, explain what is known and suggest another approach.
+- Never invent metrics. Mark unmeasured numbers as TBD.
+- Record significant decisions as short ADRs, and keep `docs/plan.md` current.
+- Ask before adding anything that could cost money, or a dependency whose license `pnpm check:licenses` rejects.
+- Check current official docs before using LangGraph, Supabase or LLM SDK APIs. They change often.
+
+## Decisions that are easy to undo by accident
+
+- **TypeScript stays on 5 and ESLint on 9.** `openapi-typescript` and the React lint plugin do not support newer versions yet.
+- **`pnpm dev` reloads the API with `watchfiles`, not `uvicorn --reload`.** On Windows, Uvicorn's reload sends Ctrl+C to the whole console and stops the web app too.
+- **`pnpm dev` starts the worker as `coverlane-worker`, not `python -m`.** Under `watchfiles` on Windows, `python` resolves to one without our packages.
+- **The backend is synchronous** (ADR 1). Do not add async database code.
+- **The API and worker connect as separate restricted roles,** never as `postgres` or the Supabase service role, which can bypass row-level security (ADR 4).
+- **There is no API endpoint for checks until Phase 3.** Without a login, it would have to trust an organization ID from the caller.
+- **Every write made for a job calls `require_lease()` first,** in the same transaction. Otherwise a worker that lost its lease could overwrite newer work.
+- **A workflow node can run more than once.** Keep each side effect in its own node with an idempotency key (ADRs 3 and 5).
+- **Workflow nodes use the database only inside `_step()`.** LangGraph saves the text of a node's error, which could contain customer data.
+- **Decisions are read from `approvals`, not passed to LangGraph** with `Command(resume=...)` (ADR 3).
+
+## Gotchas
+
+- `supabase db start` applies migrations only to a new database. `pnpm dev` also runs `supabase db push --include-seed` for existing ones.
+- Backend tests build their own `coverlane_test` database from the migrations, so a running worker cannot take their jobs. Two runs at once clash unless one sets a different `TEST_DATABASE`.
+- Starlette's test client uses `httpx2`, not `httpx`.
+- The shadcn CLI fails under pnpm (seen with 4.24). Copy component source from its registry: `https://ui.shadcn.com/r/styles/new-york-v4/<name>.json`.
+- Git hooks block commits and pushes to `main` and `dev`. Do not bypass them with `--no-verify`.
+- `.env` is never read or printed. Add new settings to `.env.example` and `settings.py`.
