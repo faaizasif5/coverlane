@@ -18,6 +18,8 @@
     "check:api-tests": "cd backend && uv run pytest",
     "check:web-lint": "pnpm --filter frontend run lint && pnpm --filter frontend run format:check",
     "check:web-build": "pnpm --filter frontend run typecheck && pnpm --filter frontend run build",
+    "check:tooling": "node --test \"scripts/*.test.mjs\"",
+    "check:licenses": "node scripts/check-licenses.mjs",
     "api:types": "cd backend && uv run --env-file ../.env.example python scripts/export_openapi.py openapi.json && cd ../frontend && pnpm exec openapi-typescript ../backend/openapi.json --output src/lib/api/schema.d.ts"
   },
   "devDependencies": {
