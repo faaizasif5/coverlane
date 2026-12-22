@@ -26,6 +26,19 @@ def add_run(
     return row[0]
 
 
+def add_decision(
+    admin: psycopg.Connection, tenant: Tenant, run_id: UUID, draft_id: UUID, decision: str
+) -> None:
+    admin.execute(
+        """
+        INSERT INTO app.approvals
+          (organization_id, check_run_id, email_draft_id, decision, decided_by)
+        VALUES (%s, %s, %s, %s, 'Sam')
+        """,
+        [tenant.organization_id, run_id, draft_id, decision],
+    )
+
+
 def add_job(admin: psycopg.Connection, tenant: Tenant, run_id: UUID) -> None:
     admin.execute(
         "INSERT INTO app.jobs (organization_id, check_run_id) VALUES (%s, %s)",
@@ -67,6 +80,31 @@ def outcomes(admin: psycopg.Connection, run_id: UUID) -> list[object]:
 
 def drafts(admin: psycopg.Connection, run_id: UUID) -> list[object]:
     return read(admin, "SELECT id FROM app.email_drafts WHERE check_run_id = %s", run_id)
+
+
+def outbox(admin: psycopg.Connection, run_id: UUID) -> list[object]:
+    return read(
+        admin,
+        """
+        SELECT outbox.status FROM app.outbox_emails AS outbox
+        JOIN app.approvals AS approval ON approval.id = outbox.approval_id
+        WHERE approval.check_run_id = %s
+        """,
+        run_id,
+    )
+
+
+def inbox(admin: psycopg.Connection, run_id: UUID) -> list[object]:
+    """Return the recipients of the messages the fake provider accepted for this run."""
+    return read(
+        admin,
+        """
+        SELECT message.recipient FROM app.inbox_messages AS message
+        JOIN app.approvals AS approval ON message.idempotency_key = 'approval-' || approval.id
+        WHERE approval.check_run_id = %s
+        """,
+        run_id,
+    )
 
 
 def decisions(admin: psycopg.Connection, run_id: UUID) -> list[object]:
