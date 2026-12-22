@@ -1,0 +1,198 @@
+# Coverlane specification
+
+> Catch insurance gaps before work starts.
+
+This is the agreed scope. Change it through a pull request. Decisions and their reasons are in [`adr/`](adr/); the order of work is in [`plan.md`](plan.md).
+
+## 1. Goal
+
+General contractors must confirm that each subcontractor has valid insurance before work starts. Many do this by reading PDF certificates and chasing corrections by email. Coverlane extracts the certificate, checks it against the organization's requirements, and drafts the follow-up email for a person to approve.
+
+It is a portfolio project showing production-grade agent engineering. Constraints:
+
+- The budget is $0: free tiers and open-source tools only.
+- The code should be easy to follow, well tested and free of unnecessary cleverness.
+- The name, tagline and logo live in one config source.
+
+## 2. Core workflow
+
+1. The user uploads a certificate PDF or picks a sample.
+2. Extract the fields, each with the page and bounding box it came from.
+3. Check the fields against the organization's requirements in deterministic code. The LLM never decides whether a rule passes.
+4. If any result is `needs_review`, pause for a person to confirm or correct the fields behind it, even if other rules found issues. Then run the rules again.
+5. If there are issues, an LLM drafts an email asking the vendor for a fix.
+6. Pause for a person to approve, edit or reject the draft.
+7. On approval, send it to a fake in-app inbox.
+8. When a corrected certificate arrives, start a new check linked to the earlier one.
+9. After a crash at any point, resume without repeating a completed side effect.
+
+```
+Upload -> API: save certificate + run + job in one transaction
+                       |
+                 Postgres queue -> worker runs the graph
+                       v
+load -> extract -> verify evidence -> evaluate rules
+                       |
+      +----------------+-----------------+
+ needs review        issues          no issues
+      v                 v                v
+ PAUSE: fix fields   draft email       finish
+      +-> rules again   v
+                     PAUSE: approval -- reject -> finish
+                        | approve (exact draft version)
+                        v
+                     write outbox -> send with key -> mark sent -> finish
+```
+
+## 3. Stack
+
+| Area | Choice |
+|---|---|
+| Backend | Python, FastAPI, Pydantic, LangGraph with the Postgres checkpointer |
+| Frontend | Next.js, TypeScript, Tailwind, shadcn/ui |
+| Database, auth, files | Supabase |
+| LLM | Groq, behind one interface |
+| Live updates | Server-sent events |
+| PDF text and coordinates | pdfplumber |
+| Quality | Ruff, Pyright (strict), import-linter, pytest, ESLint, Prettier, `tsc`, Playwright, GitHub Actions |
+
+Dependencies are pinned with lockfiles. Check the license of each significant dependency and avoid AGPL libraries. Check current official docs before using LangGraph, Supabase or LLM SDK APIs.
+
+## 4. Architecture
+
+A modular monolith: one backend codebase with two entry points, an API and a worker. No microservices and no multi-agent design. Dependencies point inward:
+
+- **domain**: entities and the rules engine. Pure Python, with no framework, database or LLM imports.
+- **application**: use cases and the interfaces they need.
+- **workflow**: the LangGraph graph. Nodes stay thin and call use cases.
+- **infrastructure**: Postgres, storage, LLM and email adapters.
+- **api** and **worker**: validate input and call use cases.
+
+Interfaces exist only for what we expect to swap or must fake in tests: LLM, email and storage.
+
+### Rules that must hold
+
+1. **Multi-tenant from day one.** Every tenant-owned table has `organization_id`. The backend and row-level security both enforce isolation. Every access path has documented protection, and tests prove one organization cannot read another's data.
+2. **Checkpoints are customer data.** Checkpoint tables are never exposed through a public API.
+3. **Requirements are data**, stored per organization.
+4. **Runs happen in the worker** through a Postgres-backed queue, never inside a web request.
+5. **Side effects are safe to retry.** An approval or correction and the job that resumes the run are saved in one transaction. Side effects sit in their own node after approval and use an outbox with a unique idempotency key per approved email.
+6. **The hard case is covered.** A crash after sending but before saving must not send twice. The fake inbox enforces the key.
+7. **Everything important is audited**: each finding, edit, approval and send, with who and when.
+8. **Demo features are switchable.** Guest mode and fault injection sit behind config flags that default to off.
+9. **Documents are untrusted.** Text inside a PDF is data, never instructions. Prompt injection is tested.
+
+### Data model
+
+Every table except `organizations` has `organization_id`. Composite foreign keys stop a row from pointing at another organization's data.
+
+| Table | Purpose and key constraints |
+|---|---|
+| `organizations` | Name, `is_demo`, `expires_at` |
+| `organization_members` | Links a user to an organization |
+| `requirement_sets` | Versioned limits and flags; each run records the version used |
+| `vendors` | Name and contact email |
+| `certificates` | Storage path, SHA-256, `supersedes_id` |
+| `check_runs` | Status, `as_of`, `previous_run_id`; its ID is the LangGraph thread ID |
+| `extracted_fields` | Value, status, page, box, quote, source (LLM or human) |
+| `findings` | Outcome, reason, evidence; unique per run and rule |
+| `email_drafts` | Versioned text; unique per run and version |
+| `approvals` | Decision, person, exact draft; one per run |
+| `outbox_emails` | Unique `approval_id` and unique idempotency key |
+| `inbox_messages` | The fake provider's own store; unique idempotency key |
+| `jobs` | Status, attempts, lease owner, lease expiry and token |
+| `audit_events` | Append-only: actor, action, time |
+
+## 5. Code quality
+
+- Clear names, small focused functions, and types on every public boundary.
+- Validate input at the edges and keep the core free of defensive clutter.
+- Typed domain errors, mapped to consistent API error responses. Never swallow an exception.
+- Timeouts on every external call. Retry only failures that are safe to retry.
+- Structured logs with run and organization IDs. Never log document contents, secrets or personal data.
+- Database changes only through reviewed migrations.
+- Settings loaded and validated in one place, failing fast at startup.
+- Frontend API types generated from the OpenAPI schema.
+- Comments explain why, not what.
+- No dead or commented-out code, vague `utils` files, or TODOs without an issue.
+- No abstraction without a current use.
+
+### Testing
+
+| Level | Covers |
+|---|---|
+| Unit | Rules engine and domain logic, including edge cases |
+| Integration | Real Postgres for repositories, queue, outbox, RLS and checkpoints |
+| Recovery | Kill a real worker process and prove that it resumes |
+| End to end | One Playwright test of the full workflow |
+| Evals | Extraction accuracy per field, run separately |
+
+Test behavior, not implementation details. Never weaken, skip or delete a test to make it pass. CI uses recorded LLM responses and never calls a live LLM.
+
+## 6. Extraction and rules
+
+Fields: insured name, certificate holder, insurers, policy numbers, effective and expiry dates, general liability limits, auto limit, workers' compensation, umbrella limit, additional insured, waiver of subrogation.
+
+- Each field has a value, evidence location and status: `found`, `missing` or `unclear`.
+- The LLM returns a value, a quote and a line number, never coordinates. Our code finds the quote at that line, computes the box, and parses the value from the quote itself. If the quote is not there, or its value differs from the LLM's, the field is `unclear`.
+- Unclear values go to a person. A missing value is never guessed, and the reviewer sees that `missing` is the LLM's unverified claim.
+- After a person confirms a field, including confirming that it is missing, its rules must return `pass` or `issue`, so a run cannot loop in review.
+- PDFs need a text layer. Scans get a clear "not supported yet" message.
+
+### Rules
+
+1. General liability is present and in force
+2. General liability per-occurrence limit meets the minimum
+3. General liability aggregate limit meets the minimum
+4. Workers' compensation is present and in force
+5. Auto liability is present, in force and meets the minimum
+6. Insured name matches the vendor
+7. Certificate holder matches the organization
+8. Additional insured is indicated when required
+
+Each returns `pass`, `issue` or `needs_review`, plus a reason and evidence. Rules take an explicit `as_of` date. A policy is in force when its effective date is on or before `as_of` and its expiry date is on or after it. "Expiring" is calculated when viewed, because a passing certificate can expire later. Default limits are sample settings, not advice.
+
+**Wording:** say "issues found" or "no issues found, please review". Never say a vendor is safe, covered or guaranteed compliant. A certificate alone does not prove coverage.
+
+### Test data
+
+- About 30 synthetic PDFs with ground-truth JSON, using invented companies and policy numbers.
+- Our own layouts with equivalent fields. Do not copy the ACORD form, logo or wording.
+- Several layouts, covering expired, low-limit, missing, conflicting, wrong-name and prompt-injection cases.
+- A held-out set that is never used to tune prompts.
+- Results are labeled as synthetic everywhere. They do not prove accuracy on real certificates.
+
+## 7. Product
+
+| Screen | Content |
+|---|---|
+| Landing page | "Try the demo" and "Sign up" |
+| Dashboard | Vendors with issues, expiring, or no issues found |
+| Vendor page | Certificates, issues and history |
+| Review screen | Document with highlighted evidence on the left, findings on the right, email approval below |
+| Agent run page | Live steps and a "Break it" panel |
+| Settings | Editable requirements |
+
+**Accounts.** Google sign-in and guest mode at launch. Email signup is built but switched off until SMTP is configured, because Supabase's built-in email reaches only the project team.
+
+**Guest mode.** "Try the demo" opens an isolated temporary workspace with sample data and no signup. Guests use samples only. Signed-in users can upload, with a notice not to upload real certificates and a limit on runs.
+
+**LLM quota.** Sample results are cached and clearly labeled as cached. When the quota runs out, uploads show a "try again later" state.
+
+**Break it panel.** A tool timeout, corrupted LLM output, an email that sends but times out, and a mid-run crash. In the hosted demo a fault aborts only that visitor's run, never the shared worker.
+
+**Design.** Calm and professional, one accent color, consistent spacing, accessible, responsive, with real loading, empty and error states. No fake testimonials, customer logos or usage numbers.
+
+**Out of scope:** billing, team invites, roles, admin panel, real email, scheduled reminders, scanned documents, other certificate types, endorsement analysis, multi-agent, mobile app.
+
+## 8. Git workflow
+
+- `dev` is the integration branch. Every change starts from an up-to-date `dev` on a short-lived branch named `type/short-description` and returns to `dev` through a pull request. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`.
+- `main` holds finished phases and always works. At the end of each phase, one release pull request brings `dev` into `main` with a merge commit, so the two branches keep a shared history.
+- Each phase is delivered as a few grouped pull requests. Each commit is one small logical change that passes the checks, so a larger pull request can be reviewed commit by commit.
+- Commits follow Conventional Commits, such as `feat(outbox): enforce idempotency key`.
+- Pull requests say what changed, why, how it was tested, and any risks. UI changes include screenshots.
+- CI must pass and the owner approves and merges. Squash merge into `dev`, then delete the branch.
+- Rebase unmerged branches on `dev`. Never force-push `dev` or `main`.
+- Tag each release on `main`, from `v0.1.0`, and update `CHANGELOG.md`.
+- Never commit secrets. Keep `.env.example` current.

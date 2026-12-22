@@ -1,0 +1,57 @@
+# Delivery plan
+
+One phase at a time, stopping for approval at the end of each. Phases 2 to 5 are split into pull requests when they start.
+
+## Phase 0: Foundation (`v0.1.0`)
+
+**Done when** one documented command starts an empty app locally and CI passes.
+
+| Status | Branch | Delivers |
+|---|---|---|
+| In review | `docs/spec-and-adrs` | Spec, plan, first ADRs, `.gitignore` |
+| Next | `chore/project-foundation` | Backend and frontend tooling, health check, brand config, local Supabase, one start command, generated API types, CI |
+| Planned | `chore/claude-code-setup` | `CLAUDE.md`, rules, reviewer, tested hooks, secret scanning, license check, changelog |
+
+## Phase 1: Reliable core (`v0.2.0`)
+
+Extraction and findings are hardcoded. There is no UI.
+
+**Done when** tests kill the worker before approval, after approval, and after sending but before saving, and each approved run finishes with exactly one email.
+
+| Status | Branch | Delivers |
+|---|---|---|
+| Planned | `feat/tenant-schema-and-queue` | Tables, RLS, isolation tests, job queue, worker process |
+| Planned | `feat/check-workflow` | Checkpoint store, graph, approval pause |
+| Planned | `feat/email-outbox` | Outbox, fake inbox, crash tests, linked runs, changelog |
+
+### Risks this phase must test
+
+| Risk | Test |
+|---|---|
+| A crash causes a duplicate or lost email, because our data, the checkpoint and the send cannot share one transaction | Kill a real worker at the three points above, restart it, and assert exactly one inbox message. Deliver the same job twice. |
+| One tenant sees another's data, especially through a reused connection | Two organizations on real Postgres with a one-connection pool. Attempt cross-tenant reads and writes on every table. A missing organization returns nothing. |
+| Recovery fails on a small host that sleeps | Stop every process mid-run, let the lease expire, restart and check completion. Test a stale worker that wakes late. Measure peak memory against 512 MB. |
+
+## Phase 2: Extraction and rules
+
+Synthetic data, extraction with evidence, the rules engine and evals. Start with a small trial of extraction quality within Groq's free token limit, the largest risk Phase 1 does not cover.
+
+**Done when** one command runs the evals and saves accuracy per field.
+
+## Phase 3: Review experience
+
+Starts with login-token verification and organization lookup, because the review screen needs a real identity. Then the review screen, field-correction pause, live run page, vendor pages and dashboard.
+
+**Done when** the full workflow can be completed in the browser.
+
+## Phase 4: Accounts and demo
+
+Sign-up, Google sign-in, settings, guest mode, usage limits and the Break it panel.
+
+**Done when** a stranger can run, break and recover a sample in under two minutes.
+
+## Phase 5: Launch
+
+Landing page, deployment, README with architecture diagram, screenshots, measured results and known limitations.
+
+**Done when** the live link works in a private browser window.
