@@ -188,7 +188,7 @@ Each returns `pass`, `issue` or `needs_review`, plus a reason and evidence. Rule
 ## 8. Git workflow
 
 - `dev` is the integration branch. Every change starts from an up-to-date `dev` on a short-lived branch named `type/short-description` and returns to `dev` through a pull request. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`.
-- `main` holds finished phases and always works. At the end of each phase, one release pull request brings `dev` into `main` with a merge commit, so the two branches keep a shared history.
+- `main` holds finished phases and always works. At the end of each phase, or a group of phases named in [`plan.md`](plan.md), one release pull request brings `dev` into `main` with a merge commit, so the two branches keep a shared history.
 - Each phase is delivered as a few grouped pull requests. Each commit is one small logical change that passes the checks, so a larger pull request can be reviewed commit by commit.
 - Commits follow Conventional Commits, such as `feat(outbox): enforce idempotency key`.
 - Pull requests say what changed, why, how it was tested, and any risks. UI changes include screenshots.

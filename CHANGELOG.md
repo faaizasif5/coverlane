@@ -1,10 +1,10 @@
 # Changelog
 
-Notable changes to Coverlane, one entry per finished phase.
+Notable changes to Coverlane, one entry per release.
 
-## v0.1.0 - 2026-12-22
+## v0.1.0 - unreleased
 
-Foundation. The app starts locally but has no product features yet.
+Foundation and reliable core. There is no user interface for checks yet.
 
 ### Added
 

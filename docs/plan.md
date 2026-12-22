@@ -1,8 +1,8 @@
 # Delivery plan
 
-One phase at a time, stopping for approval at the end of each. Phases 2 to 5 are split into pull requests when they start.
+One phase at a time, stopping for approval at the end of each. Phases 0 and 1 are released together as `v0.1.0`, because Phase 0 has nothing to show on its own. Phases 2 to 5 are split into pull requests when they start.
 
-## Phase 0: Foundation (`v0.1.0`)
+## Phase 0: Foundation
 
 **Done when** one documented command starts an empty app locally and CI passes.
 
@@ -12,7 +12,7 @@ One phase at a time, stopping for approval at the end of each. Phases 2 to 5 are
 | Done | `chore/project-foundation` | Backend and frontend tooling, health check, brand config, local Supabase, one start command, generated API types, CI |
 | Done | `chore/claude-code-setup` | `CLAUDE.md`, rules, reviewer, tested hooks, secret scanning, license check, changelog |
 
-## Phase 1: Reliable core (`v0.2.0`)
+## Phase 1: Reliable core (`v0.1.0`, with Phase 0)
 
 Extraction and findings are hardcoded. There is no UI.
 
