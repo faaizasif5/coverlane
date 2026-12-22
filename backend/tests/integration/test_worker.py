@@ -3,15 +3,13 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Generator
-from contextlib import contextmanager
 from datetime import timedelta
-from pathlib import Path
 from threading import Event, Thread
 from uuid import UUID
 
 import psycopg
 import pytest
+from processes import REAL_WORKER, TEST_WORKER, kill_worker_after, process, wait_until
 from psycopg_pool import ConnectionPool
 from runs import IN_FORCE, add_job, add_run
 from tenants import Tenant
@@ -22,9 +20,6 @@ from coverlane.infrastructure.database import create_pool
 from coverlane.logging import configure_logging
 from coverlane.worker.handler import run_check
 from coverlane.worker.runner import JobOutcome, Worker
-
-TEST_WORKER = [sys.executable, str(Path(__file__).with_name("worker_process.py"))]
-REAL_WORKER = [str(Path(sys.executable).with_name("coverlane-worker"))]
 
 
 @pytest.fixture
@@ -49,29 +44,11 @@ def state(admin: psycopg.Connection, run_id: UUID) -> tuple[str, str, int]:
     return row
 
 
-def wait_for_state(admin: psycopg.Connection, run_id: UUID, expected: tuple[str, str, int]) -> None:
-    deadline = time.monotonic() + 20
-    while state(admin, run_id) != expected:
-        assert time.monotonic() < deadline, f"still {state(admin, run_id)}"
-        time.sleep(0.05)
-
-
 def events(admin: psycopg.Connection, run_id: UUID) -> list[str]:
     rows = admin.execute(
         "SELECT action FROM app.audit_events WHERE check_run_id = %s AND actor = 'system'", [run_id]
     ).fetchall()
     return [action for (action,) in rows]
-
-
-@contextmanager
-def process(command: list[str], **env: str) -> Generator[subprocess.Popen[str]]:
-    with subprocess.Popen(  # noqa: S603
-        command, env=os.environ | env, stdout=subprocess.PIPE, text=True
-    ) as child:
-        try:
-            yield child
-        finally:
-            child.kill()
 
 
 def test_a_job_is_run_once_and_completed(
@@ -83,7 +60,7 @@ def test_a_job_is_run_once_and_completed(
     assert worker.run_next_job() is False
 
     assert state(admin, run_id) == ("completed", "completed", 1)
-    assert events(admin, run_id) == ["check_completed"]
+    assert events(admin, run_id) == ["certificate_evaluated", "check_completed"]
 
 
 def test_repeating_a_finished_job_changes_nothing(
@@ -232,23 +209,20 @@ def test_the_worker_keeps_polling_while_the_database_is_down(
 def test_a_killed_workers_job_is_finished_by_another_worker(
     admin: psycopg.Connection, worker_url: str, run_id: UUID
 ) -> None:
-    with process([*TEST_WORKER, worker_url, "hang"]) as doomed:
-        assert doomed.stdout is not None
-        assert "handler is hanging\n" in iter(doomed.stdout.readline, "")
-        doomed.kill()
+    kill_worker_after(1, worker_url)
     assert state(admin, run_id) == ("queued", "running", 1)
 
-    with process([*TEST_WORKER, worker_url, "finish"]):
-        wait_for_state(admin, run_id, ("completed", "completed", 2))
+    with process([*TEST_WORKER, worker_url]):
+        wait_until(lambda: state(admin, run_id) == ("completed", "completed", 2))
 
-    assert events(admin, run_id) == ["check_completed"]
+    assert events(admin, run_id) == ["certificate_evaluated", "check_completed"]
 
 
 def test_the_worker_command_runs_queued_jobs(
     admin: psycopg.Connection, worker_url: str, run_id: UUID
 ) -> None:
     with process(REAL_WORKER, WORKER_DATABASE_URL=worker_url):
-        wait_for_state(admin, run_id, ("completed", "completed", 1))
+        wait_until(lambda: state(admin, run_id) == ("completed", "completed", 1))
 
 
 def test_an_unexpected_crash_is_logged_without_the_error_message(api_url: str) -> None:

@@ -21,6 +21,7 @@ from coverlane.application.jobs import (
     retry_job,
 )
 from coverlane.infrastructure.database import organization_transaction
+from coverlane.workflow.graph import StepFailedError
 
 # Saves the state a job leaves its run in, in the same transaction that completes the job.
 JobOutcome = Callable[[psycopg.Connection, ClaimedJob], None]
@@ -32,7 +33,10 @@ _logger = structlog.get_logger(__name__)
 
 
 class Worker:
-    """Runs one job at a time. The pool needs two connections: one renews the lease."""
+    """Runs one job at a time.
+
+    The pool needs three connections: for the job, its saved progress and its lease.
+    """
 
     def __init__(
         self,
@@ -93,7 +97,7 @@ class Worker:
             raise
         except Exception as error:  # noqa: BLE001 - any failure is retried, then given up
             # Only the type: the message could contain customer data.
-            error_type = type(error).__name__
+            error_type = str(error) if isinstance(error, StepFailedError) else type(error).__name__
             if job.attempt == MAX_ATTEMPTS:
                 self._settle(job, fail_job)
                 _logger.error("job_failed", error_type=error_type)

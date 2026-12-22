@@ -28,7 +28,7 @@ def main() -> None:
 
     logger = structlog.get_logger(__name__)
     try:
-        with create_pool(settings.worker_database_url.get_secret_value(), max_size=2) as pool:
+        with create_pool(settings.worker_database_url.get_secret_value(), max_size=3) as pool:
             logger.info("worker_started")
             Worker(pool, run_check).run(stop)
     except Exception as error:  # noqa: BLE001 - logged, then the process exits

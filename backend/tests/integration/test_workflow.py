@@ -1,0 +1,277 @@
+"""The graph pauses for approval, survives crashes and keeps customer data out of checkpoints."""
+
+from collections.abc import Generator
+from contextlib import contextmanager
+from datetime import timedelta
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import Event, Thread
+from uuid import UUID
+
+import psycopg
+import pytest
+from processes import REAL_WORKER, TEST_WORKER, kill_worker_after, process, wait_until
+from psycopg_pool import ConnectionPool
+from runs import (
+    EXPIRED,
+    IN_FORCE,
+    add_job,
+    add_run,
+    decisions,
+    drafts,
+    events,
+    job_statuses,
+    outcomes,
+    read,
+    run_status,
+)
+from tenants import Tenant
+
+from coverlane.application.approvals import Decision, decide
+from coverlane.application.jobs import ClaimedJob, LeaseLostError, claim_job
+from coverlane.infrastructure.checkpoints import create_checkpointer
+from coverlane.infrastructure.database import create_pool, organization_transaction
+from coverlane.logging import configure_logging
+from coverlane.worker.handler import run_check
+from coverlane.worker.runner import Worker
+from coverlane.workflow import graph
+from coverlane.workflow.graph import StepContext, run_workflow
+
+UNTIL_PAUSED = ["certificate_evaluated", "email_drafted", "approval_requested"]
+
+
+@pytest.fixture
+def run_id(admin: psycopg.Connection, tenant: Tenant) -> UUID:
+    """A run with an issue whose job is waiting in the queue."""
+    run_id = add_run(admin, tenant, as_of=EXPIRED)
+    add_job(admin, tenant, run_id)
+    return run_id
+
+
+def decide_as_person(
+    admin: psycopg.Connection, api_url: str, tenant: Tenant, run_id: UUID, decision: Decision
+) -> None:
+    (draft_id,) = drafts(admin, run_id)
+    assert isinstance(draft_id, UUID)
+    with (
+        create_pool(api_url, max_size=1) as pool,
+        organization_transaction(pool, tenant.organization_id) as connection,
+    ):
+        decide(connection, tenant.organization_id, run_id, draft_id, decision=decision, actor="Sam")
+
+
+def test_a_certificate_without_issues_finishes_without_a_person(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, tenant: Tenant
+) -> None:
+    run_id = add_run(admin, tenant, as_of=IN_FORCE)
+    add_job(admin, tenant, run_id)
+
+    Worker(worker_pool, run_check).run_next_job()
+
+    assert run_status(admin, run_id) == "completed"
+    assert outcomes(admin, run_id) == ["pass"]
+    assert drafts(admin, run_id) == []
+    assert events(admin, run_id) == ["certificate_evaluated", "check_completed"]
+
+
+@pytest.mark.parametrize("decision", list(Decision))
+def test_a_certificate_with_issues_waits_for_a_decision(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    api_url: str,
+    tenant: Tenant,
+    run_id: UUID,
+    decision: Decision,
+) -> None:
+    worker = Worker(worker_pool, run_check)
+
+    worker.run_next_job()
+    assert run_status(admin, run_id) == "awaiting_approval"
+    assert job_statuses(admin, run_id) == ["completed"]
+    assert worker.run_next_job() is False
+
+    decide_as_person(admin, api_url, tenant, run_id, decision)
+    worker.run_next_job()
+
+    assert run_status(admin, run_id) == "completed"
+    assert job_statuses(admin, run_id) == ["completed", "completed"]
+    assert len(drafts(admin, run_id)) == 1
+    assert events(admin, run_id) == [*UNTIL_PAUSED, f"email_{decision}", "check_completed"]
+
+
+def test_a_job_without_a_decision_pauses_again(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, tenant: Tenant, run_id: UUID
+) -> None:
+    """As after a crash between saving the pause and completing the job."""
+    worker = Worker(worker_pool, run_check)
+    worker.run_next_job()
+    admin.execute("UPDATE app.check_runs SET status = 'queued' WHERE id = %s", [run_id])
+    add_job(admin, tenant, run_id)
+
+    worker.run_next_job()
+
+    assert run_status(admin, run_id) == "awaiting_approval"
+    assert len(drafts(admin, run_id)) == 1
+
+
+@pytest.mark.parametrize("steps", [1, 2])
+def test_a_worker_killed_before_approval_is_replaced(
+    admin: psycopg.Connection, worker_url: str, run_id: UUID, steps: int
+) -> None:
+    kill_worker_after(steps, worker_url)
+    assert run_status(admin, run_id) == "queued"
+    assert events(admin, run_id) == UNTIL_PAUSED[:steps]
+
+    with process([*TEST_WORKER, worker_url]):
+        wait_until(lambda: run_status(admin, run_id) == "awaiting_approval")
+
+    assert len(outcomes(admin, run_id)) == len(drafts(admin, run_id)) == 1
+    assert events(admin, run_id) == UNTIL_PAUSED
+
+
+def test_a_worker_killed_after_approval_is_replaced(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    worker_url: str,
+    api_url: str,
+    tenant: Tenant,
+    run_id: UUID,
+) -> None:
+    Worker(worker_pool, run_check).run_next_job()
+    decide_as_person(admin, api_url, tenant, run_id, Decision.APPROVED)
+
+    kill_worker_after(1, worker_url)
+    assert run_status(admin, run_id) == "queued"
+
+    with process([*TEST_WORKER, worker_url]):
+        wait_until(lambda: run_status(admin, run_id) == "completed")
+
+    assert decisions(admin, run_id) == ["approved"]
+    assert events(admin, run_id) == [*UNTIL_PAUSED, "email_approved", "check_completed"]
+
+
+def test_a_stale_worker_that_saves_progress_late_only_repeats_work(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    api_url: str,
+    tenant: Tenant,
+    run_id: UUID,
+) -> None:
+    """LangGraph does not check our lease, so a stale worker can move the saved progress back."""
+    frozen, wake_up = Event(), Event()
+    with worker_pool.connection() as connection:
+        job = claim_job(connection, "stale", timedelta(minutes=1))
+    assert job is not None
+
+    @contextmanager
+    def freeze_after_saving() -> Generator[psycopg.Connection]:
+        with organization_transaction(worker_pool, tenant.organization_id) as connection:
+            yield connection
+        frozen.set()
+        assert wake_up.wait(timeout=20)
+
+    errors: list[type[BaseException]] = []
+
+    def work_as_stale() -> None:
+        try:
+            run_workflow(create_checkpointer(worker_pool), StepContext(job, freeze_after_saving))
+        except LeaseLostError as error:
+            errors.append(type(error))
+
+    def latest_step() -> list[object]:
+        return read(
+            admin,
+            """
+            SELECT metadata ->> 'step' FROM langgraph.checkpoints WHERE thread_id = %s::text
+            ORDER BY checkpoint_id DESC LIMIT 1
+            """,
+            run_id,
+        )
+
+    stale = Thread(target=work_as_stale)
+    stale.start()
+    assert frozen.wait(timeout=20)
+    admin.execute("UPDATE app.jobs SET lease_expires_at = now() WHERE id = %s", [job.id])
+    worker = Worker(worker_pool, run_check)
+    worker.run_next_job()
+    assert latest_step() == ["2"]
+
+    wake_up.set()
+    stale.join(timeout=20)
+    assert errors == [LeaseLostError]
+    assert latest_step() == ["1"]
+
+    decide_as_person(admin, api_url, tenant, run_id, Decision.APPROVED)
+    worker.run_next_job()
+
+    assert run_status(admin, run_id) == "completed"
+    assert len(outcomes(admin, run_id)) == len(drafts(admin, run_id)) == 1
+    assert events(admin, run_id) == [*UNTIL_PAUSED, "email_approved", "check_completed"]
+
+
+def test_checkpoints_hold_no_error_text_or_lease_token(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    run_id: UUID,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    tokens: list[UUID] = []
+
+    def fail(_connection: psycopg.Connection, job: ClaimedJob) -> None:
+        tokens.append(job.lease_token)
+        raise ValueError("Acme Roofing policy GL-1")
+
+    monkeypatch.setattr(graph, "draft_email", fail)
+    configure_logging("INFO")
+
+    Worker(worker_pool, run_check).run_next_job()
+
+    saved = b"".join(
+        bytes(value)
+        for (value,) in admin.execute(
+            """
+            SELECT convert_to(checkpoint::text || metadata::text, 'UTF8') FROM langgraph.checkpoints
+            UNION ALL SELECT blob FROM langgraph.checkpoint_writes
+            UNION ALL SELECT blob FROM langgraph.checkpoint_blobs WHERE blob IS NOT NULL
+            """
+        )
+    )
+    assert b"ValueError" in saved
+    assert b"Acme" not in saved
+    assert str(tokens[0]).encode() not in saved
+    assert tokens[0].bytes not in saved
+    logs = capsys.readouterr().out
+    assert '"error_type": "ValueError"' in logs
+    assert "Acme" not in logs
+
+
+def test_runs_are_never_sent_to_langsmith(
+    admin: psycopg.Connection, worker_url: str, run_id: UUID
+) -> None:
+    requests: list[str] = []
+
+    class LangSmith(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            requests.append(self.path)
+            self.send_error(503)
+
+        do_POST = do_GET
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    with HTTPServer(("127.0.0.1", 0), LangSmith) as server:
+        Thread(target=server.serve_forever, daemon=True).start()
+        with process(
+            REAL_WORKER,
+            WORKER_DATABASE_URL=worker_url,
+            LANGSMITH_TRACING="true",
+            LANGSMITH_API_KEY="unused",
+            LANGSMITH_ENDPOINT=f"http://127.0.0.1:{server.server_port}",
+        ):
+            wait_until(lambda: run_status(admin, run_id) == "awaiting_approval")
+            # Long enough for LangSmith's background upload to start.
+            Event().wait(3)
+        server.shutdown()
+
+    assert requests == []

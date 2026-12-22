@@ -52,19 +52,24 @@ def start_check(connection: psycopg.Connection, organization_id: UUID, check: Ne
 
 def finish_check(connection: psycopg.Connection, job: ClaimedJob) -> None:
     """Mark the job's run as completed. Safe to repeat."""
+    _leave_queue(connection, job, status="completed", action="check_completed")
+
+
+def request_approval(connection: psycopg.Connection, job: ClaimedJob) -> None:
+    """Mark the job's run as waiting for a person's decision. Safe to repeat."""
+    _leave_queue(connection, job, status="awaiting_approval", action="approval_requested")
+
+
+def _leave_queue(
+    connection: psycopg.Connection, job: ClaimedJob, *, status: str, action: str
+) -> None:
     require_lease(connection, job)
     run = connection.execute(
         """
-        UPDATE app.check_runs SET status = 'completed'
-        WHERE organization_id = %s AND id = %s AND status <> 'completed'
+        UPDATE app.check_runs SET status = %s
+        WHERE organization_id = %s AND id = %s AND status = 'queued'
         """,
-        [job.organization_id, job.check_run_id],
+        [status, job.organization_id, job.check_run_id],
     )
     if run.rowcount > 0:
-        record_event(
-            connection,
-            job.organization_id,
-            job.check_run_id,
-            actor=SYSTEM,
-            action="check_completed",
-        )
+        record_event(connection, job.organization_id, job.check_run_id, actor=SYSTEM, action=action)
