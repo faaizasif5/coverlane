@@ -407,6 +407,40 @@ def test_a_stale_worker_that_saves_progress_late_only_repeats_work(
     assert events(admin, run_id) == [*UNTIL_PAUSED, *AFTER_APPROVAL]
 
 
+def test_a_stale_worker_that_sends_late_adds_no_email(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    api_url: str,
+    tenant: Tenant,
+    run_id: UUID,
+) -> None:
+    """It has already read the unsent email when another worker takes over and sends it."""
+    worker = Worker(worker_pool, run_check)
+    worker.run_next_job()
+    decide_as_person(admin, api_url, tenant, run_id, Decision.APPROVED)
+    with worker_pool.connection() as connection:
+        job = claim_job(connection, "stale", timedelta(minutes=1))
+    assert job is not None
+
+    def lose_the_job() -> None:
+        admin.execute("UPDATE app.jobs SET lease_expires_at = now() WHERE id = %s", [job.id])
+        worker.run_next_job()
+        assert outbox(admin, run_id) == ["sent"]
+
+    transaction = interrupted_after(SENT_BUT_NOT_MARKED - 1, lose_the_job)
+    context = StepContext(
+        job,
+        lambda: transaction(worker_pool, tenant.organization_id),
+        FakeInbox(worker_pool, tenant.organization_id),
+    )
+    with pytest.raises(LeaseLostError):
+        run_workflow(create_checkpointer(worker_pool), context)
+
+    assert run_status(admin, run_id) == "completed"
+    assert inbox(admin, run_id) == ["office@example.com"]
+    assert events(admin, run_id) == [*UNTIL_PAUSED, *AFTER_APPROVAL]
+
+
 def test_checkpoints_hold_no_error_text_or_lease_token(
     admin: psycopg.Connection,
     worker_pool: ConnectionPool,
