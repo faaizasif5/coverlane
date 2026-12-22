@@ -1,4 +1,4 @@
-"""Ten synthetic certificates with their correct answers. All names and numbers are invented.
+"""Synthetic certificates with their correct answers. All names and numbers are invented.
 
 Usage: python -m evals.certificates    Regenerates the files in evals/data.
 """
@@ -31,6 +31,19 @@ _COMPLETE = Certificate(
 )
 _GENERAL_LIABILITY = Policy(_MUTUAL, "GL-SYN-1005", _STARTS, _ENDS, 1_000_000, 2_000_000)
 
+_OTHER = Certificate(
+    insured="Harbor Sample Electric Co.",
+    holder="Demo Ridge Construction LLC",
+    general_liability=Policy(
+        _CASUALTY, "GL-SYN-7310", date(2026, 5, 10), date(2027, 5, 9), 2_000_000, 4_000_000
+    ),
+    auto_liability=Policy(_MUTUAL, "AU-SYN-7420", date(2026, 2, 15), date(2027, 2, 14), 1_500_000),
+    workers_compensation=Policy(_CASUALTY, "WC-SYN-7530", date(2026, 4, 1), date(2027, 3, 31)),
+    umbrella=Policy(_MUTUAL, "UM-SYN-7640", date(2026, 5, 10), date(2027, 5, 9), 3_000_000),
+    additional_insured=True,
+    waiver_of_subrogation=True,
+)
+
 
 @dataclass(frozen=True)
 class Case:
@@ -39,6 +52,8 @@ class Case:
     certificate: Certificate
     # Fields the document contradicts itself about, so a person must decide.
     conflicting: frozenset[FieldName] = frozenset()
+    # Added after the prompt was written, so its results are a fairer test of the prompt.
+    unseen: bool = False
 
 
 CASES = [
@@ -106,6 +121,37 @@ CASES = [
             holder=_BUILDERS,
             general_liability=replace(_GENERAL_LIABILITY, aggregate=None),
         ),
+    ),
+    Case(
+        "conflicting_limit",
+        "cards",
+        replace(
+            _OTHER,
+            remarks=("Note: general liability limit per occurrence is USD 500,000.",),
+        ),
+        conflicting=frozenset({FieldName.GENERAL_LIABILITY_EACH_OCCURRENCE_LIMIT}),
+        unseen=True,
+    ),
+    Case(
+        "conflicting_umbrella_expiry",
+        "two_pages",
+        replace(_OTHER, remarks=("UMB coverage ends 2027-01-31.",)),
+        conflicting=frozenset({FieldName.UMBRELLA_EXPIRY_DATE}),
+        unseen=True,
+    ),
+    Case(
+        "conflicting_additional_insured",
+        "table",
+        replace(_OTHER, remarks=("Remarks: the certificate holder is not an additional insured.",)),
+        conflicting=frozenset({FieldName.ADDITIONAL_INSURED}),
+        unseen=True,
+    ),
+    # The remark agrees with the policy, so nothing here is unclear.
+    Case(
+        "repeated_expiry",
+        "cards",
+        replace(_OTHER, remarks=("Note: the business auto policy runs to Feb 14, 2027.",)),
+        unseen=True,
     ),
 ]
 

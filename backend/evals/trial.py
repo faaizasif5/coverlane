@@ -4,7 +4,7 @@ Usage, from the backend folder: uv run --env-file ../.env python -m evals.trial 
 
 Calls Groq once per certificate and model, within the free limits. Saves one file per model in
 evals/results. The results show how the models do on our own simple layouts, not on real
-certificates.
+certificates. Certificates added after the prompt was written are also counted on their own.
 """
 
 import json
@@ -27,7 +27,7 @@ from coverlane.domain.certificate import ExtractedField, FieldName, FieldStatus
 from coverlane.infrastructure.groq_llm import GroqLlm
 from coverlane.infrastructure.pdf_text import read_pdf
 from coverlane.settings import load_llm_settings
-from evals.certificates import CASES, DATA
+from evals.certificates import CASES, DATA, Case
 
 MODELS = ("openai/gpt-oss-20b", "openai/gpt-oss-120b")
 RESULTS = Path(__file__).parent / "results"
@@ -73,7 +73,8 @@ def passes(results: Sequence[Result]) -> bool:
     return results.count(Result.CORRECT) / len(results) >= MIN_CORRECT
 
 
-def run_case(llm: Llm, name: str) -> dict[str, Any]:
+def run_case(llm: Llm, case: Case) -> dict[str, Any]:
+    name = case.name
     answers = json.loads((DATA / f"{name}.json").read_text(encoding="utf-8"))["fields"]
     document = read_pdf((DATA / f"{name}.pdf").read_bytes())
     recording = RecordingLlm(llm)
@@ -88,6 +89,7 @@ def run_case(llm: Llm, name: str) -> dict[str, Any]:
     reply = recording.reply
     return {
         "certificate": name,
+        "unseen": case.unseen,
         "error": error,
         "input_tokens": reply.input_tokens if reply else 0,
         "output_tokens": reply.output_tokens if reply else 0,
@@ -102,15 +104,19 @@ def run_model(api_key: str, model: str) -> dict[str, Any]:
     with GroqLlm(api_key, model, timeout_seconds=60, max_retries=8) as llm:
         certificates: list[dict[str, Any]] = []
         for case in CASES:
-            certificates.append(run_case(llm, case.name))
+            certificates.append(run_case(llm, case))
             print(f"{model}: {case.name} done", flush=True)
     results = [result for item in certificates for result in item["fields"].values()]
+    unseen = [
+        result for item in certificates if item["unseen"] for result in item["fields"].values()
+    ]
     return {
         "note": "Synthetic certificates only. Does not show accuracy on real ones.",
         "model": model,
         "measured_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "passes": passes(results),
         "totals": dict(Counter(results)),
+        "totals_unseen": dict(Counter(unseen)),
         "input_tokens": sum(item["input_tokens"] for item in certificates),
         "output_tokens": sum(item["output_tokens"] for item in certificates),
         "certificates": certificates,
@@ -134,7 +140,9 @@ def main() -> None:
 
 def _print(summary: dict[str, Any]) -> None:
     print(f"\n{summary['model']}: {'passes' if summary['passes'] else 'does not pass'}")
-    print("  " + ", ".join(f"{count} {result}" for result, count in summary["totals"].items()))
+    for title, key in (("all", "totals"), ("unseen", "totals_unseen")):
+        counts = ", ".join(f"{count} {result}" for result, count in summary[key].items())
+        print(f"  {title}: {counts}")
     print(f"  tokens: {summary['input_tokens']} in, {summary['output_tokens']} out")
     for item in summary["certificates"]:
         mistakes = {name: result for name, result in item["fields"].items() if result != "correct"}
