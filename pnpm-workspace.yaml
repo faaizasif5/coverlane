@@ -1,0 +1,5 @@
+packages:
+  - frontend
+
+# Install missing or outdated dependencies before running a script.
+verifyDepsBeforeRun: install

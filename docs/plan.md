@@ -8,9 +8,9 @@ One phase at a time, stopping for approval at the end of each. Phases 2 to 5 are
 
 | Status | Branch | Delivers |
 |---|---|---|
-| In review | `docs/spec-and-adrs` | Spec, plan, first ADRs, `.gitignore` |
-| Next | `chore/project-foundation` | Backend and frontend tooling, health check, brand config, local Supabase, one start command, generated API types, CI |
-| Planned | `chore/claude-code-setup` | `CLAUDE.md`, rules, reviewer, tested hooks, secret scanning, license check, changelog |
+| Done | `docs/spec-and-adrs` | Spec, plan, first ADRs, `.gitignore` |
+| In review | `chore/project-foundation` | Backend and frontend tooling, health check, brand config, local Supabase, one start command, generated API types, CI |
+| Next | `chore/claude-code-setup` | `CLAUDE.md`, rules, reviewer, tested hooks, secret scanning, license check, changelog |
 
 ## Phase 1: Reliable core (`v0.2.0`)
 

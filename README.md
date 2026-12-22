@@ -4,7 +4,31 @@
 
 Coverlane checks subcontractors' insurance certificates against an organization's requirements, flags issues, and drafts a follow-up email for a person to approve. Built with LangGraph, FastAPI and Next.js.
 
-**Status:** in development. The foundation is being set up and there is no runnable app yet.
+**Status:** in development. The app runs locally but only shows whether its API and database are available.
+
+## Run it locally
+
+You need [Docker](https://docs.docker.com/get-started/get-docker/) (running), [uv](https://docs.astral.sh/uv/getting-started/installation/) and [pnpm 11](https://pnpm.io/installation).
+
+```sh
+pnpm dev
+```
+
+This installs dependencies, starts Postgres, the API and the web app, and creates `.env` from `.env.example` if it is missing. The first run also downloads Python, Node and the Postgres image, so it takes several minutes.
+
+- Web app: <http://localhost:3000>
+- API docs: <http://localhost:8000/docs>
+
+Press Ctrl+C to stop the apps. Postgres keeps running until you run `pnpm exec supabase stop`.
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `pnpm check` | Run every format, lint, type, test and build check. Needs Postgres running. |
+| `pnpm api:types` | Regenerate the web app's API types after changing the API |
+
+## Documentation
 
 - [Specification](docs/spec.md)
 - [Delivery plan](docs/plan.md)

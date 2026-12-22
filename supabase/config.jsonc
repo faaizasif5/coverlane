@@ -1,0 +1,9 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Only Postgres is used so far. Later phases add settings for Auth and Storage.
+  "project_id": "coverlane",
+  "db": {
+    "port": 54322,
+    "major_version": 17
+  }
+}
