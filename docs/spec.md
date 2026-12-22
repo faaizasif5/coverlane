@@ -187,11 +187,12 @@ Each returns `pass`, `issue` or `needs_review`, plus a reason and evidence. Rule
 
 ## 8. Git workflow
 
-- GitHub Flow. `main` always works, and every change arrives through a short-lived branch named `type/short-description`. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`.
+- `dev` is the integration branch. Every change starts from an up-to-date `dev` on a short-lived branch named `type/short-description` and returns to `dev` through a pull request. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`.
+- `main` holds finished phases and always works. At the end of each phase, one release pull request brings `dev` into `main`.
 - Each phase is delivered as a few grouped pull requests. Each commit is one small logical change that passes the checks, so a larger pull request can be reviewed commit by commit.
 - Commits follow Conventional Commits, such as `feat(outbox): enforce idempotency key`.
 - Pull requests say what changed, why, how it was tested, and any risks. UI changes include screenshots.
-- CI must pass and the owner approves and merges. Squash merge, then delete the branch.
-- Rebase unmerged branches on `main`. Never force-push `main`.
-- Tag the end of each phase, from `v0.1.0`, and update `CHANGELOG.md`.
+- CI must pass and the owner approves and merges. Squash merge into `dev`, then delete the branch.
+- Rebase unmerged branches on `dev`. Never force-push `dev` or `main`.
+- Tag each release on `main`, from `v0.1.0`, and update `CHANGELOG.md`.
 - Never commit secrets. Keep `.env.example` current.
