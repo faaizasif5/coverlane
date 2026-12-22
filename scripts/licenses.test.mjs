@@ -9,6 +9,16 @@ test("allows permissive and LGPL licenses", () => {
   }
 });
 
+test("allows the file-level copyleft that LangGraph's packages use", () => {
+  for (const license of [
+    "MPL-2.0",
+    "Mozilla Public License 2.0 (MPL 2.0)",
+    "MPL-2.0 AND (Apache-2.0 OR MIT)",
+  ]) {
+    assert.equal(isAllowed(license), true, license);
+  }
+});
+
 test("rejects strong copyleft, source-available and unknown licenses", () => {
   for (const license of ["AGPL-3.0-only", "GPL-3.0-or-later", "SSPL-1.0", "BUSL-1.1", "Unknown", ""]) {
     assert.equal(isAllowed(license), false, license);
