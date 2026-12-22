@@ -1,10 +1,42 @@
+from collections.abc import Generator
+from contextlib import contextmanager
+from uuid import UUID
+
 import psycopg
 import structlog
+from psycopg_pool import ConnectionPool
 
 _CONNECT_TIMEOUT_SECONDS = 2
+_POOL_TIMEOUT_SECONDS = 5
 _QUERY_TIMEOUT_MS = 2_000
 
 _logger = structlog.get_logger(__name__)
+
+
+def create_pool(database_url: str, *, max_size: int) -> ConnectionPool:
+    """Return a closed pool. Use it as a context manager to open and close it."""
+    return ConnectionPool(
+        database_url,
+        min_size=1,
+        max_size=max_size,
+        open=False,
+        timeout=_POOL_TIMEOUT_SECONDS,
+        # Replaces connections that a database restart has broken.
+        check=ConnectionPool.check_connection,
+        kwargs={"connect_timeout": _CONNECT_TIMEOUT_SECONDS},
+    )
+
+
+@contextmanager
+def organization_transaction(
+    pool: ConnectionPool, organization_id: UUID
+) -> Generator[psycopg.Connection]:
+    """Run one transaction that can only see and change this organization's rows."""
+    with pool.connection() as connection:
+        connection.execute(
+            "SELECT set_config('app.organization_id', %s, true)", [str(organization_id)]
+        )
+        yield connection
 
 
 def is_database_reachable(database_url: str) -> bool:
