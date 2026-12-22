@@ -4,7 +4,7 @@ import psycopg
 
 from coverlane.application.audit import SYSTEM, record_event
 from coverlane.application.jobs import ClaimedJob, require_lease
-from coverlane.domain.rules import Outcome, general_liability_in_force
+from coverlane.domain.rules import general_liability_in_force
 
 # Every certificate has this policy until Phase 2 extracts the real one.
 _POLICY_EFFECTIVE = date(2026, 7, 1)
@@ -33,7 +33,19 @@ def evaluate_certificate(connection: psycopg.Connection, job: ClaimedJob) -> boo
             actor=SYSTEM,
             action="certificate_evaluated",
         )
-    return finding.outcome is Outcome.ISSUE
+    return _has_issues(connection, job)
+
+
+def _has_issues(connection: psycopg.Connection, job: ClaimedJob) -> bool:
+    # Read back, because an earlier attempt may have saved a different result.
+    issue = connection.execute(
+        """
+        SELECT FROM app.findings
+        WHERE organization_id = %s AND check_run_id = %s AND outcome = 'issue' LIMIT 1
+        """,
+        [job.organization_id, job.check_run_id],
+    ).fetchone()
+    return issue is not None
 
 
 def _as_of(connection: psycopg.Connection, job: ClaimedJob) -> date:
