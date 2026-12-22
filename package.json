@@ -11,6 +11,7 @@
     }
   },
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
     "dev": "node scripts/dev.mjs",
     "check": "concurrently --group --timings \"pnpm:check:*\"",
     "check:api-static": "cd backend && uv run ruff format --check && uv run ruff check && uv run pyright && uv run lint-imports",

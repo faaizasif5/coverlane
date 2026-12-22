@@ -1,0 +1,10 @@
+#!/bin/sh
+# main and dev change only through pull requests.
+branch=$(git symbolic-ref --quiet --short HEAD)
+case "$branch" in
+  main | dev)
+    echo "Commit blocked: '$branch' changes only through pull requests." >&2
+    echo "Create a branch first: git switch -c type/short-description" >&2
+    exit 1
+    ;;
+esac
