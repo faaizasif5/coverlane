@@ -1,8 +1,11 @@
 """The fields of an insurance certificate, and how to read their values from its text."""
 
 import re
+from dataclasses import dataclass
 from datetime import date, datetime
 from enum import StrEnum
+
+from coverlane.domain.document import Box
 
 type FieldValue = str | int | bool | date
 
@@ -37,6 +40,8 @@ class FieldName(StrEnum):
 # US order only: 01/02/2027 is January 2.
 _DATE_FORMATS = ("%m/%d/%Y", "%Y-%m-%d", "%b %d, %Y", "%B %d, %Y")
 _DOLLARS = re.compile(r"(?:USD\s*|\$\s*)?(\d{1,3}(?:,\d{3})+|\d+)")
+# Can follow a value in a sentence or a label.
+_PUNCTUATION = " .,;:()"
 _YES_OR_NO = {"yes": True, "y": True, "no": False, "n": False}
 
 
@@ -44,9 +49,9 @@ def parse_value(field: FieldName, text: str) -> FieldValue | None:
     """Read the field's value from its text, or return None if it is not completely clear."""
     text = " ".join(text.split())
     if field.endswith("_date"):
-        return _parse_date(text)
+        return _parse_date(text.strip(_PUNCTUATION))
     if field.endswith("_limit"):
-        return _parse_dollars(text)
+        return _parse_dollars(text.strip(_PUNCTUATION))
     if field in (FieldName.ADDITIONAL_INSURED, FieldName.WAIVER_OF_SUBROGATION):
         return _parse_yes_or_no(text)
     return text or None
@@ -69,3 +74,27 @@ def _parse_dollars(text: str) -> int | None:
 def _parse_yes_or_no(text: str) -> bool | None:
     answers = [_YES_OR_NO[word] for word in re.findall(r"\w+", text.lower()) if word in _YES_OR_NO]
     return answers[0] if len(answers) == 1 else None
+
+
+class FieldStatus(StrEnum):
+    FOUND = "found"
+    MISSING = "missing"
+    UNCLEAR = "unclear"
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """Where the document states a value."""
+
+    page: int
+    box: Box
+    quote: str
+
+
+@dataclass(frozen=True)
+class ExtractedField:
+    """A value and evidence are present only if the status is found."""
+
+    status: FieldStatus
+    value: FieldValue | None = None
+    evidence: Evidence | None = None
