@@ -5,6 +5,7 @@ from collections.abc import Iterator
 import psycopg
 import pytest
 from psycopg import errors, sql
+from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 from tenants import Tenant, create_tenant
 from test_schema import API, TABLE_GRANTS, UPDATABLE_COLUMNS, WORKER
@@ -91,7 +92,7 @@ def test_rows_cannot_be_added_to_another_organization(
     )
     assert cursor.description is not None
     columns = [column.name for column in cursor.description if column.name != "id"]
-    row = dict(
+    row: dict[str, object] = dict(
         zip([column.name for column in cursor.description], cursor.fetchone() or (), strict=True)
     )
     insert = sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
@@ -104,7 +105,10 @@ def test_rows_cannot_be_added_to_another_organization(
         pytest.raises(errors.InsufficientPrivilege, match="row-level security"),
         organization_transaction(pools[role], ours.organization_id) as connection,
     ):
-        connection.execute(insert, [row[name] for name in columns])
+        connection.execute(
+            insert,
+            [Jsonb(value) if isinstance(value := row[name], dict) else value for name in columns],
+        )
 
 
 @pytest.mark.parametrize(("role", "table", "column"), sorted(UPDATABLE_COLUMNS))
