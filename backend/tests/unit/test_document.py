@@ -17,6 +17,10 @@ def test_columns_stay_aligned_between_lines() -> None:
     assert "To: 2027 " in both.aligned_text
 
 
+def test_a_far_away_word_does_not_use_much_memory() -> None:
+    assert len(line((40e9, 40e9 + 10, "far")).aligned_text) < 1_000
+
+
 def test_long_text_never_runs_into_the_next_column() -> None:
     crowded = line((0, 100, "x" * 60), (120, 130, "next"))
 

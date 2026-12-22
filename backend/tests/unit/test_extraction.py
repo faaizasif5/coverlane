@@ -81,6 +81,18 @@ def test_a_confirmed_value_comes_with_its_evidence() -> None:
         pytest.param(LIMIT, "Statutory", place("Statutory", "Statutory", 1), id="not an amount"),
         pytest.param(NAME, "Acme Roofing", place("Acme Paving", "Acme Roofing", 1), id="renamed"),
         pytest.param(FLAG, "Insured: No", place("yes", "Insured: No", 1), id="opposite answer"),
+        pytest.param(
+            FLAG,
+            "Additional insured: N/A",
+            place("no", "Additional insured: N/A", 1),
+            id="not applicable",
+        ),
+        pytest.param(
+            FLAG,
+            "Additional insured: Subrogation waived: No",
+            place("no", "Additional insured: Subrogation waived: No", 1),
+            id="answer to the next question",
+        ),
     ],
 )
 def test_an_unconfirmed_value_is_unclear(name: FieldName, text: str, answer: Place) -> None:
@@ -188,6 +200,17 @@ def test_an_answer_belongs_to_the_label_before_it() -> None:
         ("The limit is 500,000.", {LIMIT}),
         ("The limit is $500 thousand.", {LIMIT}),
         ("The limit is 500K.", {LIMIT}),
+        ("The limit is US$500,000.", {LIMIT}),
+        ("The limit is USD500000.", {LIMIT}),
+        ("The limit is 500000.", {LIMIT}),
+        ("The limit is 500,000.00.", {LIMIT}),
+        ("The limit is 1 million.", {LIMIT}),
+        ("Limits 500,000/1,000,000.", {LIMIT}),
+        ("Term 07/01/2026-03/31/2027.", {EXPIRY}),
+        ("Cover ends 31-Mar-2027.", {EXPIRY}),
+        ("Cover ends Mar31,2027.", {EXPIRY}),
+        ("Expires:03/31/2027", {EXPIRY}),
+        ("Additional insureds are excluded.", {FLAG}),
         ("The holder is not an additional insured.", {FLAG}),
         ("Subrogation rights are kept.", {WAIVER}),
         ("We may amend this.", set[FieldName]()),
@@ -210,6 +233,44 @@ def test_a_statement_the_llm_left_out_makes_that_kind_of_field_unclear(
     fields = extract(source, answers)
 
     assert {name for name in answers if fields[name].status is FieldStatus.UNCLEAR} == unclear
+
+
+def test_a_second_statement_on_the_same_line_is_not_ignored() -> None:
+    source = document("Additional insured: Yes The holder is not an additional insured.")
+
+    fields = extract(source, {FLAG: [place("yes", "Additional insured: Yes", 1)]})
+
+    assert fields[FLAG].status is FieldStatus.UNCLEAR
+
+
+@pytest.mark.parametrize(
+    ("name", "quote"),
+    [
+        (NAME, "Acme cover ends 03/31/2027"),
+        (FieldName.GENERAL_LIABILITY_POLICY_NUMBER, "03/31/2027"),
+    ],
+)
+def test_a_date_quoted_for_another_kind_of_field_is_still_left_out(
+    name: FieldName, quote: str
+) -> None:
+    source = document("Expires 06/30/2027", "Acme cover ends 03/31/2027")
+    answers = {EXPIRY: [place("2027-06-30", "06/30/2027", 1)], name: [place(quote, quote, 2)]}
+
+    assert extract(source, answers)[EXPIRY].status is FieldStatus.UNCLEAR
+
+
+def test_a_policy_number_that_looks_like_a_date_or_amount_is_not_one() -> None:
+    number = FieldName.GENERAL_LIABILITY_POLICY_NUMBER
+    source = document("GL-12-34-5678 expires 06/30/2027")
+    answers = {
+        EXPIRY: [place("2027-06-30", "06/30/2027", 1)],
+        number: [place("GL-12-34-5678", "GL-12-34-5678", 1)],
+    }
+
+    fields = extract(source, answers)
+
+    assert fields[EXPIRY].status is FieldStatus.FOUND
+    assert fields[number].status is FieldStatus.FOUND
 
 
 def test_a_missing_field_is_unclear_if_a_value_of_its_kind_was_left_out() -> None:

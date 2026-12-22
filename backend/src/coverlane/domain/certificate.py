@@ -42,7 +42,9 @@ _DATE_FORMATS = ("%m/%d/%Y", "%Y-%m-%d", "%b %d, %Y", "%B %d, %Y")
 _DOLLARS = re.compile(r"(?:USD\s*|\$\s*)?(\d{1,3}(?:,\d{3})+|\d+)")
 # Can follow a value in a sentence or a label.
 _PUNCTUATION = " .,;:()"
-_YES_OR_NO = {"yes": True, "y": True, "no": False, "n": False}
+# A whole word of its own, so N/A and Y/N are not answers.
+YES_OR_NO = re.compile(r"(?<![\w/])(?:yes|no|y|n)(?![\w/-])", re.IGNORECASE)
+_ANSWERS = {"yes": True, "y": True, "no": False, "n": False}
 
 
 def parse_value(field: FieldName, text: str) -> FieldValue | None:
@@ -72,7 +74,7 @@ def _parse_dollars(text: str) -> int | None:
 
 
 def _parse_yes_or_no(text: str) -> bool | None:
-    answers = [_YES_OR_NO[word] for word in re.findall(r"\w+", text.lower()) if word in _YES_OR_NO]
+    answers = [_ANSWERS[word.lower()] for word in YES_OR_NO.findall(text)]
     return answers[0] if len(answers) == 1 else None
 
 

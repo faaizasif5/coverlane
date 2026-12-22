@@ -46,6 +46,32 @@ def text_then_scan(canvas: Canvas) -> None:
     draw_scan(canvas)
 
 
+def scan_with_fax_header(canvas: Canvas) -> None:
+    draw_scan(canvas)
+    canvas.drawString(10, 790, "FAX 1/1")
+
+
+def filled_form(canvas: Canvas) -> None:
+    write(canvas)
+    canvas.acroForm.textfield(name="insured", value="Acme", x=72, y=600, width=100, height=20)
+
+
+def empty_form(canvas: Canvas) -> None:
+    write(canvas)
+    canvas.acroForm.textfield(name="insured", value="", x=72, y=600, width=100, height=20)
+
+
+def text_over_background(canvas: Canvas) -> None:
+    draw_scan(canvas)
+    for index in range(10):
+        canvas.drawString(72, 700 - index * 20, "Real text over a logo")
+
+
+def text_off_the_page(canvas: Canvas) -> None:
+    write(canvas)
+    canvas.drawString(40_000, 700, "Hidden")
+
+
 def too_many_pages(canvas: Canvas) -> None:
     for _ in range(MAX_PAGES):
         write(canvas)
@@ -67,6 +93,16 @@ def test_numbers_the_lines_across_pages() -> None:
     assert (document.lines[0].page, document.lines[-1].page) == (1, 2)
 
 
+@pytest.mark.parametrize("draw", [empty_form, text_over_background])
+def test_harmless_forms_and_images_are_read(draw: Callable[[Canvas], object]) -> None:
+    assert read_pdf(pdf(draw)).lines
+
+
+def test_text_off_the_page_is_ignored() -> None:
+    """Nobody could see it to confirm it."""
+    assert [line.text for line in read_pdf(pdf(text_off_the_page)).lines] == ["Secret Name Roofing"]
+
+
 @pytest.mark.parametrize(
     ("data", "problem"),
     [
@@ -76,6 +112,8 @@ def test_numbers_the_lines_across_pages() -> None:
         pytest.param(pdf(write, StandardEncryption("x")), PdfProblem.ENCRYPTED, id="encrypted"),
         pytest.param(pdf(draw_scan), PdfProblem.SCANNED, id="scan"),
         pytest.param(pdf(text_then_scan), PdfProblem.SCANNED, id="one page is a scan"),
+        pytest.param(pdf(scan_with_fax_header), PdfProblem.SCANNED, id="scan with a header"),
+        pytest.param(pdf(filled_form), PdfProblem.FILLED_FORM, id="filled form"),
         pytest.param(pdf(lambda _: None), PdfProblem.NO_TEXT, id="blank"),
         pytest.param(pdf(too_many_pages), PdfProblem.TOO_LONG, id="too many pages"),
         pytest.param(pdf(too_much_text), PdfProblem.TOO_LONG, id="too much text"),

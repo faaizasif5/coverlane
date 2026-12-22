@@ -3,9 +3,12 @@ from contextlib import contextmanager
 from enum import StrEnum
 from io import BytesIO
 from operator import itemgetter
+from typing import Any
 
 import pdfplumber
 from pdfminer.pdfdocument import PDFPasswordIncorrect
+from pdfminer.pdftypes import resolve1
+from pdfminer.psparser import LIT, literal_name
 from pdfplumber.page import Page
 from pdfplumber.utils.clustering import cluster_objects
 from pdfplumber.utils.exceptions import PdfminerException
@@ -21,6 +24,9 @@ _MAX_ALIGNED_CHARACTERS = 30_000
 
 # Words on one line can differ slightly in height, for example in bold. In points.
 _LINE_TOLERANCE = 3
+# A scan can have a little real text, such as a fax header.
+_MIN_WORDS_OVER_IMAGE = 20
+_LARGE_IMAGE = 0.5
 
 
 class PdfProblem(StrEnum):
@@ -28,6 +34,8 @@ class PdfProblem(StrEnum):
     TOO_LONG = "too_long"
     ENCRYPTED = "encrypted"
     SCANNED = "scanned"
+    # We can read the labels of a PDF form, but not what was typed into it.
+    FILLED_FORM = "filled_form"
     NO_TEXT = "no_text"
     UNREADABLE = "unreadable"
 
@@ -65,8 +73,19 @@ def read_pdf(data: bytes) -> Document:
 
 
 def _lines_of_words(page: Page) -> list[tuple[Word, ...]]:
-    words = page.extract_words()
-    if not words and page.images:
+    if _has_filled_form(page):
+        raise UnsupportedPdfError(PdfProblem.FILLED_FORM)
+    # Nobody could see text outside the page to confirm it.
+    left, top, right, bottom = page.bbox
+    words = [
+        word
+        for word in page.extract_words()
+        if word["x1"] > left
+        and word["x0"] < right
+        and word["bottom"] > top
+        and word["top"] < bottom
+    ]
+    if _is_scan(page, len(words)):
         raise UnsupportedPdfError(PdfProblem.SCANNED)
     return [
         tuple(
@@ -75,6 +94,27 @@ def _lines_of_words(page: Page) -> list[tuple[Word, ...]]:
         )
         for line in cluster_objects(words, itemgetter("top"), tolerance=_LINE_TOLERANCE)
     ]
+
+
+def _is_scan(page: Page, word_count: int) -> bool:
+    if word_count == 0:
+        return bool(page.images)
+    covered = sum(image["width"] * image["height"] for image in page.images)
+    is_mostly_image = covered >= _LARGE_IMAGE * page.width * page.height
+    return is_mostly_image and word_count < _MIN_WORDS_OVER_IMAGE
+
+
+def _has_filled_form(page: Page) -> bool:
+    for annotation in page.annots:
+        field: dict[str, Any] = annotation["data"]
+        # A field with several boxes keeps its value on their shared parent.
+        parent: dict[str, Any] = resolve1(field.get("Parent")) or {}
+        value = resolve1(field.get("V", parent.get("V")))
+        kind = resolve1(field.get("FT", parent.get("FT")))
+        # A signature adds no text of its own. An unticked box has the value Off.
+        if value and literal_name(kind) != "Sig" and value != LIT("Off"):
+            return True
+    return False
 
 
 @contextmanager

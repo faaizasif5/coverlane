@@ -2,6 +2,7 @@ from types import TracebackType
 from typing import Self
 
 import groq
+from groq.types.chat import ChatCompletion
 
 from coverlane.application.llm import LlmError, LlmProblem, LlmReply, LlmRequest
 
@@ -55,15 +56,7 @@ class GroqLlm:
             # The client does not wrap a reply that is not JSON.
             raise LlmError(LlmProblem.UNAVAILABLE) from None
 
-        choice = completion.choices[0] if completion.choices else None
-        if not choice or choice.finish_reason != "stop" or not choice.message.content:
-            raise LlmError(LlmProblem.INVALID_REPLY)
-        usage = completion.usage
-        return LlmReply(
-            choice.message.content,
-            input_tokens=usage.prompt_tokens if usage else 0,
-            output_tokens=usage.completion_tokens if usage else 0,
-        )
+        return _read(completion)
 
     def __enter__(self) -> Self:
         return self
@@ -75,6 +68,23 @@ class GroqLlm:
         traceback: TracebackType | None,
     ) -> None:
         self._client.close()
+
+
+def _read(completion: object) -> LlmReply:
+    # The client returns other shapes unchecked, for example a proxy's web page as text.
+    if not isinstance(completion, ChatCompletion):
+        raise LlmError(LlmProblem.UNAVAILABLE)
+    choice = completion.choices[0] if completion.choices else None
+    if not choice or choice.finish_reason != "stop":
+        raise LlmError(LlmProblem.INVALID_REPLY)
+    if not choice.message or not choice.message.content:
+        raise LlmError(LlmProblem.INVALID_REPLY)
+    usage = completion.usage
+    return LlmReply(
+        choice.message.content,
+        input_tokens=usage.prompt_tokens if usage else 0,
+        output_tokens=usage.completion_tokens if usage else 0,
+    )
 
 
 def _problem(error: groq.GroqError) -> LlmProblem:

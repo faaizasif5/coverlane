@@ -17,12 +17,14 @@ We set the pass mark first: no wrong value accepted, and at least 90% of fields 
 
 No run passed. Each row is one run per model, and the certificates changed between runs, so rows are not directly comparable. New certificates were written before each of the last two runs, but the prompt and checks were shaped by the earlier ones.
 
-In run 4, both models' results flagged all seven contradictions. The smaller model's six wrong values were insurers matched to the wrong policy.
+In run 4, both models' results flagged all seven contradictions. The smaller model's six wrong values were insurers matched to the wrong policy. The larger model reported 8 fields as missing that were there, because it skipped whole policies on two certificates. The smaller one reported none.
+
+A review later made the checks stricter. Scoring the saved replies from run 4 again gave the same results.
 
 ## Decision
 
 - Use `openai/gpt-oss-120b`. It accepted no wrong value in the last run.
-- A person confirms or corrects every certificate's fields before any rule runs. The evidence check decides what to highlight for them, not what to trust.
+- A person confirms or corrects every certificate's fields before any rule runs. Unclear and missing fields are highlighted. The evidence check decides what to highlight, not what to trust.
 - The LLM lists every place that states a field. Code confirms each one, compares them, and marks a field unclear if they differ.
 - Code also looks for dates, amounts and yes/no labels that the LLM left out, and marks every field of that kind unclear.
 
@@ -38,5 +40,6 @@ In run 4, both models' results flagged all seven contradictions. The smaller mod
 - Rules only see confirmed values, so they return `pass` or `issue`.
 - One certificate used about 3,300 tokens. Within 200,000 a day, that is about 59 certificates for all users together, and fewer if real ones are longer.
 - The search for values left out is broad. An issue date marks every date unclear, and real certificates often have one. It only affects highlighting, so we can narrow it later.
-- It cannot see values written in words, or a repeated name or policy number.
-- Model replies can be invalid (1 of 106 requests), and once a reply left out three whole policies.
+- The checks cannot see values written in words, a shortened name, or a name or policy number stated twice.
+- A policy that the model skips looks the same as one the certificate does not have, so missing fields need as much attention as unclear ones.
+- Model replies can be invalid (1 of 106 requests).

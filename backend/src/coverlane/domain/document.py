@@ -5,6 +5,8 @@ from dataclasses import dataclass
 # In points. A normal space is about 3, and a character about 4 to 6.
 _COLUMN_GAP = 10
 _CHARACTER_WIDTH = 4
+# The file controls every position, so a far away word must not add endless spaces.
+_MAX_COLUMN = 300
 
 
 @dataclass(frozen=True)
@@ -42,8 +44,8 @@ class Line:
         right = 0.0
         for word in self.words:
             if word.box.left - right > _COLUMN_GAP:
-                spaces = round(word.box.left / _CHARACTER_WIDTH) - len(text)
-                text += " " * max(spaces, 2)
+                column = min(round(word.box.left / _CHARACTER_WIDTH), _MAX_COLUMN)
+                text += " " * max(column - len(text), 2)
             elif text:
                 text += " "
             text += word.text

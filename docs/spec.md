@@ -18,7 +18,7 @@ It is a portfolio project showing production-grade agent engineering. Constraint
 
 1. The user uploads a certificate PDF or picks a sample.
 2. Extract the fields, each with the page and bounding box it came from.
-3. Pause for a person to confirm or correct the fields. This happens for every certificate, with unclear fields highlighted (ADR 9).
+3. Pause for a person to confirm or correct the fields. This happens for every certificate, with unclear and missing fields highlighted (ADR 9).
 4. Check the confirmed fields against the organization's requirements in deterministic code. The LLM never decides whether a rule passes.
 5. If there are issues, an LLM drafts an email asking the vendor for a fix.
 6. Pause for a person to approve, edit or reject the draft.
@@ -78,9 +78,9 @@ Interfaces exist only for what we expect to swap or must fake in tests: LLM, ema
 2. **Checkpoints are customer data.** Checkpoint tables are never exposed through a public API.
 3. **Requirements are data**, stored per organization.
 4. **Runs happen in the worker** through a Postgres-backed queue, never inside a web request.
-5. **Side effects are safe to retry.** An approval or correction and the job that resumes the run are saved in one transaction. Side effects sit in their own node after approval and use an outbox with a unique idempotency key per approved email.
+5. **Side effects are safe to retry.** An approval or a confirmation of the fields and the job that resumes the run are saved in one transaction. Side effects sit in their own node after approval and use an outbox with a unique idempotency key per approved email.
 6. **The hard case is covered.** A crash after sending but before saving must not send twice. The fake inbox enforces the key.
-7. **Everything important is audited**: each finding, edit, approval and send, with who and when.
+7. **Everything important is audited**: each finding, correction, confirmation, edit, approval and send, with who and when.
 8. **Demo features are switchable.** Guest mode and fault injection sit behind config flags that default to off.
 9. **Documents are untrusted.** Text inside a PDF is data, never instructions. Prompt injection is tested.
 
@@ -97,6 +97,7 @@ Every table except `organizations` has `organization_id`. Composite foreign keys
 | `certificates` | Storage path, SHA-256, `supersedes_id` |
 | `check_runs` | Status, `as_of`, `previous_run_id`; its ID is the LangGraph thread ID |
 | `extracted_fields` | Value, status, page, box, quote, source (LLM or human) |
+| `field_confirmations` | Person, time and the exact field values they confirmed; one per run |
 | `findings` | Outcome, reason, evidence; unique per run and rule |
 | `email_drafts` | Versioned text; unique per run and version |
 | `approvals` | Decision, person, exact draft; one per run |
@@ -139,7 +140,7 @@ Fields: insured name, certificate holder, insurers, policy numbers, effective an
 - The LLM lists every place that states a field, each with a value, a quote and a line number, never coordinates. Our code finds the value at that line, computes the box, and parses the value from the document's own words. For dates, amounts and yes/no answers, the value on that line is enough if the quote is worded differently.
 - A field is `unclear` if any place cannot be confirmed, if places disagree, or if the document has a date, amount or yes/no label of that kind that the LLM did not list.
 - A person confirms or corrects every field before any rule runs. A missing value is never guessed, and the reviewer sees that `missing` is the LLM's unverified claim.
-- PDFs need a text layer. Scans get a clear "not supported yet" message.
+- PDFs need a text layer. Scans and filled-in PDF forms get a clear "not supported yet" message.
 
 ### Rules
 
@@ -171,7 +172,7 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 | Landing page | "Try the demo" and "Sign up" |
 | Dashboard | Vendors with issues, expiring, or no issues found |
 | Vendor page | Certificates, issues and history |
-| Review screen | Document with highlighted evidence on the left, findings on the right, email approval below |
+| Review screen | Document with highlighted evidence on the left. On the right, the fields to confirm or correct, then the findings. Email approval below. |
 | Agent run page | Live steps and a "Break it" panel |
 | Settings | Editable requirements |
 

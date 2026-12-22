@@ -23,6 +23,7 @@ class FakeGroq(ThreadingHTTPServer):
         self.replies: list[tuple[int, Any]] = []
         self.requests: list[dict[str, Any]] = []
         self.delay_seconds = 0.0
+        self.content_type = "application/json"
 
     @property
     def url(self) -> str:
@@ -40,7 +41,7 @@ class _Handler(BaseHTTPRequestHandler):
         data = reply.encode() if isinstance(reply, str) else json.dumps(reply).encode()
         try:
             self.send_response(status)
-            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Type", self.server.content_type)
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
@@ -123,6 +124,13 @@ ERROR = {"error": {"message": "failed on Secret Name Roofing", "type": "x"}}
         pytest.param(200, completion("{", "length"), LlmProblem.INVALID_REPLY, id="cut short"),
         pytest.param(200, completion(None), LlmProblem.INVALID_REPLY, id="no content"),
         pytest.param(200, {}, LlmProblem.INVALID_REPLY, id="empty"),
+        pytest.param(200, [], LlmProblem.UNAVAILABLE, id="wrong shape"),
+        pytest.param(
+            200,
+            {"choices": [{"finish_reason": "stop", "message": None}]},
+            LlmProblem.INVALID_REPLY,
+            id="no message",
+        ),
         pytest.param(200, "<html>", LlmProblem.UNAVAILABLE, id="not JSON"),
     ],
 )
@@ -146,6 +154,14 @@ def test_failures_are_reported_without_the_document_or_key(
     output = capsys.readouterr()
     assert "Secret Name" not in output.out + output.err
     assert KEY not in output.out + output.err
+
+
+def test_a_web_page_instead_of_a_reply_is_unavailable(groq: FakeGroq, llm: GroqLlm) -> None:
+    groq.content_type = "text/html"
+    groq.replies = [(200, "<html>")]
+
+    with pytest.raises(LlmError, match="unavailable"):
+        llm.complete(REQUEST)
 
 
 def test_a_slow_reply_times_out(groq: FakeGroq, llm: GroqLlm) -> None:

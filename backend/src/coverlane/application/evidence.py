@@ -1,10 +1,11 @@
 """Accepts what the LLM claims only as far as the document's own words confirm it."""
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
 
 from coverlane.domain.certificate import (
+    YES_OR_NO,
     Evidence,
     ExtractedField,
     FieldName,
@@ -16,22 +17,29 @@ from coverlane.domain.document import Box, Document, Line, Word
 
 _DATES = frozenset(name for name in FieldName if name.endswith("_date"))
 _LIMITS = frozenset(name for name in FieldName if name.endswith("_limit"))
+_POLICY_NUMBERS = frozenset(name for name in FieldName if name.endswith("_policy_number"))
 _LABELS = {
     FieldName.ADDITIONAL_INSURED: re.compile(
-        r"\b(?:additional|addl|add'l) (?:insured|insd)\b", re.I
+        r"\b(?:additional|addl|add'l)[ .-]+(?:insureds?|insd)\b", re.I
     ),
     FieldName.WAIVER_OF_SUBROGATION: re.compile(r"\b(?:waiver of )?subr(?:ogation)?\b", re.I),
 }
-_ANSWER = re.compile(r"\b(?:yes|no|y|n)\b", re.I)
 
 _PUNCTUATION = "$.,;:()?"
-_NUMERIC_DATE = re.compile(r"\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}")
+# These look for a date or an amount anywhere in a word, because several can be joined, as in
+# 07/01/2026-06/30/2027 or 500,000/1,000,000.
+_NUMERIC_DATE = re.compile(r"(?<!\d)\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}(?!\d)")
 _MONTH = re.compile(
-    r"jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?"
-    r"|oct(ober)?|nov(ember)?|dec(ember)?",
+    r"(?<![a-z])(?:jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?"
+    r"|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)(?![a-z])",
     re.I,
 )
-_AMOUNT = re.compile(r"(?:USD)?\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?(?:k|m|mm)", re.I)
+_AMOUNT = re.compile(
+    r"(?<!\d)\d{1,3}(?:,\d{3})+(?!\d)|(?<!\d)\d{2,}000(?!\d)|(?<![\w.])\d+(?:\.\d+)?(?:k|m|mm)\b",
+    re.I,
+)
+_CURRENCY = re.compile(r"\$|USD", re.I)
+_LARGE_NUMBER_WORDS = ("thousand", "million")
 # A date such as "Jun 30, 2027" has the most words.
 _MAX_VALUE_WORDS = 3
 
@@ -94,8 +102,8 @@ def _confirm(name: FieldName, claim: Claim, document: Document) -> _Match | None
     copies = _find(claim.quote, line)
     if name in _LABELS:
         # "Yes" alone could answer another question on the same line.
-        copies = [copy for copy in copies if _LABELS[name].search(_text(copy))]
-        copies = copies or _find_answers(name, line)
+        copies = [copy for copy in copies if _find_answers(name, copy)]
+        copies = copies or _find_answers(name, line.words)
     elif not copies and name in _DATES | _LIMITS:
         # The LLM often rewrites May 9, 2027 as 2027-05-09. The value must still be on the line.
         copies = _find_value(name, claimed, line)
@@ -124,60 +132,89 @@ def _find_value(name: FieldName, value: FieldValue, line: Line) -> list[tuple[Wo
     return []
 
 
-def _find_answers(name: FieldName, line: Line) -> list[tuple[Word, ...]]:
+def _find_answers(name: FieldName, words: tuple[Word, ...]) -> list[tuple[Word, ...]]:
     """Find each label of a yes/no field, up to the first answer after it."""
+    text = _text(words)
     others = [label for other, label in _LABELS.items() if other != name]
     found: list[tuple[Word, ...]] = []
-    for label in _LABELS[name].finditer(line.text):
-        answer = _ANSWER.search(line.text, label.end())
-        if answer and not any(
-            other.search(line.text, label.end(), answer.start()) for other in others
-        ):
-            first = line.text.count(" ", 0, label.start())
-            last = line.text.count(" ", 0, answer.start())
-            found.append(line.words[first : last + 1])
+    for label in _LABELS[name].finditer(text):
+        answer = YES_OR_NO.search(text, label.end())
+        # An answer after another label belongs to that one.
+        if answer and not any(other.search(text, label.end(), answer.start()) for other in others):
+            first = text.count(" ", 0, label.start())
+            last = text.count(" ", 0, answer.start())
+            found.append(words[first : last + 1])
     return found
 
 
 def _fields_left_out(
     confirmed: Mapping[FieldName, Sequence[_Match]], document: Document
 ) -> set[FieldName]:
-    explained = {
-        (match.line.number, word)
-        for found in confirmed.values()
-        for match in found
-        for copy in match.copies
-        for word in copy
-    }
+    # Only a field of the same kind explains a date or an amount. A long name could hide one.
+    policy_numbers = _policy_number_words(confirmed)
+    dates = _words_of(confirmed, _DATES) | policy_numbers
+    amounts = _words_of(confirmed, _LIMITS) | policy_numbers
+
     left_out: set[FieldName] = set()
     for line in document.lines:
         for index, word in enumerate(line.words):
-            if (line.number, word) in explained:
-                continue
-            if _looks_like_date(line.words, index):
+            if (line.number, word) not in dates and _looks_like_date(line.words, index):
                 left_out |= _DATES
-            if _looks_like_amount(line.words, index):
+            if (line.number, word) not in amounts and _looks_like_amount(line.words, index):
                 left_out |= _LIMITS
         for name, label in _LABELS.items():
-            on_this_line = any(match.line == line for match in confirmed[name])
-            if label.search(line.text) and not on_this_line:
-                left_out.add(name)
+            explained = _words_of(confirmed, {name})
+            for mention in label.finditer(line.text):
+                last_word = line.words[line.text.count(" ", 0, mention.end())]
+                if (line.number, last_word) not in explained:
+                    left_out.add(name)
     return left_out
 
 
+def _words_of(
+    confirmed: Mapping[FieldName, Sequence[_Match]], names: Set[FieldName]
+) -> set[tuple[int, Word]]:
+    return {
+        (match.line.number, word)
+        for name in names
+        for match in confirmed[name]
+        for copy in match.copies
+        for word in copy
+    }
+
+
+def _policy_number_words(
+    confirmed: Mapping[FieldName, Sequence[_Match]],
+) -> set[tuple[int, Word]]:
+    """Policy numbers such as GL-12-34-5678 look like dates. A real date does not count."""
+    return {
+        (match.line.number, copy[0])
+        for name in _POLICY_NUMBERS
+        for match in confirmed[name]
+        for copy in match.copies
+        if len(copy) == 1
+        and parse_value(FieldName.UMBRELLA_EXPIRY_DATE, copy[0].text) is None
+        and parse_value(FieldName.UMBRELLA_LIMIT, copy[0].text) is None
+    }
+
+
 def _looks_like_date(words: tuple[Word, ...], index: int) -> bool:
-    text = words[index].text.strip(_PUNCTUATION)
-    if _NUMERIC_DATE.fullmatch(text):
+    text = words[index].text
+    if _NUMERIC_DATE.search(text):
         return True
-    beside = [*words[max(index - 1, 0) : index], *words[index + 1 : index + 2]]
-    return bool(_MONTH.fullmatch(text)) and any(word.text[0].isdigit() for word in beside)
+    nearby = _text(words[max(index - 1, 0) : index + 2])
+    return bool(_MONTH.search(text)) and any(character.isdigit() for character in nearby)
 
 
 def _looks_like_amount(words: tuple[Word, ...], index: int) -> bool:
     text = words[index].text
-    has_currency = text.startswith("$") or (index > 0 and words[index - 1].text in ("$", "USD"))
+    if _AMOUNT.search(text):
+        return True
+    before = words[index - 1].text if index else ""
+    after = _comparable(words[index + 1].text)[0] if index + 1 < len(words) else ""
+    has_currency = bool(_CURRENCY.search(text) or _CURRENCY.fullmatch(before))
     has_digit = any(character.isdigit() for character in text)
-    return (has_currency and has_digit) or bool(_AMOUNT.fullmatch(text.strip(_PUNCTUATION)))
+    return has_digit and (has_currency or after in _LARGE_NUMBER_WORDS)
 
 
 def _runs(line: Line, size: int) -> list[tuple[Word, ...]]:
