@@ -11,7 +11,9 @@ Foundation and reliable core. There is no user interface for checks yet.
 - Specification, delivery plan and seven architecture decision records
 - API with validated settings, structured JSON logs and a health check that covers the database
 - Web app shell with a single brand config and API types generated from the OpenAPI schema
-- `pnpm dev` to start Postgres, the API and the web app, and `pnpm check` to run the checks
+- `pnpm dev` to start Postgres, the API, the worker and the web app, and `pnpm check` to run the checks
 - CI for the backend, frontend, API types, secrets and dependency licenses
+- Tenant tables with row-level security, restricted roles for the API and worker, and isolation tests
+- Job queue in Postgres with leases, retries and recovery after a worker is killed
 - Git hooks that block commits and pushes to `main` and `dev`
 - Claude Code project rules, reviewer, permissions, check hooks and release steps

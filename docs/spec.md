@@ -84,7 +84,7 @@ Interfaces exist only for what we expect to swap or must fake in tests: LLM, ema
 
 ### Data model
 
-Every table except `organizations` has `organization_id`. Composite foreign keys stop a row from pointing at another organization's data.
+Every table except `organizations` has `organization_id`. Composite foreign keys stop a row from pointing at another organization's data. Each table and column is added when the first code that uses it is built.
 
 | Table | Purpose and key constraints |
 |---|---|

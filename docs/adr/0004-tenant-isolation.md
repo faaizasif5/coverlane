@@ -17,11 +17,11 @@ The API and the worker connect as separate Postgres roles, and neither can bypas
 | Finding a user's organization | A policy on `organization_members` that matches the verified user ID, set the same way |
 | `organizations` | A policy on its `id`, since it has no `organization_id` |
 | Creating a workspace, removing expired demo workspaces | Narrow database functions, each granted only to the role that needs it |
-| Worker claiming jobs | A policy on `jobs` granted only to the worker role. The claimed job then sets the organization. |
+| Worker claiming jobs | Policies on `jobs`, granted only to the worker role, that apply only while no organization is set. The claimed job then sets the organization. |
 | Checkpoints | Private schema, granted only to the worker role |
 | File storage | Its key bypasses RLS, so paths come only from rows already read under RLS |
 
-Composite foreign keys on `(organization_id, id)` prevent references across tenants.
+Composite foreign keys on `(organization_id, id)` prevent references across tenants. Tables live in a private `app` schema, because Supabase grants its public roles access to new tables in `public`.
 
 Migrations are plain SQL run by the Supabase CLI. The one exception is LangGraph's own `setup()`, which creates its checkpoint tables as an explicit deploy step.
 

@@ -14,13 +14,13 @@ One phase at a time, stopping for approval at the end of each. Phases 0 and 1 ar
 
 ## Phase 1: Reliable core (`v0.1.0`, with Phase 0)
 
-Extraction and findings are hardcoded. There is no UI.
+Extraction and findings are hardcoded. There is no UI, and no API endpoint for checks until Phase 3 adds login. Each table is added by the branch that first uses it.
 
 **Done when** tests kill the worker before approval, after approval, and after sending but before saving, and each approved run finishes with exactly one email.
 
 | Status | Branch | Delivers |
 |---|---|---|
-| Planned | `feat/tenant-schema-and-queue` | Tables, RLS, isolation tests, job queue, worker process |
+| Done | `feat/tenant-schema-and-queue` | First six tables, RLS, isolation tests, job queue, worker process |
 | Planned | `feat/check-workflow` | Checkpoint store, graph, approval pause |
 | Planned | `feat/email-outbox` | Outbox, fake inbox, crash tests, linked runs, changelog |
 
