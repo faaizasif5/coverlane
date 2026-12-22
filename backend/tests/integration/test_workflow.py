@@ -113,6 +113,46 @@ def test_a_job_without_a_decision_pauses_again(
     assert len(drafts(admin, run_id)) == 1
 
 
+def test_a_crash_after_the_last_step_does_not_repeat_it(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, tenant: Tenant
+) -> None:
+    """LangGraph has saved the finished run, but the run's status and job were not saved."""
+    run_id = add_run(admin, tenant, as_of=IN_FORCE)
+    add_job(admin, tenant, run_id)
+    with worker_pool.connection() as connection:
+        job = claim_job(connection, "crashed", timedelta(0))
+    assert job is not None
+    run_check(worker_pool, job)
+    assert run_status(admin, run_id) == "queued"
+
+    Worker(worker_pool, run_check).run_next_job()
+
+    assert run_status(admin, run_id) == "completed"
+    assert events(admin, run_id) == ["certificate_evaluated", "check_completed"]
+
+
+def test_a_step_that_failed_once_runs_again(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    run_id: UUID,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail(_connection: psycopg.Connection, _job: ClaimedJob) -> None:
+        raise ValueError
+
+    worker = Worker(worker_pool, run_check)
+    with monkeypatch.context() as patch:
+        patch.setattr(graph, "draft_email", fail)
+        worker.run_next_job()
+    assert job_statuses(admin, run_id) == ["queued"]
+    admin.execute("UPDATE app.jobs SET available_at = now() WHERE status = 'queued'")
+
+    worker.run_next_job()
+
+    assert run_status(admin, run_id) == "awaiting_approval"
+    assert events(admin, run_id) == UNTIL_PAUSED
+
+
 @pytest.mark.parametrize("steps", [1, 2])
 def test_a_worker_killed_before_approval_is_replaced(
     admin: psycopg.Connection, worker_url: str, run_id: UUID, steps: int
