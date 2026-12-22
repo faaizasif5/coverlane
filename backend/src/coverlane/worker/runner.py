@@ -22,8 +22,11 @@ from coverlane.application.jobs import (
 )
 from coverlane.infrastructure.database import organization_transaction
 
+# Saves the state a job leaves its run in, in the same transaction that completes the job.
+JobOutcome = Callable[[psycopg.Connection, ClaimedJob], None]
+
 # Does the work of one job. It must be safe to run again after a crash at any point.
-JobHandler = Callable[[ConnectionPool, ClaimedJob], None]
+JobHandler = Callable[[ConnectionPool, ClaimedJob], JobOutcome]
 
 _logger = structlog.get_logger(__name__)
 
@@ -85,7 +88,7 @@ class Worker:
         _logger.info("job_started")
         try:
             with self._lease_renewed(job):
-                self._handler(self._pool, job)
+                outcome = self._handler(self._pool, job)
         except LeaseLostError:
             raise
         except Exception as error:  # noqa: BLE001 - any failure is retried, then given up
@@ -98,14 +101,13 @@ class Worker:
                 self._settle(job, retry_job)
                 _logger.warning("job_will_retry", error_type=error_type)
         else:
-            self._settle(job, complete_job)
+            self._settle(job, outcome, complete_job)
             _logger.info("job_completed")
 
-    def _settle(
-        self, job: ClaimedJob, outcome: Callable[[psycopg.Connection, ClaimedJob], None]
-    ) -> None:
+    def _settle(self, job: ClaimedJob, *steps: JobOutcome) -> None:
         with organization_transaction(self._pool, job.organization_id) as connection:
-            outcome(connection, job)
+            for step in steps:
+                step(connection, job)
 
     @contextmanager
     def _lease_renewed(self, job: ClaimedJob) -> Generator[None]:

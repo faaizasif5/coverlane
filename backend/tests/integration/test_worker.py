@@ -13,13 +13,15 @@ from uuid import UUID
 import psycopg
 import pytest
 from psycopg_pool import ConnectionPool
+from runs import IN_FORCE, add_job, add_run
 from tenants import Tenant
 
+from coverlane.application.checks import finish_check
 from coverlane.application.jobs import MAX_ATTEMPTS, ClaimedJob
 from coverlane.infrastructure.database import create_pool
 from coverlane.logging import configure_logging
 from coverlane.worker.handler import run_check
-from coverlane.worker.runner import Worker
+from coverlane.worker.runner import JobOutcome, Worker
 
 TEST_WORKER = [sys.executable, str(Path(__file__).with_name("worker_process.py"))]
 REAL_WORKER = [str(Path(sys.executable).with_name("coverlane-worker"))]
@@ -27,12 +29,10 @@ REAL_WORKER = [str(Path(sys.executable).with_name("coverlane-worker"))]
 
 @pytest.fixture
 def run_id(admin: psycopg.Connection, tenant: Tenant) -> UUID:
-    """A run whose job is waiting in the queue."""
-    admin.execute(
-        "INSERT INTO app.jobs (organization_id, check_run_id) VALUES (%s, %s)",
-        [tenant.organization_id, tenant.check_run_id],
-    )
-    return tenant.check_run_id
+    """A run without issues whose job is waiting in the queue."""
+    run_id = add_run(admin, tenant, as_of=IN_FORCE)
+    add_job(admin, tenant, run_id)
+    return run_id
 
 
 def state(admin: psycopg.Connection, run_id: UUID) -> tuple[str, str, int]:
@@ -40,12 +40,13 @@ def state(admin: psycopg.Connection, run_id: UUID) -> tuple[str, str, int]:
         """
         SELECT run.status, job.status, job.attempts
         FROM app.check_runs AS run
-        JOIN app.jobs AS job ON job.check_run_id = run.id AND job.attempts > 0
+        JOIN app.jobs AS job ON job.check_run_id = run.id
         WHERE run.id = %s
         """,
         [run_id],
     ).fetchone()
-    return row or ("queued", "queued", 0)
+    assert row is not None
+    return row
 
 
 def wait_for_state(admin: psycopg.Connection, run_id: UUID, expected: tuple[str, str, int]) -> None:
@@ -88,13 +89,33 @@ def test_a_job_is_run_once_and_completed(
 def test_repeating_a_finished_job_changes_nothing(
     admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID
 ) -> None:
-    def run_twice(pool: ConnectionPool, job: ClaimedJob) -> None:
-        run_check(pool, job)
-        run_check(pool, job)
+    def finish_twice(connection: psycopg.Connection, job: ClaimedJob) -> None:
+        finish_check(connection, job)
+        finish_check(connection, job)
 
-    Worker(worker_pool, run_twice).run_next_job()
+    Worker(worker_pool, lambda _pool, _job: finish_twice).run_next_job()
 
+    assert state(admin, run_id) == ("completed", "completed", 1)
     assert events(admin, run_id) == ["check_completed"]
+
+
+def test_the_run_status_and_its_job_are_saved_together(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID
+) -> None:
+    """Otherwise a person could act on a paused run while its job is still active."""
+
+    def finish_then_crash(connection: psycopg.Connection, job: ClaimedJob) -> None:
+        finish_check(connection, job)
+        raise psycopg.OperationalError
+
+    with pytest.raises(psycopg.OperationalError):
+        Worker(worker_pool, lambda _pool, _job: finish_then_crash).run_next_job()
+    assert state(admin, run_id) == ("queued", "running", 1)
+    assert events(admin, run_id) == []
+
+    admin.execute("UPDATE app.jobs SET lease_expires_at = now() WHERE status = 'running'")
+    Worker(worker_pool, run_check).run_next_job()
+    assert state(admin, run_id) == ("completed", "completed", 2)
 
 
 def test_a_job_that_keeps_failing_is_retried_and_then_given_up(
@@ -103,7 +124,7 @@ def test_a_job_that_keeps_failing_is_retried_and_then_given_up(
     run_id: UUID,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    def fail(pool: ConnectionPool, job: ClaimedJob) -> None:
+    def fail(pool: ConnectionPool, job: ClaimedJob) -> JobOutcome:
         raise ValueError("Acme Roofing policy GL-1")
 
     configure_logging("INFO")
@@ -158,10 +179,10 @@ def test_the_lease_is_renewed_while_a_long_job_runs(
     lease = timedelta(seconds=1)
     taken_over: list[bool] = []
 
-    def outlast_the_lease(pool: ConnectionPool, job: ClaimedJob) -> None:
+    def outlast_the_lease(pool: ConnectionPool, job: ClaimedJob) -> JobOutcome:
         time.sleep(2)
         taken_over.append(Worker(worker_pool, run_check, lease=lease).run_next_job())
-        run_check(pool, job)
+        return run_check(pool, job)
 
     Worker(worker_pool, outlast_the_lease, lease=lease).run_next_job()
 
@@ -172,12 +193,12 @@ def test_the_lease_is_renewed_while_a_long_job_runs(
 def test_a_worker_that_lost_its_lease_changes_nothing(
     admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID
 ) -> None:
-    def lose_the_lease(pool: ConnectionPool, job: ClaimedJob) -> None:
+    def lose_the_lease(pool: ConnectionPool, job: ClaimedJob) -> JobOutcome:
         admin.execute(
             "UPDATE app.jobs SET lease_token = gen_random_uuid(), attempts = 2 WHERE id = %s",
             [job.id],
         )
-        run_check(pool, job)
+        return run_check(pool, job)
 
     assert Worker(worker_pool, lose_the_lease).run_next_job() is True
 

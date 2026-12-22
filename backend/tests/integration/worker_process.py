@@ -7,6 +7,7 @@ import sys
 import time
 from datetime import timedelta
 from threading import Event
+from typing import NoReturn
 
 from psycopg_pool import ConnectionPool
 
@@ -16,9 +17,10 @@ from coverlane.worker.handler import run_check
 from coverlane.worker.runner import Worker
 
 
-def hang(pool: ConnectionPool, job: ClaimedJob) -> None:
+def hang(pool: ConnectionPool, job: ClaimedJob) -> NoReturn:
     print("handler is hanging", flush=True)
-    time.sleep(600)
+    while True:
+        time.sleep(600)
 
 
 def main() -> None:
