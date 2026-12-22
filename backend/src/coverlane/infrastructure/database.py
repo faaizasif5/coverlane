@@ -10,6 +10,15 @@ _CONNECT_TIMEOUT_SECONDS = 2
 _POOL_TIMEOUT_SECONDS = 5
 _QUERY_TIMEOUT_MS = 2_000
 
+# Notice a silently lost network within about 25 seconds. The server's own query limits cannot
+# reach us then, and the operating system could wait for hours.
+_LOST_NETWORK_LIMITS = {
+    "keepalives_idle": 10,
+    "keepalives_interval": 5,
+    "keepalives_count": 3,
+    "tcp_user_timeout": 25_000,
+}
+
 _logger = structlog.get_logger(__name__)
 
 
@@ -23,7 +32,7 @@ def create_pool(database_url: str, *, max_size: int) -> ConnectionPool:
         timeout=_POOL_TIMEOUT_SECONDS,
         # Replaces connections that a database restart has broken.
         check=ConnectionPool.check_connection,
-        kwargs={"connect_timeout": _CONNECT_TIMEOUT_SECONDS},
+        kwargs={"connect_timeout": _CONNECT_TIMEOUT_SECONDS, **_LOST_NETWORK_LIMITS},
     )
 
 

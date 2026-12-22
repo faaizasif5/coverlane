@@ -27,11 +27,13 @@ create policy current_organization on app.jobs to coverlane_api, coverlane_worke
   using (organization_id = (select app.current_organization_id()));
 
 -- The worker cannot know the organization until it has claimed a job, so it sees every job while
--- no organization is set. Jobs hold only IDs and queue state.
+-- no organization is set. Jobs hold only IDs and queue state. In that state it can only start
+-- unfinished jobs: finishing one needs the organization.
 create policy read_to_claim on app.jobs for select to coverlane_worker
   using ((select app.current_organization_id()) is null);
 create policy claim on app.jobs for update to coverlane_worker
-  using ((select app.current_organization_id()) is null);
+  using ((select app.current_organization_id()) is null and status in ('queued', 'running'))
+  with check ((select app.current_organization_id()) is null and status = 'running');
 
 grant insert on app.jobs to coverlane_api;
 grant select on app.jobs to coverlane_worker;

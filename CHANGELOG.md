@@ -8,7 +8,7 @@ Foundation and reliable core. There is no user interface for checks yet.
 
 ### Added
 
-- Specification, delivery plan and seven architecture decision records
+- Specification, delivery plan and architecture decision records
 - API with validated settings, structured JSON logs and a health check that covers the database
 - Web app shell with a single brand config and API types generated from the OpenAPI schema
 - `pnpm dev` to start Postgres, the API, the worker and the web app, and `pnpm check` to run the checks

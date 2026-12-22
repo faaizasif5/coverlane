@@ -129,5 +129,5 @@ class Worker:
             except LeaseLostError:
                 # The handler cannot be interrupted, but its next write will be refused.
                 return
-            except psycopg.OperationalError as error:
+            except psycopg.Error as error:
                 _logger.warning("lease_renewal_failed", error_type=type(error).__name__)

@@ -62,12 +62,14 @@ def claim_job(connection: psycopg.Connection, owner: str, lease: timedelta) -> C
 def require_lease(connection: psycopg.Connection, job: ClaimedJob) -> None:
     """Call this first in every transaction that writes on behalf of a job.
 
-    It locks the job, so no other worker can take it over until the transaction ends.
+    It locks the job, so no other worker can take it over until the transaction ends. It also
+    fails if the transaction has not set the job's organization, since its writes would be lost.
     """
     held = connection.execute(
         """
         SELECT FROM app.jobs
-        WHERE organization_id = %s AND id = %s AND lease_token = %s
+        WHERE organization_id = %s AND organization_id = app.current_organization_id()
+          AND id = %s AND lease_token = %s
         FOR UPDATE
         """,
         [job.organization_id, job.id, job.lease_token],
@@ -96,16 +98,20 @@ def retry_job(connection: psycopg.Connection, job: ClaimedJob) -> None:
 
 
 def fail_job(connection: psycopg.Connection, job: ClaimedJob) -> None:
-    """Give up on the job and mark its run as failed."""
+    """Give up on the job, and mark its run as failed unless an attempt already finished it."""
     require_lease(connection, job)
     _release(connection, job, status="failed")
-    connection.execute(
-        "UPDATE app.check_runs SET status = 'failed' WHERE organization_id = %s AND id = %s",
+    run = connection.execute(
+        """
+        UPDATE app.check_runs SET status = 'failed'
+        WHERE organization_id = %s AND id = %s AND status = 'queued'
+        """,
         [job.organization_id, job.check_run_id],
     )
-    record_event(
-        connection, job.organization_id, job.check_run_id, actor=SYSTEM, action="check_failed"
-    )
+    if run.rowcount > 0:
+        record_event(
+            connection, job.organization_id, job.check_run_id, actor=SYSTEM, action="check_failed"
+        )
 
 
 def retry_delay(attempt: int) -> timedelta:

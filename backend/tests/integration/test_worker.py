@@ -136,6 +136,22 @@ def test_a_job_that_keeps_crashing_its_worker_is_given_up(
     assert state(admin, run_id) == ("failed", "failed", MAX_ATTEMPTS + 1)
 
 
+def test_giving_up_does_not_undo_a_run_that_already_finished(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID
+) -> None:
+    """The last allowed attempt can finish the run, then crash before completing its job."""
+    admin.execute(
+        "UPDATE app.jobs SET attempts = %s WHERE check_run_id = %s AND status = 'queued'",
+        [MAX_ATTEMPTS, run_id],
+    )
+    admin.execute("UPDATE app.check_runs SET status = 'completed' WHERE id = %s", [run_id])
+
+    Worker(worker_pool, run_check).run_next_job()
+
+    assert state(admin, run_id) == ("completed", "failed", MAX_ATTEMPTS + 1)
+    assert events(admin, run_id) == []
+
+
 def test_the_lease_is_renewed_while_a_long_job_runs(
     admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID
 ) -> None:
@@ -212,6 +228,24 @@ def test_the_worker_command_runs_queued_jobs(
 ) -> None:
     with process(REAL_WORKER, WORKER_DATABASE_URL=worker_url):
         wait_for_state(admin, run_id, ("completed", "completed", 1))
+
+
+def test_an_unexpected_crash_is_logged_without_the_error_message(api_url: str) -> None:
+    # The API's role may not read jobs, so the first claim fails in a way that retrying cannot fix.
+    result = subprocess.run(  # noqa: S603
+        REAL_WORKER,
+        env=os.environ | {"WORKER_DATABASE_URL": api_url},
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+
+    assert result.returncode == 1
+    assert "worker_crashed" in result.stdout
+    assert "InsufficientPrivilege" in result.stdout
+    assert "claim_job" in result.stdout
+    assert "permission denied" not in result.stdout + result.stderr
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot send SIGTERM. CI runs this.")

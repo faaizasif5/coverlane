@@ -179,6 +179,51 @@ def test_a_stale_worker_cannot_act_on_a_job_it_lost(
     assert job_state(admin, job_id) == ("running", 2, "worker-2", current.lease_token)
 
 
+def test_a_job_cannot_be_taken_over_while_its_worker_is_writing(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, tenant: Tenant
+) -> None:
+    job_id = add_job(admin, tenant)
+    job = claim_existing(worker_pool)
+    expire_lease(admin, job_id)
+
+    with organization_transaction(worker_pool, job.organization_id) as connection:
+        require_lease(connection, job)
+        assert claim(worker_pool, "worker-2") is None
+
+    assert claim_existing(worker_pool, "worker-2").attempt == 2
+
+
+def test_a_job_cannot_be_written_to_without_its_organization(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, tenant: Tenant
+) -> None:
+    add_job(admin, tenant)
+    job = claim_existing(worker_pool)
+
+    with pytest.raises(LeaseLostError), worker_pool.connection() as connection:
+        require_lease(connection, job)
+
+
+@pytest.mark.parametrize("status", ["queued", "completed", "failed"])
+def test_without_an_organization_a_worker_can_only_claim(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, tenant: Tenant, status: str
+) -> None:
+    add_job(admin, tenant)
+    claim_existing(worker_pool)
+
+    with (
+        pytest.raises(errors.InsufficientPrivilege, match="row-level security"),
+        worker_pool.connection() as connection,
+    ):
+        connection.execute(
+            """
+            UPDATE app.jobs
+            SET status = %s, lease_owner = NULL, lease_token = NULL, lease_expires_at = NULL
+            WHERE status = 'running'
+            """,
+            [status],
+        )
+
+
 def test_a_completed_job_is_not_claimed_again(
     admin: psycopg.Connection, worker_pool: ConnectionPool, tenant: Tenant
 ) -> None:
