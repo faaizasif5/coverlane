@@ -4,7 +4,7 @@
 
 Coverlane checks subcontractors' insurance certificates against an organization's requirements, flags issues, and drafts a follow-up email for a person to approve. Built with LangGraph, FastAPI and Next.js.
 
-**Status:** in development. The web app only shows whether its API and database are available. Behind it, a worker process runs queued checks, but they do not check anything yet.
+**Status:** in development. The web app only shows whether its API and database are available. Behind it, a worker evaluates one sample rule, drafts an email if there is an issue and pauses for approval. It does not read certificates or send email yet.
 
 ## Run it locally
 

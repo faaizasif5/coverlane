@@ -18,12 +18,12 @@ The API and the worker connect as separate Postgres roles, and neither can bypas
 | `organizations` | A policy on its `id`, since it has no `organization_id` |
 | Creating a workspace, removing expired demo workspaces | Narrow database functions, each granted only to the role that needs it |
 | Worker claiming jobs | Policies on `jobs`, granted only to the worker role, that apply only while no organization is set. The claimed job then sets the organization. |
-| Checkpoints | Private schema, granted only to the worker role |
+| Checkpoints | Private `langgraph` schema, granted only to the worker role. The tables have no organization column, so RLS cannot separate them. They hold run IDs, step names and routing outcomes, never customer data. |
 | File storage | Its key bypasses RLS, so paths come only from rows already read under RLS |
 
 Composite foreign keys on `(organization_id, id)` prevent references across tenants. Tables live in a private `app` schema, because Supabase grants its public roles access to new tables in `public`.
 
-Migrations are plain SQL run by the Supabase CLI. The one exception is LangGraph's own `setup()`, which creates its checkpoint tables as an explicit deploy step.
+Migrations are plain SQL run by the Supabase CLI, including LangGraph's checkpoint tables. We copy them from its `setup()` instead of running it, so there is one way to change the database and the app never needs an owner's connection.
 
 ## Alternatives
 
@@ -34,4 +34,4 @@ Migrations are plain SQL run by the Supabase CLI. The one exception is LangGraph
 
 - Every query runs inside a transaction that sets the organization.
 - Tests must cover connection reuse, where a setting could leak between requests.
-- LangGraph upgrades may change its tables, so they need review like a migration.
+- LangGraph upgrades may change its tables. A test compares ours with the installed version, and a difference needs a new migration.
