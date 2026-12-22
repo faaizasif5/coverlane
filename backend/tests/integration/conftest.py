@@ -45,6 +45,11 @@ def admin(admin_url: str) -> Iterator[psycopg.Connection]:
     with psycopg.connect(admin_url, autocommit=True) as connection:
         yield connection
         connection.execute("TRUNCATE app.organizations CASCADE")
+        connection.execute(
+            """
+            TRUNCATE langgraph.checkpoints, langgraph.checkpoint_blobs, langgraph.checkpoint_writes
+            """
+        )
 
 
 @pytest.fixture(scope="session")
