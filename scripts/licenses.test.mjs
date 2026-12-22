@@ -19,6 +19,16 @@ test("allows the file-level copyleft that LangGraph's packages use", () => {
   }
 });
 
+test("allows the licenses that pdfplumber's packages use", () => {
+  for (const license of [
+    "MIT-0",
+    "MIT-CMU",
+    "BSD-3-Clause, Apache-2.0, dependency licenses",
+  ]) {
+    assert.equal(isAllowed(license), true, license);
+  }
+});
+
 test("rejects strong copyleft, source-available and unknown licenses", () => {
   for (const license of ["AGPL-3.0-only", "GPL-3.0-or-later", "SSPL-1.0", "BUSL-1.1", "Unknown", ""]) {
     assert.equal(isAllowed(license), false, license);

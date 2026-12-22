@@ -4,7 +4,7 @@
 
 Coverlane checks subcontractors' insurance certificates against an organization's requirements, flags issues, and drafts a follow-up email for a person to approve. Built with LangGraph, FastAPI and Next.js.
 
-**Status:** in development. The web app only shows whether its API and database are available. Behind it, a worker evaluates one sample rule, drafts an email if there is an issue, pauses for approval, and sends the approved email to a fake inbox. It does not read certificates yet, and approving has no screen or API.
+**Status:** in development. The web app only shows whether its API and database are available. Behind it, a worker evaluates one sample rule, drafts an email if there is an issue, pauses for approval, and sends the approved email to a fake inbox. A separate trial reads synthetic certificates with an LLM, but the worker does not use it yet, and approving has no screen or API. [What we measured](docs/adr/0009-person-confirms-extraction.md)
 
 ## Run it locally
 

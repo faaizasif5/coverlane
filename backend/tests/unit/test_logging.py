@@ -67,8 +67,8 @@ def test_messages_below_the_level_are_dropped(capsys: pytest.CaptureFixture[str]
     assert capsys.readouterr().out == ""
 
 
-@pytest.mark.parametrize("name", ["psycopg", "psycopg.pool"])
-def test_database_driver_messages_are_not_logged(
+@pytest.mark.parametrize("name", ["psycopg", "psycopg.pool", "pdfminer.pdfinterp"])
+def test_messages_that_can_hold_private_data_are_not_logged(
     name: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     configure_logging("DEBUG")

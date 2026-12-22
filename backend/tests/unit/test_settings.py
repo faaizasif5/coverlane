@@ -3,7 +3,7 @@ from collections.abc import Callable
 import pytest
 from pydantic import ValidationError
 
-from coverlane.settings import load_api_settings, load_worker_settings
+from coverlane.settings import load_api_settings, load_llm_settings, load_worker_settings
 
 both_processes = pytest.mark.parametrize(
     ("load", "variable"),
@@ -44,3 +44,15 @@ def test_an_invalid_database_url_is_rejected_without_revealing_it(
         load()
 
     assert "secret" not in str(error.value)
+
+
+@pytest.mark.parametrize("key", [None, ""])
+def test_a_missing_groq_key_is_reported_by_name(
+    monkeypatch: pytest.MonkeyPatch, key: str | None
+) -> None:
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    if key is not None:
+        monkeypatch.setenv("GROQ_API_KEY", key)
+
+    with pytest.raises(ValidationError, match="groq_api_key"):
+        load_llm_settings()
