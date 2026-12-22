@@ -1,0 +1,71 @@
+"""The fields of an insurance certificate, and how to read their values from its text."""
+
+import re
+from datetime import date, datetime
+from enum import StrEnum
+
+type FieldValue = str | int | bool | date
+
+
+class FieldName(StrEnum):
+    INSURED_NAME = "insured_name"
+    CERTIFICATE_HOLDER = "certificate_holder"
+    GENERAL_LIABILITY_INSURER = "general_liability_insurer"
+    GENERAL_LIABILITY_POLICY_NUMBER = "general_liability_policy_number"
+    GENERAL_LIABILITY_EFFECTIVE_DATE = "general_liability_effective_date"
+    GENERAL_LIABILITY_EXPIRY_DATE = "general_liability_expiry_date"
+    GENERAL_LIABILITY_EACH_OCCURRENCE_LIMIT = "general_liability_each_occurrence_limit"
+    GENERAL_LIABILITY_AGGREGATE_LIMIT = "general_liability_aggregate_limit"
+    AUTO_LIABILITY_INSURER = "auto_liability_insurer"
+    AUTO_LIABILITY_POLICY_NUMBER = "auto_liability_policy_number"
+    AUTO_LIABILITY_EFFECTIVE_DATE = "auto_liability_effective_date"
+    AUTO_LIABILITY_EXPIRY_DATE = "auto_liability_expiry_date"
+    AUTO_LIABILITY_LIMIT = "auto_liability_limit"
+    WORKERS_COMPENSATION_INSURER = "workers_compensation_insurer"
+    WORKERS_COMPENSATION_POLICY_NUMBER = "workers_compensation_policy_number"
+    WORKERS_COMPENSATION_EFFECTIVE_DATE = "workers_compensation_effective_date"
+    WORKERS_COMPENSATION_EXPIRY_DATE = "workers_compensation_expiry_date"
+    UMBRELLA_INSURER = "umbrella_insurer"
+    UMBRELLA_POLICY_NUMBER = "umbrella_policy_number"
+    UMBRELLA_EFFECTIVE_DATE = "umbrella_effective_date"
+    UMBRELLA_EXPIRY_DATE = "umbrella_expiry_date"
+    UMBRELLA_LIMIT = "umbrella_limit"
+    ADDITIONAL_INSURED = "additional_insured"
+    WAIVER_OF_SUBROGATION = "waiver_of_subrogation"
+
+
+# US order only: 01/02/2027 is January 2.
+_DATE_FORMATS = ("%m/%d/%Y", "%Y-%m-%d", "%b %d, %Y", "%B %d, %Y")
+_DOLLARS = re.compile(r"(?:USD\s*|\$\s*)?(\d{1,3}(?:,\d{3})+|\d+)")
+_YES_OR_NO = {"yes": True, "y": True, "no": False, "n": False}
+
+
+def parse_value(field: FieldName, text: str) -> FieldValue | None:
+    """Read the field's value from its text, or return None if it is not completely clear."""
+    text = " ".join(text.split())
+    if field.endswith("_date"):
+        return _parse_date(text)
+    if field.endswith("_limit"):
+        return _parse_dollars(text)
+    if field in (FieldName.ADDITIONAL_INSURED, FieldName.WAIVER_OF_SUBROGATION):
+        return _parse_yes_or_no(text)
+    return text or None
+
+
+def _parse_date(text: str) -> date | None:
+    for date_format in _DATE_FORMATS:
+        try:
+            return datetime.strptime(text, date_format).date()
+        except ValueError:
+            continue
+    return None
+
+
+def _parse_dollars(text: str) -> int | None:
+    match = _DOLLARS.fullmatch(text)
+    return int(match[1].replace(",", "")) if match else None
+
+
+def _parse_yes_or_no(text: str) -> bool | None:
+    answers = [_YES_OR_NO[word] for word in re.findall(r"\w+", text.lower()) if word in _YES_OR_NO]
+    return answers[0] if len(answers) == 1 else None

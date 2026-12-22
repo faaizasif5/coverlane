@@ -10,7 +10,11 @@ const ALLOWED = new Set([
   "ISC",
   "LGPL-3.0-only",
   "LGPL-3.0-or-later",
+  // pypdfium2. It bundles PDFium, whose own dependencies were checked by hand.
+  "BSD-3-Clause, Apache-2.0, dependency licenses",
   "MIT",
+  "MIT-0",
+  "MIT-CMU",
   "MIT License",
   // Covers changes to the package's own files, which we never make.
   "MPL-2.0",
