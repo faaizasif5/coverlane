@@ -13,6 +13,7 @@ from pdfplumber.page import Page
 from pdfplumber.utils.clustering import cluster_objects
 from pdfplumber.utils.exceptions import PdfminerException
 
+from coverlane.application.errors import CheckError
 from coverlane.domain.document import Box, Document, Line, Word
 
 MAX_BYTES = 5_000_000
@@ -37,14 +38,16 @@ class PdfProblem(StrEnum):
     # We can read the labels of a PDF form, but not what was typed into it.
     FILLED_FORM = "filled_form"
     NO_TEXT = "no_text"
+    # Reading it would take too much time or memory.
+    TOO_COMPLEX = "too_complex"
     UNREADABLE = "unreadable"
 
 
-class UnsupportedPdfError(Exception):
-    """We cannot read this file. Holds only the kind of problem, never the document's text."""
+class UnsupportedPdfError(CheckError):
+    """We cannot read this file."""
 
     def __init__(self, problem: PdfProblem) -> None:
-        super().__init__(problem.value)
+        super().__init__(problem, can_retry=False)
         self.problem = problem
 
 
@@ -123,6 +126,8 @@ def _parser_errors_hidden() -> Generator[None]:
         yield
     except UnsupportedPdfError:
         raise
+    except MemoryError:
+        raise UnsupportedPdfError(PdfProblem.TOO_COMPLEX) from None
     except Exception as error:  # noqa: BLE001 - a broken file can fail anywhere in the parser
         cause = error.args[0] if isinstance(error, PdfminerException) and error.args else error
         encrypted = isinstance(cause, PDFPasswordIncorrect)
