@@ -141,16 +141,16 @@ Fields: insured name, certificate holder, insurers, policy numbers, effective an
 
 ### Rules
 
-1. General liability is present and not expired
+1. General liability is present and in force
 2. General liability per-occurrence limit meets the minimum
 3. General liability aggregate limit meets the minimum
-4. Workers' compensation is present and not expired
-5. Auto liability is present and meets the minimum
+4. Workers' compensation is present and in force
+5. Auto liability is present, in force and meets the minimum
 6. Insured name matches the vendor
 7. Certificate holder matches the organization
 8. Additional insured is indicated when required
 
-Each returns `pass`, `issue` or `needs_review`, plus a reason and evidence. Rules take an explicit `as_of` date. "Expiring" is calculated when viewed, because a passing certificate can expire later. Default limits are sample settings, not advice.
+Each returns `pass`, `issue` or `needs_review`, plus a reason and evidence. Rules take an explicit `as_of` date. A policy is in force when its effective date is on or before `as_of` and its expiry date is on or after it. "Expiring" is calculated when viewed, because a passing certificate can expire later. Default limits are sample settings, not advice.
 
 **Wording:** say "issues found" or "no issues found, please review". Never say a vendor is safe, covered or guaranteed compliant. A certificate alone does not prove coverage.
 
