@@ -25,7 +25,7 @@ Press Ctrl+C to stop the apps. Postgres keeps running until you run `pnpm exec s
 
 | Command | Purpose |
 |---|---|
-| `pnpm check` | Run every format, lint, type, test and build check. Needs Postgres running. |
+| `pnpm check` | Run every format, lint, type, test, build and license check. Needs Postgres running. |
 | `pnpm api:types` | Regenerate the web app's API types after changing the API |
 
 ## Documentation
@@ -33,3 +33,4 @@ Press Ctrl+C to stop the apps. Postgres keeps running until you run `pnpm exec s
 - [Specification](docs/spec.md)
 - [Delivery plan](docs/plan.md)
 - [Architecture decisions](docs/adr/)
+- [Changelog](CHANGELOG.md)
