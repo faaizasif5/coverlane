@@ -22,7 +22,7 @@ from coverlane.worker.handler import run_check
 from coverlane.worker.runner import Worker
 
 TEST_WORKER = [sys.executable, str(Path(__file__).with_name("worker_process.py"))]
-REAL_WORKER = [sys.executable, "-m", "coverlane.worker"]
+REAL_WORKER = [str(Path(sys.executable).with_name("coverlane-worker"))]
 
 
 @pytest.fixture

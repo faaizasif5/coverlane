@@ -1,4 +1,4 @@
-"""Starts the worker process: python -m coverlane.worker"""
+"""Starts the worker process. Installed as the `coverlane-worker` command."""
 
 import signal
 from threading import Event
