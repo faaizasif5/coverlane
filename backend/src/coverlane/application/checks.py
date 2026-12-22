@@ -4,8 +4,8 @@ from uuid import UUID, uuid4
 
 import psycopg
 
-from coverlane.application.audit import record_event
-from coverlane.application.jobs import enqueue_job
+from coverlane.application.audit import SYSTEM, record_event
+from coverlane.application.jobs import ClaimedJob, enqueue_job, require_lease
 
 
 class VendorNotFoundError(Exception):
@@ -48,3 +48,23 @@ def start_check(connection: psycopg.Connection, organization_id: UUID, check: Ne
         connection, organization_id, check_run_id, actor=check.actor, action="check_started"
     )
     return check_run_id
+
+
+def finish_check(connection: psycopg.Connection, job: ClaimedJob) -> None:
+    """Mark the job's run as completed. Safe to repeat."""
+    require_lease(connection, job)
+    run = connection.execute(
+        """
+        UPDATE app.check_runs SET status = 'completed'
+        WHERE organization_id = %s AND id = %s AND status <> 'completed'
+        """,
+        [job.organization_id, job.check_run_id],
+    )
+    if run.rowcount > 0:
+        record_event(
+            connection,
+            job.organization_id,
+            job.check_run_id,
+            actor=SYSTEM,
+            action="check_completed",
+        )

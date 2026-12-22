@@ -9,6 +9,7 @@ from psycopg.rows import class_row
 
 from coverlane.application.audit import SYSTEM, record_event
 
+MAX_ATTEMPTS = 5
 _FIRST_RETRY_DELAY = timedelta(seconds=5)
 _MAX_RETRY_DELAY = timedelta(minutes=5)
 

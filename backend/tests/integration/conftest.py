@@ -1,11 +1,11 @@
 import os
 from collections.abc import Iterator
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import psycopg
 import pytest
 from psycopg import sql
-from psycopg.conninfo import make_conninfo
 from psycopg_pool import ConnectionPool
 from tenants import Tenant, create_tenant
 
@@ -18,6 +18,11 @@ ADMIN_URL = os.environ.get(
 )
 
 
+def log_in_as(url: str, credentials: str) -> str:
+    parts = urlsplit(url)
+    return parts._replace(netloc=f"{credentials}@{parts.hostname}:{parts.port}").geturl()
+
+
 @pytest.fixture(scope="session")
 def admin_url() -> str:
     """Create an empty test database with every migration applied. Its owner bypasses RLS."""
@@ -26,7 +31,7 @@ def admin_url() -> str:
         server.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(name))
         server.execute(sql.SQL("CREATE DATABASE {}").format(name))
 
-    url = make_conninfo(ADMIN_URL, dbname=TEST_DATABASE)
+    url = urlsplit(ADMIN_URL)._replace(path=TEST_DATABASE).geturl()
     with psycopg.connect(url) as database:
         for file in sorted((SUPABASE_FOLDER / "migrations").glob("*.sql")):
             database.execute(file.read_bytes())
@@ -44,12 +49,12 @@ def admin(admin_url: str) -> Iterator[psycopg.Connection]:
 
 @pytest.fixture(scope="session")
 def api_url(admin_url: str) -> str:
-    return make_conninfo(admin_url, user="coverlane_api", password="local-api")  # noqa: S106
+    return log_in_as(admin_url, "coverlane_api:local-api")
 
 
 @pytest.fixture(scope="session")
 def worker_url(admin_url: str) -> str:
-    return make_conninfo(admin_url, user="coverlane_worker", password="local-worker")  # noqa: S106
+    return log_in_as(admin_url, "coverlane_worker:local-worker")
 
 
 @pytest.fixture

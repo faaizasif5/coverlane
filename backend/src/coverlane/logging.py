@@ -43,3 +43,6 @@ def configure_logging(level: LogLevel) -> None:
         library_logger.handlers.clear()
         library_logger.setLevel(logging.NOTSET)
         library_logger.propagate = True
+
+    # The pool logs driver messages, which can include the host and user. We log our own.
+    logging.getLogger("psycopg.pool").setLevel(logging.CRITICAL)

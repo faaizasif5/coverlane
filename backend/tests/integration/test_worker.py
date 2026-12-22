@@ -1,0 +1,223 @@
+import os
+import signal
+import subprocess
+import sys
+import time
+from collections.abc import Generator
+from contextlib import contextmanager
+from datetime import timedelta
+from pathlib import Path
+from threading import Event, Thread
+from uuid import UUID
+
+import psycopg
+import pytest
+from psycopg_pool import ConnectionPool
+from tenants import Tenant
+
+from coverlane.application.jobs import MAX_ATTEMPTS, ClaimedJob
+from coverlane.infrastructure.database import create_pool
+from coverlane.logging import configure_logging
+from coverlane.worker.handler import run_check
+from coverlane.worker.runner import Worker
+
+TEST_WORKER = [sys.executable, str(Path(__file__).with_name("worker_process.py"))]
+REAL_WORKER = [sys.executable, "-m", "coverlane.worker"]
+
+
+@pytest.fixture
+def run_id(admin: psycopg.Connection, tenant: Tenant) -> UUID:
+    """A run whose job is waiting in the queue."""
+    admin.execute(
+        "INSERT INTO app.jobs (organization_id, check_run_id) VALUES (%s, %s)",
+        [tenant.organization_id, tenant.check_run_id],
+    )
+    return tenant.check_run_id
+
+
+def state(admin: psycopg.Connection, run_id: UUID) -> tuple[str, str, int]:
+    row = admin.execute(
+        """
+        SELECT run.status, job.status, job.attempts
+        FROM app.check_runs AS run
+        JOIN app.jobs AS job ON job.check_run_id = run.id AND job.attempts > 0
+        WHERE run.id = %s
+        """,
+        [run_id],
+    ).fetchone()
+    return row or ("queued", "queued", 0)
+
+
+def wait_for_state(admin: psycopg.Connection, run_id: UUID, expected: tuple[str, str, int]) -> None:
+    deadline = time.monotonic() + 20
+    while state(admin, run_id) != expected:
+        assert time.monotonic() < deadline, f"still {state(admin, run_id)}"
+        time.sleep(0.05)
+
+
+def events(admin: psycopg.Connection, run_id: UUID) -> list[str]:
+    rows = admin.execute(
+        "SELECT action FROM app.audit_events WHERE check_run_id = %s AND actor = 'system'", [run_id]
+    ).fetchall()
+    return [action for (action,) in rows]
+
+
+@contextmanager
+def process(command: list[str], **env: str) -> Generator[subprocess.Popen[str]]:
+    with subprocess.Popen(  # noqa: S603
+        command, env=os.environ | env, stdout=subprocess.PIPE, text=True
+    ) as child:
+        try:
+            yield child
+        finally:
+            child.kill()
+
+
+def test_a_job_is_run_once_and_completed(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID
+) -> None:
+    worker = Worker(worker_pool, run_check)
+
+    assert worker.run_next_job() is True
+    assert worker.run_next_job() is False
+
+    assert state(admin, run_id) == ("completed", "completed", 1)
+    assert events(admin, run_id) == ["check_completed"]
+
+
+def test_repeating_a_finished_job_changes_nothing(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID
+) -> None:
+    def run_twice(pool: ConnectionPool, job: ClaimedJob) -> None:
+        run_check(pool, job)
+        run_check(pool, job)
+
+    Worker(worker_pool, run_twice).run_next_job()
+
+    assert events(admin, run_id) == ["check_completed"]
+
+
+def test_a_job_that_keeps_failing_is_retried_and_then_given_up(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    run_id: UUID,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def fail(pool: ConnectionPool, job: ClaimedJob) -> None:
+        raise ValueError("Acme Roofing policy GL-1")
+
+    configure_logging("INFO")
+    worker = Worker(worker_pool, fail)
+
+    for attempt in range(1, MAX_ATTEMPTS):
+        worker.run_next_job()
+        assert state(admin, run_id) == ("queued", "queued", attempt)
+        admin.execute("UPDATE app.jobs SET available_at = now() WHERE status = 'queued'")
+    worker.run_next_job()
+
+    assert state(admin, run_id) == ("failed", "failed", MAX_ATTEMPTS)
+    assert events(admin, run_id) == ["check_failed"]
+    logs = capsys.readouterr().out
+    assert "ValueError" in logs
+    assert str(run_id) in logs
+    assert "Acme" not in logs
+
+
+def test_a_job_that_keeps_crashing_its_worker_is_given_up(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID
+) -> None:
+    admin.execute(
+        "UPDATE app.jobs SET attempts = %s WHERE check_run_id = %s AND status = 'queued'",
+        [MAX_ATTEMPTS, run_id],
+    )
+
+    Worker(worker_pool, run_check).run_next_job()
+
+    assert state(admin, run_id) == ("failed", "failed", MAX_ATTEMPTS + 1)
+
+
+def test_the_lease_is_renewed_while_a_long_job_runs(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID
+) -> None:
+    lease = timedelta(seconds=1)
+    taken_over: list[bool] = []
+
+    def outlast_the_lease(pool: ConnectionPool, job: ClaimedJob) -> None:
+        time.sleep(2)
+        taken_over.append(Worker(worker_pool, run_check, lease=lease).run_next_job())
+        run_check(pool, job)
+
+    Worker(worker_pool, outlast_the_lease, lease=lease).run_next_job()
+
+    assert taken_over == [False]
+    assert state(admin, run_id) == ("completed", "completed", 1)
+
+
+def test_a_worker_that_lost_its_lease_changes_nothing(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID
+) -> None:
+    def lose_the_lease(pool: ConnectionPool, job: ClaimedJob) -> None:
+        admin.execute(
+            "UPDATE app.jobs SET lease_token = gen_random_uuid(), attempts = 2 WHERE id = %s",
+            [job.id],
+        )
+        run_check(pool, job)
+
+    assert Worker(worker_pool, lose_the_lease).run_next_job() is True
+
+    assert state(admin, run_id) == ("queued", "running", 2)
+    assert events(admin, run_id) == []
+
+
+def test_the_worker_keeps_polling_while_the_database_is_down(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    configure_logging("INFO")
+    stop = Event()
+    # Nothing listens on port 1, so connections are refused.
+    with create_pool("postgresql://user:hidden@127.0.0.1:1/app", max_size=1) as pool:
+        pool.timeout = 0.2
+        worker = Worker(pool, run_check, poll_interval_seconds=0.1)
+        thread = Thread(target=worker.run, args=[stop])
+        thread.start()
+        time.sleep(1)
+        still_running = thread.is_alive()
+        stop.set()
+        thread.join(timeout=10)
+
+    assert still_running
+    assert not thread.is_alive()
+    output = capfd.readouterr()
+    assert "database_unreachable" in output.out
+    assert "127.0.0.1" not in output.out + output.err
+
+
+def test_a_killed_workers_job_is_finished_by_another_worker(
+    admin: psycopg.Connection, worker_url: str, run_id: UUID
+) -> None:
+    with process([*TEST_WORKER, worker_url, "hang"]) as doomed:
+        assert doomed.stdout is not None
+        assert "handler is hanging\n" in iter(doomed.stdout.readline, "")
+        doomed.kill()
+    assert state(admin, run_id) == ("queued", "running", 1)
+
+    with process([*TEST_WORKER, worker_url, "finish"]):
+        wait_for_state(admin, run_id, ("completed", "completed", 2))
+
+    assert events(admin, run_id) == ["check_completed"]
+
+
+def test_the_worker_command_runs_queued_jobs(
+    admin: psycopg.Connection, worker_url: str, run_id: UUID
+) -> None:
+    with process(REAL_WORKER, WORKER_DATABASE_URL=worker_url):
+        wait_for_state(admin, run_id, ("completed", "completed", 1))
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot send SIGTERM. CI runs this.")
+def test_the_worker_command_stops_cleanly_when_asked(worker_url: str) -> None:
+    with process(REAL_WORKER, WORKER_DATABASE_URL=worker_url) as worker:
+        assert worker.stdout is not None
+        assert "worker_started" in worker.stdout.readline()
+        worker.send_signal(signal.SIGTERM)
+        assert worker.wait(timeout=10) == 0

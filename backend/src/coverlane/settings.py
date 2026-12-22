@@ -13,14 +13,29 @@ def _require_postgres_url(value: SecretStr) -> SecretStr:
     return value
 
 
-class Settings(BaseSettings):
+PostgresUrl = Annotated[SecretStr, AfterValidator(_require_postgres_url)]
+
+
+class _Settings(BaseSettings):
     # A rejected value could be a mistyped secret, so errors never echo it.
     model_config = SettingsConfigDict(frozen=True, hide_input_in_errors=True)
 
-    database_url: Annotated[SecretStr, AfterValidator(_require_postgres_url)]
     log_level: LogLevel = "INFO"
 
 
-def load_settings() -> Settings:
-    """Read settings from the environment, failing if any are missing or invalid."""
-    return Settings()  # pyright: ignore[reportCallIssue]
+class ApiSettings(_Settings):
+    api_database_url: PostgresUrl
+
+
+class WorkerSettings(_Settings):
+    worker_database_url: PostgresUrl
+
+
+def load_api_settings() -> ApiSettings:
+    """Read the API's settings from the environment, failing if any are missing or invalid."""
+    return ApiSettings()  # pyright: ignore[reportCallIssue]
+
+
+def load_worker_settings() -> WorkerSettings:
+    """Read the worker's settings from the environment, failing if any are missing or invalid."""
+    return WorkerSettings()  # pyright: ignore[reportCallIssue]
