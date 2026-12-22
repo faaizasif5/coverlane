@@ -12,7 +12,12 @@ from reportlab.pdfgen.canvas import Canvas
 
 from coverlane.infrastructure import pdf_process
 from coverlane.infrastructure.pdf_process import PdfLimits, read_pdf_safely
-from coverlane.infrastructure.pdf_text import PdfProblem, UnsupportedPdfError, read_pdf
+from coverlane.infrastructure.pdf_text import (
+    MAX_BYTES,
+    PdfProblem,
+    UnsupportedPdfError,
+    read_pdf,
+)
 from evals.certificates import CASES, DATA
 
 
@@ -41,14 +46,37 @@ def test_a_bad_file_keeps_its_problem() -> None:
     assert error.value.problem is PdfProblem.UNREADABLE
 
 
+def test_reading_for_too_long_is_blamed_on_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    code = "import time; print('reading', flush=True); time.sleep(60)"
+    monkeypatch.setattr(pdf_process, "_COMMAND", [sys.executable, "-c", code])
+    monkeypatch.setattr(pdf_process, "_READING", b"reading")
+
+    with pytest.raises(UnsupportedPdfError, match="too_complex"):
+        read_pdf_safely(b"", PdfLimits(seconds=2))
+
+
+def test_starting_too_slowly_is_not_blamed_on_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        pdf_process, "_COMMAND", [sys.executable, "-c", "import time; time.sleep(60)"]
+    )
+
+    with pytest.raises(subprocess.TimeoutExpired):
+        read_pdf_safely(b"", PdfLimits(seconds=1))
+
+
+def test_a_file_that_is_too_large_starts_no_process(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(pdf_process, "_COMMAND", ["does-not-exist"])
+
+    with pytest.raises(UnsupportedPdfError, match="too_large"):
+        read_pdf_safely(b"x" * (MAX_BYTES + 1))
+
+
 def test_a_small_file_that_expands_is_stopped_in_time() -> None:
     data = expanding_pdf(500_000)
     assert len(data) < 5_000
 
-    with pytest.raises(UnsupportedPdfError) as error:
+    with pytest.raises(UnsupportedPdfError, match="too_complex"):
         read_pdf_safely(data, PdfLimits(seconds=4))
-
-    assert error.value.problem is PdfProblem.TOO_COMPLEX
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows has no such limits")

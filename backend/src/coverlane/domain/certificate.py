@@ -58,10 +58,13 @@ def _value_type(field: FieldName) -> type:
 
 
 def has_valid_type(field: FieldName, value: FieldValue) -> bool:
-    # An exact match, because True is also an int. A limit cannot be negative, or a name blank.
-    return type(value) is _value_type(field) and not (
-        (isinstance(value, int) and value < 0) or (isinstance(value, str) and not value.strip())
-    )
+    # An exact match, because True is also an int.
+    if type(value) is not _value_type(field):
+        return False
+    if isinstance(value, str):
+        # Postgres cannot store a NUL character.
+        return bool(value.strip()) and "\0" not in value
+    return not isinstance(value, int) or value >= 0
 
 
 def value_to_text(value: FieldValue) -> str:

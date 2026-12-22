@@ -18,8 +18,9 @@ from coverlane.domain.document import Box, Document, Line, Word
 
 MAX_BYTES = 5_000_000
 MAX_PAGES = 5
-# Keeps one request well inside the LLM's limit of 8,000 tokens a minute.
-MAX_CHARACTERS = 12_000
+# Keeps one request inside the LLM's limit of 8,000 tokens a minute. In our trial, a request used
+# about 1,400 tokens plus 0.36 for each character, and we reserve 4,000 for the reply.
+MAX_CHARACTERS = 7_000
 # With the spaces that keep columns apart, which use few tokens.
 _MAX_ALIGNED_CHARACTERS = 30_000
 
@@ -81,9 +82,11 @@ def _lines_of_words(page: Page) -> list[tuple[Word, ...]]:
     # Nobody could see text outside the page to confirm it.
     left, top, right, bottom = page.bbox
     words = [
-        word
+        # Fonts can produce NUL characters, which Postgres cannot store.
+        word | {"text": text}
         for word in page.extract_words()
-        if word["x1"] > left
+        if (text := word["text"].replace("\0", ""))
+        and word["x1"] > left
         and word["x0"] < right
         and word["bottom"] > top
         and word["top"] < bottom

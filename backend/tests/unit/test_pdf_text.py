@@ -5,12 +5,16 @@
 
 from collections.abc import Callable
 from io import BytesIO
+from types import SimpleNamespace
+from typing import cast
 
 import pytest
+from pdfplumber.page import Page
 from PIL import Image
 from reportlab.lib.pdfencrypt import StandardEncryption
 from reportlab.pdfgen.canvas import Canvas
 
+from coverlane.infrastructure import pdf_text
 from coverlane.infrastructure.pdf_text import (
     MAX_BYTES,
     MAX_CHARACTERS,
@@ -96,6 +100,23 @@ def test_numbers_the_lines_across_pages() -> None:
 @pytest.mark.parametrize("draw", [empty_form, text_over_background])
 def test_harmless_forms_and_images_are_read(draw: Callable[[Canvas], object]) -> None:
     assert read_pdf(pdf(draw)).lines
+
+
+def test_nul_characters_are_removed() -> None:
+    """Postgres cannot store them, and a font can produce them."""
+    word = {"x0": 1, "x1": 9, "top": 1, "bottom": 9}
+    page = SimpleNamespace(
+        annots=[],
+        images=[],
+        bbox=(0, 0, 100, 100),
+        width=100,
+        height=100,
+        extract_words=lambda: [{**word, "text": "Ro\0ofing"}, {**word, "text": "\0"}],
+    )
+
+    (line,) = pdf_text._lines_of_words(cast(Page, page))  # pyright: ignore[reportPrivateUsage]
+
+    assert [found.text for found in line] == ["Roofing"]
 
 
 def test_text_off_the_page_is_ignored() -> None:

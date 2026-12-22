@@ -11,9 +11,14 @@ from dataclasses import dataclass
 from pydantic import TypeAdapter
 
 from coverlane.domain.document import Document
-from coverlane.infrastructure.pdf_text import PdfProblem, UnsupportedPdfError, read_pdf
+from coverlane.infrastructure.pdf_text import (
+    MAX_BYTES,
+    PdfProblem,
+    UnsupportedPdfError,
+    read_pdf,
+)
 
-# Sent just before reading the file. A crash after it is the file's fault, not ours.
+# Sent just before reading the file. A failure after it is the file's fault, not ours.
 _READING = b"reading\n"
 _COMMAND = [sys.executable, "-m", "coverlane.infrastructure.pdf_process"]
 _result = TypeAdapter[Document | PdfProblem](Document | PdfProblem)
@@ -30,6 +35,8 @@ class PdfLimits:
 
 def read_pdf_safely(data: bytes, limits: PdfLimits | None = None) -> Document:
     """Read the PDF's text as numbered lines, or raise UnsupportedPdfError."""
+    if len(data) > MAX_BYTES:
+        raise UnsupportedPdfError(PdfProblem.TOO_LARGE)
     limits = limits or PdfLimits()
     try:
         process = subprocess.run(  # noqa: S603
@@ -45,8 +52,10 @@ def read_pdf_safely(data: bytes, limits: PdfLimits | None = None) -> Document:
             creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0,
             check=False,
         )
-    except subprocess.TimeoutExpired:
-        raise UnsupportedPdfError(PdfProblem.TOO_COMPLEX) from None
+    except subprocess.TimeoutExpired as error:
+        if (error.stdout or b"").startswith(_READING):
+            raise UnsupportedPdfError(PdfProblem.TOO_COMPLEX) from None
+        raise
     if process.returncode != 0 and process.stdout.startswith(_READING):
         # At its memory limit, Python can crash without a clear error.
         raise UnsupportedPdfError(PdfProblem.TOO_COMPLEX)

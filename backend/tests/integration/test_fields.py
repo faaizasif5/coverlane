@@ -1,6 +1,10 @@
 """Reading a certificate, and waiting until a person confirms what it says."""
 
+# reportlab leaves some of its own types incomplete.
+# pyright: reportUnknownMemberType=false
+
 import hashlib
+import sys
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 from datetime import date, timedelta
@@ -12,9 +16,10 @@ import psycopg
 import pytest
 import recorded
 from crashes import CrashError
-from processes import TEST_WORKER, kill_worker_after, process, wait_until
+from processes import REAL_WORKER, TEST_WORKER, kill_worker_after, process, wait_until
 from psycopg_pool import ConnectionPool
 from recorded import CERTIFICATES, RecordedLlm, run_check
+from reportlab.pdfgen.canvas import Canvas
 from runs import IN_FORCE, add_job, add_run, events, job_statuses, outcomes, read, run_status
 from tenants import Tenant, create_tenant
 
@@ -175,6 +180,7 @@ def test_unchanged_fields_are_confirmed_not_corrected(
         pytest.param({FieldName.UMBRELLA_LIMIT: True}, id="answer as limit"),
         pytest.param({FieldName.UMBRELLA_LIMIT: -1}, id="negative limit"),
         pytest.param({FieldName.INSURED_NAME: "  "}, id="blank name"),
+        pytest.param({FieldName.INSURED_NAME: "Ac\0me"}, id="character Postgres refuses"),
         pytest.param(None, id="missing field"),
     ],
 )
@@ -328,6 +334,7 @@ class FailingLlm:
         (LlmProblem.UNAVAILABLE, MAX_ATTEMPTS),
         (LlmProblem.INVALID_REPLY, MAX_ATTEMPTS),
         (LlmProblem.REJECTED, 1),
+        (LlmProblem.TOO_LONG, 1),
     ],
 )
 def test_an_llm_problem_is_retried_only_if_that_can_help(
@@ -406,6 +413,27 @@ def test_an_unsupported_pdf_fails_and_the_worker_takes_the_next_job(
     assert run_status(admin, broken) == "failed"
     assert failure_reason(admin, broken) == "unreadable"
     assert run_status(admin, following) == "completed"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no memory limit. CI runs this.")
+def test_the_worker_command_reads_pdfs_with_limits(
+    admin: psycopg.Connection, worker_url: str, tenant: Tenant, tmp_path: Path
+) -> None:
+    file = tmp_path / "expanding.pdf"
+    canvas = Canvas(str(file), pageCompression=1)
+    text = canvas.beginText(50, 700)
+    for _ in range(25_000):
+        text.textOut("the same words again")
+    canvas.drawText(text)
+    canvas.save()
+    use_certificate(admin, tenant, file)
+    run_id = add_run(admin, tenant, as_of=IN_FORCE, confirmed=False)
+    add_job(admin, tenant, run_id)
+
+    with process(REAL_WORKER, WORKER_DATABASE_URL=worker_url, CERTIFICATES_FOLDER=str(tmp_path)):
+        wait_until(lambda: run_status(admin, run_id) == "failed")
+
+    assert failure_reason(admin, run_id) == "too_complex"
 
 
 def test_an_unexpected_error_while_reading_leaks_nothing(

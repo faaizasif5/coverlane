@@ -10,7 +10,7 @@ A valid 2.2 KB PDF took 18 seconds and 494 MB to read, because repeated text com
 
 - The worker starts a new process for each PDF and gives it only the file: no database address and no API key.
 - The process has a time limit of 120 seconds. On Linux it also gets 15 seconds of CPU time and 200 MB of memory.
-- It reports when it starts reading. If it crashes after that, the run fails as `too_complex` and is not retried. If it crashes before, the problem is ours, so the job is retried.
+- It reports when it starts reading. If it crashes or runs out of time after that, the run fails as `too_complex` and is not retried. If that happens before, the problem is ours, so the job is retried.
 
 ## Alternatives
 
