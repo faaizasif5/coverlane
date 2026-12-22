@@ -25,7 +25,7 @@ function requireSettings() {
   const names = Object.keys(parseEnv(readFileSync(".env.example", "utf8")));
   const missing = names.filter((name) => !process.env[name]);
   if (missing.length > 0) {
-    console.error(`Your .env is missing ${missing.join(", ")}. Copy them from .env.example.`);
+    console.error(`Your .env is missing ${missing.join(", ")}. See .env.example.`);
     process.exit(1);
   }
 }

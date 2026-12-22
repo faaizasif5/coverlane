@@ -12,12 +12,14 @@ import pytest
 from crashes import (
     MODULES,
     SAVES_AFTER_APPROVAL,
+    SAVES_BEFORE_RULES,
     SENT_BUT_NOT_MARKED,
     CrashError,
     interrupted_after,
 )
 from processes import REAL_WORKER, TEST_WORKER, kill_worker_after, process, wait_until
 from psycopg_pool import ConnectionPool
+from recorded import reader, run_check
 from runs import (
     EXPIRED,
     IN_FORCE,
@@ -42,7 +44,6 @@ from coverlane.infrastructure.checkpoints import create_checkpointer
 from coverlane.infrastructure.database import create_pool, organization_transaction
 from coverlane.infrastructure.fake_inbox import FakeInbox
 from coverlane.logging import configure_logging
-from coverlane.worker.handler import run_check
 from coverlane.worker.runner import Worker
 from coverlane.workflow import graph
 from coverlane.workflow.graph import StepContext, run_workflow
@@ -188,7 +189,7 @@ def test_a_step_that_failed_once_runs_again(
 def test_a_worker_killed_before_approval_is_replaced(
     admin: psycopg.Connection, worker_url: str, run_id: UUID, saves: int
 ) -> None:
-    kill_worker_after(saves, worker_url)
+    kill_worker_after(SAVES_BEFORE_RULES + saves, worker_url)
     assert run_status(admin, run_id) == "queued"
     assert events(admin, run_id) == UNTIL_PAUSED[:saves]
 
@@ -360,9 +361,12 @@ def test_a_stale_worker_that_saves_progress_late_only_repeats_work(
     def freeze_after_saving() -> Generator[psycopg.Connection]:
         with organization_transaction(worker_pool, tenant.organization_id) as connection:
             yield connection
-        frozen.set()
-        assert wake_up.wait(timeout=20)
+        saves.append(None)
+        if len(saves) == SAVES_BEFORE_RULES + 1:
+            frozen.set()
+            assert wake_up.wait(timeout=20)
 
+    saves: list[None] = []
     errors: list[type[BaseException]] = []
 
     def work_as_stale() -> None:
@@ -370,7 +374,10 @@ def test_a_stale_worker_that_saves_progress_late_only_repeats_work(
             run_workflow(
                 create_checkpointer(worker_pool),
                 StepContext(
-                    job, freeze_after_saving, FakeInbox(worker_pool, tenant.organization_id)
+                    job,
+                    freeze_after_saving,
+                    reader,
+                    FakeInbox(worker_pool, tenant.organization_id),
                 ),
             )
         except LeaseLostError as error:
@@ -392,12 +399,12 @@ def test_a_stale_worker_that_saves_progress_late_only_repeats_work(
     admin.execute("UPDATE app.jobs SET lease_expires_at = now() WHERE id = %s", [job.id])
     worker = Worker(worker_pool, run_check)
     worker.run_next_job()
-    assert latest_step() == ["2"]
+    assert latest_step() == ["4"]
 
     wake_up.set()
     stale.join(timeout=20)
     assert errors == [LeaseLostError]
-    assert latest_step() == ["1"]
+    assert latest_step() == ["3"]
 
     decide_as_person(admin, api_url, tenant, run_id, Decision.APPROVED)
     worker.run_next_job()
@@ -431,6 +438,7 @@ def test_a_stale_worker_that_sends_late_adds_no_email(
     context = StepContext(
         job,
         lambda: transaction(worker_pool, tenant.organization_id),
+        reader,
         FakeInbox(worker_pool, tenant.organization_id),
     )
     with pytest.raises(LeaseLostError):

@@ -1,0 +1,439 @@
+"""Reading a certificate, and waiting until a person confirms what it says."""
+
+import hashlib
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import replace
+from datetime import date, timedelta
+from functools import partial
+from pathlib import Path
+from uuid import UUID
+
+import psycopg
+import pytest
+import recorded
+from crashes import CrashError
+from processes import TEST_WORKER, kill_worker_after, process, wait_until
+from psycopg_pool import ConnectionPool
+from recorded import CERTIFICATES, RecordedLlm, run_check
+from runs import IN_FORCE, add_job, add_run, events, job_statuses, outcomes, read, run_status
+from tenants import Tenant, create_tenant
+
+from coverlane.application.fields import (
+    CertificateReader,
+    InvalidFieldsError,
+    NotAwaitingConfirmationError,
+    confirm_fields,
+    save_fields,
+)
+from coverlane.application.jobs import MAX_ATTEMPTS, ClaimedJob, LeaseLostError, claim_job
+from coverlane.application.llm import LlmError, LlmProblem, LlmReply, LlmRequest
+from coverlane.domain.certificate import (
+    ExtractedField,
+    FieldName,
+    FieldStatus,
+    FieldValue,
+    value_from_text,
+)
+from coverlane.infrastructure.database import create_pool, organization_transaction
+from coverlane.infrastructure.local_storage import LocalStorage
+from coverlane.logging import configure_logging
+from coverlane.worker import handler
+from coverlane.worker.runner import Worker
+from coverlane.workflow import graph
+
+Values = Mapping[FieldName, FieldValue | None]
+EXPIRY = FieldName.GENERAL_LIABILITY_EXPIRY_DATE
+UNTIL_CONFIRMATION = ["fields_extracted", "confirmation_requested"]
+
+
+@pytest.fixture
+def api_pool(api_url: str) -> Iterator[ConnectionPool]:
+    with create_pool(api_url, max_size=2) as pool:
+        yield pool
+
+
+def use_certificate(admin: psycopg.Connection, tenant: Tenant, path: Path) -> None:
+    admin.execute(
+        "UPDATE app.certificates SET storage_path = %s, sha256 = %s WHERE id = %s",
+        [path.name, hashlib.sha256(path.read_bytes()).hexdigest(), tenant.certificate_id],
+    )
+
+
+@pytest.fixture
+def run_id(admin: psycopg.Connection, tenant: Tenant) -> UUID:
+    """A queued run whose certificate nobody has read yet."""
+    use_certificate(admin, tenant, CERTIFICATES / "complete_table.pdf")
+    run_id = add_run(admin, tenant, as_of=IN_FORCE, confirmed=False)
+    add_job(admin, tenant, run_id)
+    return run_id
+
+
+def extracted(admin: psycopg.Connection, run_id: UUID) -> dict[FieldName, FieldValue | None]:
+    rows = admin.execute(
+        "SELECT name, value FROM app.extracted_fields WHERE check_run_id = %s", [run_id]
+    ).fetchall()
+    return {
+        FieldName(name): None if value is None else value_from_text(FieldName(name), value)
+        for name, value in rows
+    }
+
+
+def confirm(pool: ConnectionPool, tenant: Tenant, run_id: UUID, values: Values) -> None:
+    with organization_transaction(pool, tenant.organization_id) as connection:
+        confirm_fields(connection, tenant.organization_id, run_id, values, actor="Sam")
+
+
+def failure_reason(admin: psycopg.Connection, run_id: UUID) -> object:
+    return read(admin, "SELECT failure_reason FROM app.check_runs WHERE id = %s", run_id)[0]
+
+
+def confirmations(admin: psycopg.Connection, run_id: UUID) -> list[object]:
+    return read(
+        admin, "SELECT confirmed_by FROM app.field_confirmations WHERE check_run_id = %s", run_id
+    )
+
+
+def test_a_certificate_is_read_and_waits_for_a_person(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID
+) -> None:
+    Worker(worker_pool, run_check).run_next_job()
+
+    assert run_status(admin, run_id) == "awaiting_confirmation"
+    assert job_statuses(admin, run_id) == ["completed"]
+    fields = extracted(admin, run_id)
+    assert set(fields) == set(FieldName)
+    assert fields[EXPIRY] == date(2027, 6, 30)
+    assert fields[FieldName.GENERAL_LIABILITY_EACH_OCCURRENCE_LIMIT] == 1_000_000
+    evidence = admin.execute(
+        """
+        SELECT quote, page, box_left < box_right, box_top < box_bottom FROM app.extracted_fields
+        WHERE check_run_id = %s AND name = %s
+        """,
+        [run_id, EXPIRY],
+    ).fetchone()
+    assert evidence == ("06/30/2027", 1, True, True)
+    assert outcomes(admin, run_id) == []
+    assert events(admin, run_id) == UNTIL_CONFIRMATION
+
+
+def test_the_rule_uses_what_the_person_confirmed(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    api_pool: ConnectionPool,
+    tenant: Tenant,
+    run_id: UUID,
+) -> None:
+    worker = Worker(worker_pool, run_check)
+    worker.run_next_job()
+    values = extracted(admin, run_id) | {EXPIRY: date(2026, 12, 31)}
+
+    confirm(api_pool, tenant, run_id, values)
+    worker.run_next_job()
+
+    assert run_status(admin, run_id) == "awaiting_approval"
+    assert read(admin, "SELECT reason FROM app.findings WHERE check_run_id = %s", run_id) == [
+        "General liability expired on 2026-12-31."
+    ]
+    assert extracted(admin, run_id)[EXPIRY] == date(2027, 6, 30)
+    assert events(admin, run_id) == [
+        *UNTIL_CONFIRMATION,
+        "fields_corrected",
+        "certificate_evaluated",
+        "email_drafted",
+        "approval_requested",
+    ]
+
+
+def test_unchanged_fields_are_confirmed_not_corrected(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    api_pool: ConnectionPool,
+    tenant: Tenant,
+    run_id: UUID,
+) -> None:
+    worker = Worker(worker_pool, run_check)
+    worker.run_next_job()
+
+    confirm(api_pool, tenant, run_id, extracted(admin, run_id))
+    worker.run_next_job()
+
+    assert run_status(admin, run_id) == "completed"
+    assert outcomes(admin, run_id) == ["pass"]
+    assert confirmations(admin, run_id) == ["Sam"]
+    assert events(admin, run_id) == [
+        *UNTIL_CONFIRMATION,
+        "fields_confirmed",
+        "certificate_evaluated",
+        "check_completed",
+    ]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        pytest.param({EXPIRY: "2027-06-30"}, id="date as text"),
+        pytest.param({FieldName.UMBRELLA_LIMIT: True}, id="answer as limit"),
+        pytest.param({FieldName.UMBRELLA_LIMIT: -1}, id="negative limit"),
+        pytest.param({FieldName.INSURED_NAME: "  "}, id="blank name"),
+        pytest.param(None, id="missing field"),
+    ],
+)
+def test_an_invalid_confirmation_saves_nothing(
+    admin: psycopg.Connection,
+    api_pool: ConnectionPool,
+    tenant: Tenant,
+    change: Values | None,
+) -> None:
+    run_id = add_run(admin, tenant, as_of=IN_FORCE, status="awaiting_confirmation", confirmed=False)
+    values: Values = {} if change is None else {**dict.fromkeys(FieldName), **change}
+
+    with pytest.raises(InvalidFieldsError):
+        confirm(api_pool, tenant, run_id, values)
+
+    assert run_status(admin, run_id) == "awaiting_confirmation"
+    assert confirmations(admin, run_id) == job_statuses(admin, run_id) == []
+
+
+@pytest.mark.parametrize("status", ["queued", "awaiting_approval", "completed", "failed"])
+def test_a_run_that_is_not_waiting_cannot_be_confirmed(
+    admin: psycopg.Connection, api_pool: ConnectionPool, tenant: Tenant, status: str
+) -> None:
+    run_id = add_run(admin, tenant, as_of=IN_FORCE, status=status, confirmed=False)
+
+    with pytest.raises(NotAwaitingConfirmationError):
+        confirm(api_pool, tenant, run_id, dict.fromkeys(FieldName))
+
+    assert run_status(admin, run_id) == status
+    assert confirmations(admin, run_id) == []
+
+
+def test_fields_are_confirmed_once_and_only_by_their_organization(
+    admin: psycopg.Connection, api_pool: ConnectionPool, tenant: Tenant
+) -> None:
+    run_id = add_run(admin, tenant, as_of=IN_FORCE, status="awaiting_confirmation", confirmed=False)
+    nothing: Values = dict.fromkeys(FieldName)
+
+    with pytest.raises(NotAwaitingConfirmationError):
+        confirm(api_pool, create_tenant(admin, "Theirs"), run_id, nothing)
+    confirm(api_pool, tenant, run_id, nothing)
+    with pytest.raises(NotAwaitingConfirmationError):
+        confirm(api_pool, tenant, run_id, nothing)
+
+    assert confirmations(admin, run_id) == ["Sam"]
+    assert job_statuses(admin, run_id) == ["queued"]
+
+
+# The first save only looks for fields. The second saves them.
+@pytest.mark.parametrize(("saves", "fields"), [(1, 0), (2, len(FieldName))])
+def test_a_worker_killed_while_reading_is_replaced(
+    admin: psycopg.Connection, worker_url: str, run_id: UUID, saves: int, fields: int
+) -> None:
+    kill_worker_after(saves, worker_url)
+    assert run_status(admin, run_id) == "queued"
+    assert len(extracted(admin, run_id)) == fields
+
+    with process([*TEST_WORKER, worker_url]):
+        wait_until(lambda: run_status(admin, run_id) == "awaiting_confirmation")
+
+    assert len(extracted(admin, run_id)) == len(FieldName)
+    assert events(admin, run_id) == UNTIL_CONFIRMATION
+
+
+def test_a_worker_killed_after_confirmation_is_replaced(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    worker_url: str,
+    api_pool: ConnectionPool,
+    tenant: Tenant,
+    run_id: UUID,
+) -> None:
+    Worker(worker_pool, run_check).run_next_job()
+    confirm(api_pool, tenant, run_id, extracted(admin, run_id))
+
+    kill_worker_after(1, worker_url)
+    assert run_status(admin, run_id) == "queued"
+    with process([*TEST_WORKER, worker_url]):
+        wait_until(lambda: run_status(admin, run_id) == "completed")
+
+    assert outcomes(admin, run_id) == ["pass"]
+    assert confirmations(admin, run_id) == ["Sam"]
+
+
+@pytest.mark.parametrize(("saves_first", "calls"), [(False, 2), (True, 1)])
+def test_a_crash_calls_the_llm_again_only_if_its_fields_were_not_saved(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    run_id: UUID,
+    monkeypatch: pytest.MonkeyPatch,
+    saves_first: bool,
+    calls: int,
+) -> None:
+    llm = RecordedLlm()
+    worker = Worker(worker_pool, partial(handler.run_check, replace(recorded.reader, llm=llm)))
+
+    def crash(
+        connection: psycopg.Connection, job: ClaimedJob, fields: Mapping[FieldName, ExtractedField]
+    ) -> None:
+        if saves_first:
+            save_fields(connection, job, fields)
+            connection.commit()
+        raise CrashError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(graph, "save_fields", crash)
+        with pytest.raises(CrashError):
+            worker.run_next_job()
+    admin.execute("UPDATE app.jobs SET lease_expires_at = now() WHERE status = 'running'")
+    worker.run_next_job()
+
+    assert run_status(admin, run_id) == "awaiting_confirmation"
+    assert llm.calls == calls
+    assert events(admin, run_id) == UNTIL_CONFIRMATION
+
+
+def test_a_stale_worker_cannot_save_fields_and_a_late_one_changes_none(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID
+) -> None:
+    with worker_pool.connection() as connection:
+        job = claim_job(connection, "worker", timedelta(minutes=1))
+    assert job is not None
+    missing = dict.fromkeys(FieldName, ExtractedField(FieldStatus.MISSING))
+    unclear = dict.fromkeys(FieldName, ExtractedField(FieldStatus.UNCLEAR))
+    for fields in (missing, unclear):
+        with organization_transaction(worker_pool, job.organization_id) as connection:
+            save_fields(connection, job, fields)
+    statuses = "SELECT DISTINCT status FROM app.extracted_fields WHERE check_run_id = %s"
+    assert read(admin, statuses, run_id) == ["missing"]
+
+    admin.execute("UPDATE app.jobs SET lease_token = gen_random_uuid() WHERE id = %s", [job.id])
+    with (
+        pytest.raises(LeaseLostError),
+        organization_transaction(worker_pool, job.organization_id) as connection,
+    ):
+        save_fields(connection, job, missing)
+
+
+class FailingLlm:
+    def __init__(self, problem: LlmProblem) -> None:
+        self._problem = problem
+
+    def complete(self, request: LlmRequest) -> LlmReply:
+        raise LlmError(self._problem)
+
+
+@pytest.mark.parametrize(
+    ("problem", "attempts"),
+    [
+        (LlmProblem.RATE_LIMITED, MAX_ATTEMPTS),
+        (LlmProblem.UNAVAILABLE, MAX_ATTEMPTS),
+        (LlmProblem.INVALID_REPLY, MAX_ATTEMPTS),
+        (LlmProblem.REJECTED, 1),
+    ],
+)
+def test_an_llm_problem_is_retried_only_if_that_can_help(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    run_id: UUID,
+    problem: LlmProblem,
+    attempts: int,
+) -> None:
+    reader = replace(recorded.reader, llm=FailingLlm(problem))
+    worker = Worker(worker_pool, partial(handler.run_check, reader))
+
+    done = 0
+    while worker.run_next_job():
+        done += 1
+        admin.execute("UPDATE app.jobs SET available_at = now() WHERE status = 'queued'")
+
+    assert done == attempts
+    assert run_status(admin, run_id) == "failed"
+    assert failure_reason(admin, run_id) == problem.value
+    assert events(admin, run_id) == ["check_failed"]
+
+
+def remove_file(file: Path) -> None:
+    file.unlink()
+
+
+def replace_file(file: Path) -> None:
+    file.write_bytes((CERTIFICATES / "expired.pdf").read_bytes())
+
+
+@pytest.mark.parametrize(
+    ("damage", "reason"), [(remove_file, "file_missing"), (replace_file, "file_changed")]
+)
+def test_a_file_that_is_not_what_was_uploaded_fails_the_run_at_once(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    tenant: Tenant,
+    run_id: UUID,
+    tmp_path: Path,
+    damage: Callable[[Path], None],
+    reason: str,
+) -> None:
+    file = tmp_path / "complete_table.pdf"
+    file.write_bytes((CERTIFICATES / file.name).read_bytes())
+    use_certificate(admin, tenant, file)
+    damage(file)
+    reader = replace(recorded.reader, storage=LocalStorage(tmp_path))
+
+    Worker(worker_pool, partial(handler.run_check, reader)).run_next_job()
+
+    assert run_status(admin, run_id) == "failed"
+    assert job_statuses(admin, run_id) == ["failed"]
+    assert failure_reason(admin, run_id) == reason
+
+
+def test_an_unsupported_pdf_fails_and_the_worker_takes_the_next_job(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    tenant: Tenant,
+    tmp_path: Path,
+) -> None:
+    file = tmp_path / "broken.pdf"
+    file.write_bytes(b"not a PDF")
+    use_certificate(admin, tenant, file)
+    broken = add_run(admin, tenant, as_of=IN_FORCE, confirmed=False)
+    add_job(admin, tenant, broken)
+    following = add_run(admin, tenant, as_of=IN_FORCE)
+    add_job(admin, tenant, following)
+    reader = replace(recorded.reader, storage=LocalStorage(tmp_path))
+    worker = Worker(worker_pool, partial(handler.run_check, reader))
+
+    worker.run_next_job()
+    worker.run_next_job()
+
+    assert run_status(admin, broken) == "failed"
+    assert failure_reason(admin, broken) == "unreadable"
+    assert run_status(admin, following) == "completed"
+
+
+def test_an_unexpected_error_while_reading_leaks_nothing(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    run_id: UUID,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def fail(_data: bytes) -> None:
+        raise ValueError("Acme Roofing policy GL-1")
+
+    configure_logging("INFO")
+    reader = CertificateReader(
+        recorded.reader.storage,
+        fail,  # pyright: ignore[reportArgumentType]
+        recorded.reader.llm,
+    )
+
+    Worker(worker_pool, partial(handler.run_check, reader)).run_next_job()
+
+    assert job_statuses(admin, run_id) == ["queued"]
+    logs = capsys.readouterr().out
+    assert '"error_type": "ValueError"' in logs
+    saved = admin.execute(
+        """
+        SELECT count(*) FROM langgraph.checkpoint_writes
+        WHERE position('Acme'::bytea IN blob) > 0
+        """
+    ).fetchone()
+    assert "Acme" not in logs
+    assert saved == (0,)

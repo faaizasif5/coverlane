@@ -12,6 +12,7 @@ from datetime import timedelta
 from threading import Event
 
 from crashes import interrupted_after
+from recorded import run_check
 
 from coverlane.infrastructure import fake_inbox
 from coverlane.infrastructure.database import create_pool
@@ -31,9 +32,7 @@ def main() -> None:
         handler.organization_transaction = transaction
         fake_inbox.organization_transaction = transaction
     with create_pool(database_url, max_size=3) as pool:
-        worker = Worker(
-            pool, handler.run_check, lease=timedelta(seconds=2), poll_interval_seconds=0.1
-        )
+        worker = Worker(pool, run_check, lease=timedelta(seconds=2), poll_interval_seconds=0.1)
         worker.run(Event())
 
 

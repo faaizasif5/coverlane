@@ -20,6 +20,17 @@ def test_an_expired_policy_is_an_issue() -> None:
     assert finding.reason == "General liability expired on 2027-06-30."
 
 
+@pytest.mark.parametrize(
+    ("effective", "expires"), [(None, EXPIRES), (EFFECTIVE, None), (None, None)]
+)
+def test_a_policy_without_both_dates_is_an_issue(
+    effective: date | None, expires: date | None
+) -> None:
+    finding = general_liability_in_force(effective, expires, date(2027, 1, 15))
+
+    assert finding.outcome is Outcome.ISSUE
+
+
 def test_a_policy_that_has_not_started_is_an_issue() -> None:
     finding = general_liability_in_force(EFFECTIVE, EXPIRES, date(2026, 6, 30))
 

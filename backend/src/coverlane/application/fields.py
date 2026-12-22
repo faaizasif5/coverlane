@@ -1,0 +1,193 @@
+"""A certificate's fields: what the LLM reported, and what a person confirmed."""
+
+import hashlib
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from uuid import UUID
+
+import psycopg
+from psycopg.rows import class_row
+from psycopg.types.json import Jsonb
+
+from coverlane.application.audit import SYSTEM, record_event
+from coverlane.application.extraction import extract_fields
+from coverlane.application.jobs import ClaimedJob, enqueue_job, require_lease
+from coverlane.application.llm import Llm
+from coverlane.application.storage import FileError, FileProblem, Storage
+from coverlane.domain.certificate import (
+    ExtractedField,
+    FieldName,
+    FieldValue,
+    has_valid_type,
+    value_from_text,
+    value_to_text,
+)
+from coverlane.domain.document import Document
+
+
+class NotAwaitingConfirmationError(Exception):
+    """The run does not exist in this organization, or it is not waiting for its fields."""
+
+
+class InvalidFieldsError(Exception):
+    """A confirmation must have every field, each with a value of its own type or None."""
+
+
+@dataclass(frozen=True)
+class CertificateFile:
+    storage_path: str
+    sha256: str
+
+
+@dataclass(frozen=True)
+class CertificateReader:
+    storage: Storage
+    read_pdf: Callable[[bytes], Document]
+    llm: Llm
+
+    def read(self, file: CertificateFile) -> dict[FieldName, ExtractedField]:
+        """Return every field, or raise CheckError."""
+        data = self.storage.read(file.storage_path)
+        if hashlib.sha256(data).hexdigest() != file.sha256:
+            raise FileError(FileProblem.CHANGED)
+        return extract_fields(self.llm, self.read_pdf(data))
+
+
+def unread_certificate(connection: psycopg.Connection, job: ClaimedJob) -> CertificateFile | None:
+    """Return the run's certificate, or None if its fields are already saved."""
+    with connection.cursor(row_factory=class_row(CertificateFile)) as cursor:
+        return cursor.execute(
+            """
+            SELECT certificate.storage_path, certificate.sha256
+            FROM app.check_runs AS run
+            JOIN app.certificates AS certificate
+              ON certificate.organization_id = run.organization_id
+              AND certificate.id = run.certificate_id
+            WHERE run.organization_id = %s AND run.id = %s AND NOT EXISTS (
+              SELECT FROM app.extracted_fields AS field
+              WHERE field.organization_id = run.organization_id AND field.check_run_id = run.id
+            )
+            """,
+            [job.organization_id, job.check_run_id],
+        ).fetchone()
+
+
+def save_fields(
+    connection: psycopg.Connection, job: ClaimedJob, fields: Mapping[FieldName, ExtractedField]
+) -> None:
+    """Save every field at once. If an earlier attempt already did, keep its fields."""
+    require_lease(connection, job)
+    if unread_certificate(connection, job) is None:
+        return
+    with connection.cursor() as cursor:
+        cursor.executemany(
+            """
+            INSERT INTO app.extracted_fields
+              (organization_id, check_run_id, name, status, value, quote, page,
+               box_left, box_top, box_right, box_bottom)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            [
+                [job.organization_id, job.check_run_id, name, *_columns(field)]
+                for name, field in fields.items()
+            ],
+        )
+    record_event(
+        connection, job.organization_id, job.check_run_id, actor=SYSTEM, action="fields_extracted"
+    )
+
+
+def _columns(field: ExtractedField) -> list[object]:
+    if field.value is None or field.evidence is None:
+        return [field.status, *[None] * 7]
+    evidence = field.evidence
+    box = evidence.box
+    return [
+        field.status,
+        value_to_text(field.value),
+        evidence.quote,
+        evidence.page,
+        box.left,
+        box.top,
+        box.right,
+        box.bottom,
+    ]
+
+
+def confirm_fields(
+    connection: psycopg.Connection,
+    organization_id: UUID,
+    check_run_id: UUID,
+    values: Mapping[FieldName, FieldValue | None],
+    *,
+    actor: str,
+) -> None:
+    """Save the values a person confirmed and queue the run, in one transaction.
+
+    None means the certificate does not state that field.
+    """
+    if set(values) != set(FieldName) or not all(
+        value is None or has_valid_type(name, value) for name, value in values.items()
+    ):
+        raise InvalidFieldsError
+
+    # This also locks the run, so a second confirmation waits here and is then refused.
+    run = connection.execute(
+        """
+        UPDATE app.check_runs SET status = 'queued'
+        WHERE organization_id = %s AND id = %s AND status = 'awaiting_confirmation'
+        """,
+        [organization_id, check_run_id],
+    )
+    if run.rowcount == 0:
+        raise NotAwaitingConfirmationError
+
+    confirmed = {
+        name.value: None if value is None else value_to_text(value)
+        for name, value in values.items()
+    }
+    connection.execute(
+        """
+        INSERT INTO app.field_confirmations
+          (organization_id, check_run_id, field_values, confirmed_by)
+        VALUES (%s, %s, %s, %s)
+        """,
+        [organization_id, check_run_id, Jsonb(confirmed), actor],
+    )
+    extracted = dict(
+        connection.execute(
+            """
+            SELECT name, value FROM app.extracted_fields
+            WHERE organization_id = %s AND check_run_id = %s
+            """,
+            [organization_id, check_run_id],
+        ).fetchall()
+    )
+    enqueue_job(connection, organization_id, check_run_id)
+    record_event(
+        connection,
+        organization_id,
+        check_run_id,
+        actor=actor,
+        action="fields_confirmed" if confirmed == extracted else "fields_corrected",
+    )
+
+
+def find_confirmed_fields(
+    connection: psycopg.Connection, job: ClaimedJob
+) -> dict[FieldName, FieldValue | None] | None:
+    """Return the values a person confirmed, or None if nobody has yet."""
+    row = connection.execute(
+        """
+        SELECT field_values FROM app.field_confirmations
+        WHERE organization_id = %s AND check_run_id = %s
+        """,
+        [job.organization_id, job.check_run_id],
+    ).fetchone()
+    if row is None:
+        return None
+    texts: dict[str, str | None] = row[0]
+    return {
+        name: None if (text := texts[name]) is None else value_from_text(name, text)
+        for name in FieldName
+    }

@@ -5,16 +5,25 @@ from typing import LiteralString
 from uuid import UUID
 
 import psycopg
+from psycopg.types.json import Jsonb
 from tenants import Tenant
 
-# The hardcoded policy is in force on the first date and has expired by the second.
+from coverlane.domain.certificate import FieldName
+
+# The confirmed policy is in force on the first date and has expired by the second.
 IN_FORCE = date(2027, 1, 15)
 EXPIRED = date(2027, 7, 15)
 
 
 def add_run(
-    admin: psycopg.Connection, tenant: Tenant, *, as_of: date, status: str = "queued"
+    admin: psycopg.Connection,
+    tenant: Tenant,
+    *,
+    as_of: date,
+    status: str = "queued",
+    confirmed: bool = True,
 ) -> UUID:
+    """Add a run. By default a person has already confirmed its fields."""
     row = admin.execute(
         """
         INSERT INTO app.check_runs (organization_id, certificate_id, as_of, status)
@@ -23,7 +32,31 @@ def add_run(
         [tenant.organization_id, tenant.certificate_id, as_of, status],
     ).fetchone()
     assert row is not None
+    if confirmed:
+        _add_confirmed_fields(admin, tenant, row[0])
     return row[0]
+
+
+def _add_confirmed_fields(admin: psycopg.Connection, tenant: Tenant, run_id: UUID) -> None:
+    values = dict.fromkeys(FieldName) | {
+        FieldName.GENERAL_LIABILITY_EFFECTIVE_DATE: "2026-07-01",
+        FieldName.GENERAL_LIABILITY_EXPIRY_DATE: "2027-06-30",
+    }
+    admin.execute(
+        """
+        INSERT INTO app.extracted_fields (organization_id, check_run_id, name, status)
+        SELECT %s, %s, unnest(%s::text[]), 'missing'
+        """,
+        [tenant.organization_id, run_id, list(FieldName)],
+    )
+    admin.execute(
+        """
+        INSERT INTO app.field_confirmations
+          (organization_id, check_run_id, field_values, confirmed_by)
+        VALUES (%s, %s, %s, 'Sam')
+        """,
+        [tenant.organization_id, run_id, Jsonb(values)],
+    )
 
 
 def add_decision(

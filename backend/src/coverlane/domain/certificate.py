@@ -47,14 +47,49 @@ YES_OR_NO = re.compile(r"(?<![\w/])(?:yes|no|y|n)(?![\w/-])", re.IGNORECASE)
 _ANSWERS = {"yes": True, "y": True, "no": False, "n": False}
 
 
+def _value_type(field: FieldName) -> type:
+    if field.endswith("_date"):
+        return date
+    if field.endswith("_limit"):
+        return int
+    if field in (FieldName.ADDITIONAL_INSURED, FieldName.WAIVER_OF_SUBROGATION):
+        return bool
+    return str
+
+
+def has_valid_type(field: FieldName, value: FieldValue) -> bool:
+    # An exact match, because True is also an int. A limit cannot be negative, or a name blank.
+    return type(value) is _value_type(field) and not (
+        (isinstance(value, int) and value < 0) or (isinstance(value, str) and not value.strip())
+    )
+
+
+def value_to_text(value: FieldValue) -> str:
+    """Write a value for storage: dates as YYYY-MM-DD, answers as yes or no."""
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    return str(value)
+
+
+def value_from_text(field: FieldName, text: str) -> FieldValue:
+    """Read back what value_to_text wrote."""
+    kind = _value_type(field)
+    if kind is date:
+        return date.fromisoformat(text)
+    if kind is bool:
+        return text == "yes"
+    return int(text) if kind is int else text
+
+
 def parse_value(field: FieldName, text: str) -> FieldValue | None:
     """Read the field's value from its text, or return None if it is not completely clear."""
     text = " ".join(text.split())
-    if field.endswith("_date"):
+    kind = _value_type(field)
+    if kind is date:
         return _parse_date(text.strip(_PUNCTUATION))
-    if field.endswith("_limit"):
+    if kind is int:
         return _parse_dollars(text.strip(_PUNCTUATION))
-    if field in (FieldName.ADDITIONAL_INSURED, FieldName.WAIVER_OF_SUBROGATION):
+    if kind is bool:
         return _parse_yes_or_no(text)
     return text or None
 
