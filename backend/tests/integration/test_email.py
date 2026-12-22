@@ -58,6 +58,30 @@ def test_an_approved_email_is_queued_and_marked_sent_once(
     assert events(admin, job.check_run_id) == ["email_sent"]
 
 
+@pytest.mark.parametrize("approved", [0, 1])
+def test_the_approved_draft_is_the_one_sent(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, tenant: Tenant, approved: int
+) -> None:
+    run_id = add_run(admin, tenant, as_of=EXPIRED)
+    recipients = ["first@example.com", "second@example.com"]
+    drafts = [
+        add_draft(admin, tenant, run_id, version=version, recipient=recipient)
+        for version, recipient in enumerate(recipients, start=1)
+    ]
+    add_decision(admin, tenant, run_id, drafts[approved], "approved")
+    add_job(admin, tenant, run_id)
+    with worker_pool.connection() as connection:
+        job = claim_job(connection, "worker", timedelta(minutes=1))
+    assert job is not None
+
+    with organization_transaction(worker_pool, job.organization_id) as connection:
+        queue_email(connection, job)
+        email = unsent_email(connection, job)
+
+    assert email is not None
+    assert email.recipient == recipients[approved]
+
+
 def test_a_rejected_email_is_never_queued(
     admin: psycopg.Connection, worker_pool: ConnectionPool, tenant: Tenant
 ) -> None:

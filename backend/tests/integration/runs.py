@@ -46,14 +46,21 @@ def add_job(admin: psycopg.Connection, tenant: Tenant, run_id: UUID) -> None:
     )
 
 
-def add_draft(admin: psycopg.Connection, tenant: Tenant, run_id: UUID) -> UUID:
+def add_draft(
+    admin: psycopg.Connection,
+    tenant: Tenant,
+    run_id: UUID,
+    *,
+    version: int = 1,
+    recipient: str = "office@example.com",
+) -> UUID:
     row = admin.execute(
         """
         INSERT INTO app.email_drafts
           (organization_id, check_run_id, version, recipient, subject, body)
-        VALUES (%s, %s, 1, 'office@example.com', 'Subject', 'Body') RETURNING id
+        VALUES (%s, %s, %s, %s, 'Subject', 'Body') RETURNING id
         """,
-        [tenant.organization_id, run_id],
+        [tenant.organization_id, run_id, version, recipient],
     ).fetchone()
     assert row is not None
     return row[0]
@@ -95,13 +102,21 @@ def outbox(admin: psycopg.Connection, run_id: UUID) -> list[object]:
 
 
 def inbox(admin: psycopg.Connection, run_id: UUID) -> list[object]:
-    """Return the recipients of the messages the fake provider accepted for this run."""
+    """Return the recipients of the messages the fake provider accepted for this run.
+
+    Counts every message in the organization except those of other runs, so a second message sent
+    with a different key is not missed.
+    """
     return read(
         admin,
         """
         SELECT message.recipient FROM app.inbox_messages AS message
-        JOIN app.approvals AS approval ON message.idempotency_key = 'approval-' || approval.id
-        WHERE approval.check_run_id = %s
+        JOIN app.check_runs AS run ON run.organization_id = message.organization_id
+        WHERE run.id = %s AND NOT EXISTS (
+          SELECT FROM app.approvals AS other
+          WHERE other.check_run_id <> run.id
+            AND message.idempotency_key = 'approval-' || other.id
+        )
         """,
         run_id,
     )

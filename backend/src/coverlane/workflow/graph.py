@@ -1,4 +1,4 @@
-"""The steps of a check and where it pauses. See docs/adr/0003-langgraph-and-domain-tables.md."""
+"""The steps of a check and where it pauses. See docs/adr/0003-langgraph-state.md."""
 
 # LangGraph and LangSmith leave some of their own types incomplete.
 # pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false
