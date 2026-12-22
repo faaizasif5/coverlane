@@ -18,8 +18,9 @@ from langgraph.runtime import Runtime
 from langgraph.types import interrupt
 from langsmith import tracing_context
 
-from coverlane.application.approvals import is_decided
+from coverlane.application.approvals import Decision, find_decision
 from coverlane.application.drafts import draft_email
+from coverlane.application.email import EmailSender, mark_email_sent, queue_email, unsent_email
 from coverlane.application.evaluation import evaluate_certificate
 from coverlane.application.jobs import ClaimedJob, LeaseLostError
 
@@ -28,6 +29,7 @@ class CheckState(TypedDict, total=False):
     """Saved after every step, so it holds only what decides the next one."""
 
     has_issues: bool
+    approved: bool
 
 
 @dataclass(frozen=True)
@@ -36,6 +38,7 @@ class StepContext:
 
     job: ClaimedJob
     transaction: Callable[[], AbstractContextManager[psycopg.Connection]]
+    email_sender: EmailSender
 
 
 class StepFailedError(Exception):
@@ -65,10 +68,14 @@ def _build_graph(
     graph.add_node("evaluate", _evaluate)
     graph.add_node("draft_email", _draft_email)
     graph.add_node("await_decision", _await_decision)
+    graph.add_node("queue_email", _queue_email)
+    graph.add_node("send_email", _send_email)
     graph.add_edge(START, "evaluate")
     graph.add_conditional_edges("evaluate", _after_evaluation, ["draft_email", END])
     graph.add_edge("draft_email", "await_decision")
-    graph.add_edge("await_decision", END)
+    graph.add_conditional_edges("await_decision", _after_decision, ["queue_email", END])
+    graph.add_edge("queue_email", "send_email")
+    graph.add_edge("send_email", END)
     return graph.compile(checkpointer=checkpointer)
 
 
@@ -86,24 +93,53 @@ def _draft_email(state: CheckState, runtime: Runtime[StepContext]) -> None:
         draft_email(connection, runtime.context.job)
 
 
-def _await_decision(state: CheckState, runtime: Runtime[StepContext]) -> None:
+def _await_decision(state: CheckState, runtime: Runtime[StepContext]) -> CheckState:
     # The decision comes from our table, not from LangGraph, so this step can run any number of
     # times and pauses only while there is none.
     with _step(runtime.context) as connection:
-        decided = is_decided(connection, runtime.context.job)
-    if not decided:
+        decision = find_decision(connection, runtime.context.job)
+    if decision is None:
         interrupt("awaiting_decision")
+    return {"approved": decision is Decision.APPROVED}
+
+
+def _after_decision(state: CheckState) -> str:
+    return "queue_email" if state.get("approved") else END
+
+
+def _queue_email(state: CheckState, runtime: Runtime[StepContext]) -> None:
+    with _step(runtime.context) as connection:
+        queue_email(connection, runtime.context.job)
+
+
+def _send_email(state: CheckState, runtime: Runtime[StepContext]) -> None:
+    context = runtime.context
+    with _step(context) as connection:
+        email = unsent_email(connection, context.job)
+    if email is None:
+        return
+    # No transaction is open here, so a slow provider does not hold the job's lock. After a crash
+    # before the next save, the email is sent again with the same key.
+    with _without_error_details():
+        message_id = context.email_sender.send(email)
+    with _step(context) as connection:
+        mark_email_sent(connection, context.job, message_id)
 
 
 @contextmanager
 def _step(context: StepContext) -> Generator[psycopg.Connection]:
-    """Run one step's transaction, removing the message of any error.
+    with _without_error_details(), context.transaction() as connection:
+        yield connection
+
+
+@contextmanager
+def _without_error_details() -> Generator[None]:
+    """Replace any error with one that holds only its type.
 
     LangGraph saves the error of a failed step, and the message could contain customer data.
     """
     try:
-        with context.transaction() as connection:
-            yield connection
+        yield
     except LeaseLostError:
         raise
     except Exception as error:  # noqa: BLE001 - raised again without its message

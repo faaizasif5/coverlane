@@ -23,9 +23,9 @@ def process(command: list[str], **env: str) -> Generator[subprocess.Popen[str]]:
             child.kill()
 
 
-def kill_worker_after(steps: int, worker_url: str) -> None:
-    """Run a worker and kill it just after that many steps have saved their data."""
-    with process([*TEST_WORKER, worker_url, str(steps)]) as doomed:
+def kill_worker_after(saves: int, worker_url: str) -> None:
+    """Run a worker and kill it just after that many saves."""
+    with process([*TEST_WORKER, worker_url, str(saves)]) as doomed:
         assert doomed.stdout is not None
         assert "worker is hanging\n" in iter(doomed.stdout.readline, "")
 
