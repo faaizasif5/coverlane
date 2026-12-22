@@ -52,7 +52,7 @@ load -> extract -> verify evidence -> PAUSE: confirm fields
 |---|---|
 | Backend | Python, FastAPI, Pydantic, LangGraph with the Postgres checkpointer |
 | Frontend | Next.js, TypeScript, Tailwind, shadcn/ui |
-| Database, auth, files | Supabase |
+| Database, auth, files | Supabase. Files are in a local folder until uploading is built. |
 | LLM | Groq, behind one interface |
 | Live updates | Server-sent events |
 | PDF text and coordinates | pdfplumber |
@@ -95,8 +95,8 @@ Every table except `organizations` has `organization_id`. Composite foreign keys
 | `requirement_sets` | Versioned limits and flags; each run records the version used |
 | `vendors` | Name and contact email |
 | `certificates` | Storage path, SHA-256, `supersedes_id` |
-| `check_runs` | Status, `as_of`, `previous_run_id`; its ID is the LangGraph thread ID |
-| `extracted_fields` | Value, status, page, box, quote, source (LLM or human) |
+| `check_runs` | Status, `as_of`, `previous_run_id`, a fixed `failure_reason` code; its ID is the LangGraph thread ID |
+| `extracted_fields` | What the LLM reported: value, status, page, box, quote. Never changed. |
 | `field_confirmations` | Person, time and the exact field values they confirmed; one per run |
 | `findings` | Outcome, reason, evidence; unique per run and rule |
 | `email_drafts` | Versioned text; unique per run and version |
@@ -141,6 +141,7 @@ Fields: insured name, certificate holder, insurers, policy numbers, effective an
 - A field is `unclear` if any place cannot be confirmed, if places disagree, or if the document has a date, amount or yes/no label of that kind that the LLM did not list.
 - A person confirms or corrects every field before any rule runs. A missing value is never guessed, and the reviewer sees that `missing` is the LLM's unverified claim.
 - PDFs need a text layer. Scans and filled-in PDF forms get a clear "not supported yet" message.
+- PDFs are read in a separate process with time and memory limits. A 2 KB file can need 500 MB.
 
 ### Rules
 
