@@ -35,13 +35,13 @@ process.loadEnvFile(".env");
 process.env.SUPABASE_TELEMETRY_DISABLED = "1";
 startDatabase();
 
+// Uvicorn's own --reload sends Ctrl+C on Windows, which also stops the web app.
+const apiCommand =
+  'uv run watchfiles --filter python "uvicorn --factory coverlane.api.app:create_app" src';
+
 const { result } = concurrently(
   [
-    {
-      name: "api",
-      command: "uv run uvicorn --factory coverlane.api.app:create_app --reload --reload-dir src",
-      cwd: "backend",
-    },
+    { name: "api", command: apiCommand, cwd: "backend" },
     { name: "web", command: "pnpm dev", cwd: "frontend" },
   ],
   { killOthersOn: ["failure", "success"], prefixColors: ["cyan", "green"] },
