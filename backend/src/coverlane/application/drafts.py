@@ -16,7 +16,7 @@ Please send us an updated certificate.
 
 
 def draft_email(connection: psycopg.Connection, job: ClaimedJob) -> None:
-    """Save the first draft of the email about the run's issues. Safe to repeat."""
+    """Save the first draft of the email to the vendor about the run's issues. Safe to repeat."""
     require_lease(connection, job)
     issues = connection.execute(
         """
@@ -28,15 +28,24 @@ def draft_email(connection: psycopg.Connection, job: ClaimedJob) -> None:
     ).fetchall()
     saved = connection.execute(
         """
-        INSERT INTO app.email_drafts (organization_id, check_run_id, version, subject, body)
-        VALUES (%s, %s, 1, %s, %s)
+        INSERT INTO app.email_drafts
+          (organization_id, check_run_id, version, recipient, subject, body)
+        SELECT run.organization_id, run.id, 1, vendor.contact_email, %s, %s
+        FROM app.check_runs AS run
+        JOIN app.certificates AS certificate
+          ON certificate.organization_id = run.organization_id
+          AND certificate.id = run.certificate_id
+        JOIN app.vendors AS vendor
+          ON vendor.organization_id = certificate.organization_id
+          AND vendor.id = certificate.vendor_id
+        WHERE run.organization_id = %s AND run.id = %s
         ON CONFLICT (organization_id, check_run_id, version) DO NOTHING
         """,
         [
-            job.organization_id,
-            job.check_run_id,
             _SUBJECT,
             _BODY.format(issues="\n".join(f"- {reason}" for (reason,) in issues)),
+            job.organization_id,
+            job.check_run_id,
         ],
     )
     if saved.rowcount > 0:

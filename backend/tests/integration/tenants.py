@@ -55,13 +55,14 @@ def create_tenant(admin: psycopg.Connection, name: str) -> Tenant:
     )
     email_draft_id = insert(
         """
-        INSERT INTO app.email_drafts (organization_id, check_run_id, version, subject, body)
-        VALUES (%s, %s, 1, 'Example subject', 'Example body') RETURNING id
+        INSERT INTO app.email_drafts
+          (organization_id, check_run_id, version, recipient, subject, body)
+        VALUES (%s, %s, 1, 'office@example.com', 'Example subject', 'Example body') RETURNING id
         """,
         organization_id,
         check_run_id,
     )
-    insert(
+    approval_id = insert(
         """
         INSERT INTO app.approvals
           (organization_id, check_run_id, email_draft_id, decision, decided_by)
@@ -70,6 +71,24 @@ def create_tenant(admin: psycopg.Connection, name: str) -> Tenant:
         organization_id,
         check_run_id,
         email_draft_id,
+    )
+    insert(
+        """
+        INSERT INTO app.outbox_emails (organization_id, approval_id, idempotency_key)
+        VALUES (%s, %s, %s) RETURNING id
+        """,
+        organization_id,
+        approval_id,
+        f"approval-{approval_id}",
+    )
+    insert(
+        """
+        INSERT INTO app.inbox_messages
+          (organization_id, idempotency_key, recipient, subject, body)
+        VALUES (%s, %s, 'office@example.com', 'Example subject', 'Example body') RETURNING id
+        """,
+        organization_id,
+        f"approval-{approval_id}",
     )
     insert(
         """

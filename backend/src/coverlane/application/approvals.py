@@ -57,9 +57,9 @@ def decide(
     record_event(connection, organization_id, check_run_id, actor=actor, action=f"email_{decision}")
 
 
-def is_decided(connection: psycopg.Connection, job: ClaimedJob) -> bool:
+def find_decision(connection: psycopg.Connection, job: ClaimedJob) -> Decision | None:
     approval = connection.execute(
-        "SELECT FROM app.approvals WHERE organization_id = %s AND check_run_id = %s",
+        "SELECT decision FROM app.approvals WHERE organization_id = %s AND check_run_id = %s",
         [job.organization_id, job.check_run_id],
     ).fetchone()
-    return approval is not None
+    return Decision(approval[0]) if approval else None

@@ -2,7 +2,7 @@
 
 Notable changes to Coverlane, one entry per release.
 
-## v0.1.0 - unreleased
+## v0.1.0 - 2026-12-22
 
 Foundation and reliable core. There is no user interface for checks yet.
 
@@ -16,5 +16,7 @@ Foundation and reliable core. There is no user interface for checks yet.
 - Tenant tables with row-level security, restricted roles for the API and worker, and isolation tests
 - Job queue in Postgres with leases, retries and recovery after a worker is killed
 - Check workflow that evaluates a sample rule, drafts an email, pauses for approval and resumes after a crash
+- Approved emails sent through an outbox to a fake inbox, exactly once even if the worker is killed between sending and saving
+- Checks of corrected certificates linked to the earlier check
 - Git hooks that block commits and pushes to `main` and `dev`
 - Claude Code project rules, reviewer, permissions, check hooks and release steps

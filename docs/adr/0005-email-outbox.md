@@ -10,6 +10,10 @@ The app can crash after an email is sent but before that is saved. On retry it c
 
 Approval applies to one exact draft version, and a run has at most one approval. After approval, one node writes an outbox row with an idempotency key unique to that approval. A separate node sends it with the key and then marks it sent.
 
+A draft includes the recipient's address, so a person approves the text and the address together. Later changes to the vendor do not redirect an approved email.
+
+No database transaction is open while the email is being sent, so a slow provider does not hold the job's lock.
+
 The fake inbox acts as an external provider. It commits in its own transaction and has a unique constraint on the key. A repeated key returns the original message instead of creating another.
 
 ## What a real provider must support
@@ -28,4 +32,5 @@ Without these, a retry after an unknown result can either send twice or not at a
 ## Consequences
 
 - Retrying a send is always safe within the provider's key window.
+- If sending keeps failing, the job stops after five attempts and the run is marked failed. A failed run does not prove the email was not sent: the provider may have accepted it just before the last failure. A retry must therefore reuse the same outbox row and key. Phase 3 adds one.
 - Recovery tests must kill the worker between the send and the save.
