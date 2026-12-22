@@ -18,8 +18,8 @@ It is a portfolio project showing production-grade agent engineering. Constraint
 
 1. The user uploads a certificate PDF or picks a sample.
 2. Extract the fields, each with the page and bounding box it came from.
-3. Check the fields against the organization's requirements in deterministic code. The LLM never decides whether a rule passes.
-4. If any result is `needs_review`, pause for a person to confirm or correct the fields behind it, even if other rules found issues. Then run the rules again.
+3. Pause for a person to confirm or correct the fields. This happens for every certificate, with unclear fields highlighted (ADR 9).
+4. Check the confirmed fields against the organization's requirements in deterministic code. The LLM never decides whether a rule passes.
 5. If there are issues, an LLM drafts an email asking the vendor for a fix.
 6. Pause for a person to approve, edit or reject the draft.
 7. On approval, send it to a fake in-app inbox.
@@ -31,13 +31,15 @@ Upload -> API: save certificate + run + job in one transaction
                        |
                  Postgres queue -> worker runs the graph
                        v
-load -> extract -> verify evidence -> evaluate rules
+load -> extract -> verify evidence -> PAUSE: confirm fields
+                       v
+                 evaluate rules
                        |
-      +----------------+-----------------+
- needs review        issues          no issues
-      v                 v                v
- PAUSE: fix fields   draft email       finish
-      +-> rules again   v
+                       +-----------------+
+                     issues          no issues
+                        v                v
+                   draft email         finish
+                        v
                      PAUSE: approval -- reject -> finish
                         | approve (exact draft version)
                         v
@@ -134,9 +136,9 @@ Test behavior, not implementation details. Never weaken, skip or delete a test t
 Fields: insured name, certificate holder, insurers, policy numbers, effective and expiry dates, general liability limits, auto limit, workers' compensation, umbrella limit, additional insured, waiver of subrogation.
 
 - Each field has a value, evidence location and status: `found`, `missing` or `unclear`.
-- The LLM returns a value, a quote and a line number, never coordinates. Our code finds the quote at that line, computes the box, and parses the value from the quote itself. If the quote is not there, or its value differs from the LLM's, the field is `unclear`.
-- Unclear values go to a person. A missing value is never guessed, and the reviewer sees that `missing` is the LLM's unverified claim.
-- After a person confirms a field, including confirming that it is missing, its rules must return `pass` or `issue`, so a run cannot loop in review.
+- The LLM lists every place that states a field, each with a value, a quote and a line number, never coordinates. Our code finds the value at that line, computes the box, and parses the value from the document's own words. For dates, amounts and yes/no answers, the value on that line is enough if the quote is worded differently.
+- A field is `unclear` if any place cannot be confirmed, if places disagree, or if the document has a date, amount or yes/no label of that kind that the LLM did not list.
+- A person confirms or corrects every field before any rule runs. A missing value is never guessed, and the reviewer sees that `missing` is the LLM's unverified claim.
 - PDFs need a text layer. Scans get a clear "not supported yet" message.
 
 ### Rules
@@ -150,7 +152,7 @@ Fields: insured name, certificate holder, insurers, policy numbers, effective an
 7. Certificate holder matches the organization
 8. Additional insured is indicated when required
 
-Each returns `pass`, `issue` or `needs_review`, plus a reason and evidence. Rules take an explicit `as_of` date. A policy is in force when its effective date is on or before `as_of` and its expiry date is on or after it. "Expiring" is calculated when viewed, because a passing certificate can expire later. Default limits are sample settings, not advice.
+Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason and evidence. Rules take an explicit `as_of` date. A policy is in force when its effective date is on or before `as_of` and its expiry date is on or after it. "Expiring" is calculated when viewed, because a passing certificate can expire later. Default limits are sample settings, not advice.
 
 **Wording:** say "issues found" or "no issues found, please review". Never say a vendor is safe, covered or guaranteed compliant. A certificate alone does not prove coverage.
 
