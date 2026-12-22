@@ -27,5 +27,18 @@ To soften the limits, the landing page wakes the API on load, the UI shows a "wa
 ## Consequences
 
 - This suits a demo, not production use. Render says so for its free plan.
-- Both processes must fit in 512 MB. This is unmeasured until Phase 1.
+- Both processes must fit in 512 MB. See the measurement below.
+- The image must compile Python files when it is built, or starting takes much longer.
 - The API and worker can be deployed as separate services from the same image.
+
+## Measured on 2026-12-22
+
+The API and worker ran together in a `python:3.13-slim` container limited to 512 MB, on a development machine with a local database.
+
+| Measurement | Result |
+|---|---|
+| Peak container memory over 100 runs, each approved and sent, with constant health checks | 159 MB |
+| Time to start at 0.1 CPU, compiled files | API 37 s, worker 45 s |
+| Time to start at 0.1 CPU, no compiled files | API 56 s, worker not started when the test stopped |
+
+Start times are from one run each. They exclude the time Render takes to start a container. Extraction and PDF handling do not exist yet, so memory must be measured again in Phase 2.

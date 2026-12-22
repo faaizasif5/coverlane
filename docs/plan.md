@@ -22,7 +22,7 @@ Extraction and findings are hardcoded. There is no UI, and no API endpoint for c
 |---|---|---|
 | Done | `feat/tenant-schema-and-queue` | First six tables, RLS, isolation tests, job queue, worker process |
 | Done | `feat/check-workflow` | Checkpoint store, graph, findings, drafts, approval pause |
-| Planned | `feat/email-outbox` | Outbox, fake inbox, crash tests, linked runs, changelog |
+| Done | `feat/email-outbox` | Outbox, fake inbox, crash tests, linked runs, changelog |
 
 ### Risks this phase must test
 
@@ -34,13 +34,13 @@ Extraction and findings are hardcoded. There is no UI, and no API endpoint for c
 
 ## Phase 2: Extraction and rules
 
-Synthetic data, extraction with evidence, the rules engine, LLM-written email drafts and evals. Start with a small trial of extraction quality within Groq's free token limit, the largest risk Phase 1 does not cover.
+Synthetic data, extraction with evidence, the rules engine, LLM-written email drafts and evals. Measure memory again, because PDF handling adds to it. Start with a small trial of extraction quality within Groq's free token limit, the largest risk Phase 1 does not cover.
 
 **Done when** one command runs the evals and saves accuracy per field.
 
 ## Phase 3: Review experience
 
-Starts with login-token verification and organization lookup, because the review screen needs a real identity. Then the review screen with draft editing, field-correction pause, live run page, vendor pages and dashboard.
+Starts with login-token verification and organization lookup, because the review screen needs a real identity. Then the review screen with draft editing, field-correction pause, a retry for failed runs, live run page, vendor pages and dashboard.
 
 **Done when** the full workflow can be completed in the browser.
 
