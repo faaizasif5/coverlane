@@ -10,7 +10,7 @@ Checks subcontractors' insurance certificates and drafts follow-up emails for a 
 
 | Command | Purpose |
 |---|---|
-| `pnpm dev` | Start Postgres, the API and the web app. Needs Docker. |
+| `pnpm dev` | Start Postgres, apply migrations, and run the API, worker and web app. Needs Docker. |
 | `pnpm check` | Every check CI runs except secret scanning and API type drift. Needs Postgres running. |
 | `pnpm api:types` | Regenerate the web app's API types. Run after any API change and commit the result. |
 | `pnpm exec supabase db start` | Start only Postgres |
@@ -40,12 +40,17 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 
 - **TypeScript stays on 5 and ESLint on 9.** `openapi-typescript` and the React lint plugin do not support newer versions yet.
 - **`pnpm dev` reloads the API with `watchfiles`, not `uvicorn --reload`.** On Windows, Uvicorn's reload sends Ctrl+C to the whole console and stops the web app too.
+- **`pnpm dev` starts the worker as `coverlane-worker`, not `python -m`.** Under `watchfiles` on Windows, `python` resolves to one without our packages.
 - **The backend is synchronous** (ADR 1). Do not add async database code.
-- **The API and worker connect as separate restricted roles,** never as `postgres` or the Supabase service role, which can bypass row-level security (ADR 4). `.env.example` uses `postgres` only until the first tables exist.
+- **The API and worker connect as separate restricted roles,** never as `postgres` or the Supabase service role, which can bypass row-level security (ADR 4).
+- **There is no API endpoint for checks until Phase 3.** Without a login, it would have to trust an organization ID from the caller.
+- **Every write made for a job calls `require_lease()` first,** in the same transaction. Otherwise a worker that lost its lease could overwrite newer work.
 - **A workflow node can run more than once.** Keep each side effect in its own node with an idempotency key (ADRs 3 and 5).
 
 ## Gotchas
 
+- `supabase db start` applies migrations only to a new database. `pnpm dev` also runs `supabase db push --include-seed` for existing ones.
+- Backend tests build their own `coverlane_test` database from the migrations, so a running worker cannot take their jobs. Two test runs at once would clash.
 - Starlette's test client uses `httpx2`, not `httpx`.
 - The shadcn CLI fails under pnpm (seen with 4.24). Copy component source from its registry: `https://ui.shadcn.com/r/styles/new-york-v4/<name>.json`.
 - Git hooks block commits and pushes to `main` and `dev`. Do not bypass them with `--no-verify`.

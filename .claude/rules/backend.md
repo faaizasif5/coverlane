@@ -7,6 +7,7 @@ paths:
 
 - `domain` stays pure Python: no framework, database or LLM imports. import-linter checks the layer order.
 - Add an interface only for the LLM, email and storage. Everything else is called directly.
+- Use cases in `application` run their own SQL on a connection the caller passes in, and never open or commit a transaction (ADR 8).
 - Validate input at the edges. Inside the core, trust the types.
 - Raise typed domain errors and map them to API responses in one place. Never swallow an exception.
 - Every external call has a timeout. Retry only what is safe to repeat.

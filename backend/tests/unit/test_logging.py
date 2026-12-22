@@ -65,3 +65,15 @@ def test_messages_below_the_level_are_dropped(capsys: pytest.CaptureFixture[str]
     structlog.get_logger("coverlane").info("ignored")
 
     assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize("name", ["psycopg", "psycopg.pool"])
+def test_database_driver_messages_are_not_logged(
+    name: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    configure_logging("DEBUG")
+
+    logging.getLogger(name).error("connection to host=db.example user=api failed")
+
+    output = capsys.readouterr()
+    assert "db.example" not in output.out + output.err

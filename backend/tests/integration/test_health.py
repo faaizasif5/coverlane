@@ -1,4 +1,3 @@
-import os
 import time
 
 import pytest
@@ -6,20 +5,18 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from coverlane.api.app import build_app
-from coverlane.settings import Settings
-
-LOCAL_DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+from coverlane.settings import ApiSettings
 
 # 192.0.2.0/24 is reserved for documentation, so connections to it hang or fail.
 UNREACHABLE_DATABASE_URL = "postgresql://user:hidden-password@192.0.2.1:5432/app"
 
 
 def client_for(database_url: str) -> TestClient:
-    return TestClient(build_app(Settings(database_url=SecretStr(database_url))))
+    return TestClient(build_app(ApiSettings(api_database_url=SecretStr(database_url))))
 
 
-def test_health_is_ok_when_the_database_answers() -> None:
-    client = client_for(os.environ.get("DATABASE_URL", LOCAL_DATABASE_URL))
+def test_health_is_ok_when_the_database_answers(api_url: str) -> None:
+    client = client_for(api_url)
 
     response = client.get("/health")
 

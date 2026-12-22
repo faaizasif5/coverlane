@@ -1,32 +1,46 @@
+from collections.abc import Callable
+
 import pytest
 from pydantic import ValidationError
 
-from coverlane.settings import load_settings
+from coverlane.settings import load_api_settings, load_worker_settings
+
+both_processes = pytest.mark.parametrize(
+    ("load", "variable"),
+    [(load_api_settings, "API_DATABASE_URL"), (load_worker_settings, "WORKER_DATABASE_URL")],
+    ids=["api", "worker"],
+)
 
 
-def test_reads_values_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DATABASE_URL", "postgresql://user:secret@db.example:5432/app")
-
-    settings = load_settings()
-
-    assert settings.database_url.get_secret_value() == (
-        "postgresql://user:secret@db.example:5432/app"
-    )
-
-
-def test_a_missing_database_url_is_reported_by_name(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("DATABASE_URL", raising=False)
-
-    with pytest.raises(ValidationError, match="database_url"):
-        load_settings()
-
-
-def test_an_invalid_database_url_is_rejected_without_revealing_it(
-    monkeypatch: pytest.MonkeyPatch,
+@both_processes
+def test_reads_the_database_url_for_that_process(
+    monkeypatch: pytest.MonkeyPatch, load: Callable[[], object], variable: str
 ) -> None:
-    monkeypatch.setenv("DATABASE_URL", "mysql://user:secret@db.example/app")
+    monkeypatch.setenv(variable, "postgresql://user:secret@db.example:5432/app")
 
-    with pytest.raises(ValidationError, match="database_url") as error:
-        load_settings()
+    settings = load()
+
+    url = getattr(settings, variable.lower())
+    assert url.get_secret_value() == "postgresql://user:secret@db.example:5432/app"
+
+
+@both_processes
+def test_a_missing_database_url_is_reported_by_name(
+    monkeypatch: pytest.MonkeyPatch, load: Callable[[], object], variable: str
+) -> None:
+    monkeypatch.delenv(variable, raising=False)
+
+    with pytest.raises(ValidationError, match=variable.lower()):
+        load()
+
+
+@both_processes
+def test_an_invalid_database_url_is_rejected_without_revealing_it(
+    monkeypatch: pytest.MonkeyPatch, load: Callable[[], object], variable: str
+) -> None:
+    monkeypatch.setenv(variable, "mysql://user:secret@db.example/app")
+
+    with pytest.raises(ValidationError, match=variable.lower()) as error:
+        load()
 
     assert "secret" not in str(error.value)
