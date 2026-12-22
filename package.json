@@ -1,0 +1,20 @@
+{
+  "name": "coverlane",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.22.0",
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^24.0.0",
+      "onFail": "download"
+    }
+  },
+  "scripts": {
+    "api:types": "cd backend && uv run --env-file ../.env.example python scripts/export_openapi.py openapi.json && cd ../frontend && pnpm exec openapi-typescript ../backend/openapi.json --output src/lib/api/schema.d.ts"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "supabase": "^3.7.0"
+  }
+}

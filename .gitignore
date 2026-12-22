@@ -35,3 +35,6 @@ CLAUDE.local.md
 .idea/
 .DS_Store
 Thumbs.db
+
+# Intermediate file for generating API types
+backend/openapi.json
