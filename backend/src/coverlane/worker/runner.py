@@ -21,15 +21,22 @@ from coverlane.application.jobs import (
     retry_job,
 )
 from coverlane.infrastructure.database import organization_transaction
+from coverlane.workflow.graph import StepFailedError
+
+# Saves the state a job leaves its run in, in the same transaction that completes the job.
+JobOutcome = Callable[[psycopg.Connection, ClaimedJob], None]
 
 # Does the work of one job. It must be safe to run again after a crash at any point.
-JobHandler = Callable[[ConnectionPool, ClaimedJob], None]
+JobHandler = Callable[[ConnectionPool, ClaimedJob], JobOutcome]
 
 _logger = structlog.get_logger(__name__)
 
 
 class Worker:
-    """Runs one job at a time. The pool needs two connections: one renews the lease."""
+    """Runs one job at a time.
+
+    The pool needs three connections: for the job, its saved progress and its lease.
+    """
 
     def __init__(
         self,
@@ -85,12 +92,12 @@ class Worker:
         _logger.info("job_started")
         try:
             with self._lease_renewed(job):
-                self._handler(self._pool, job)
+                outcome = self._handler(self._pool, job)
         except LeaseLostError:
             raise
         except Exception as error:  # noqa: BLE001 - any failure is retried, then given up
             # Only the type: the message could contain customer data.
-            error_type = type(error).__name__
+            error_type = str(error) if isinstance(error, StepFailedError) else type(error).__name__
             if job.attempt == MAX_ATTEMPTS:
                 self._settle(job, fail_job)
                 _logger.error("job_failed", error_type=error_type)
@@ -98,14 +105,13 @@ class Worker:
                 self._settle(job, retry_job)
                 _logger.warning("job_will_retry", error_type=error_type)
         else:
-            self._settle(job, complete_job)
+            self._settle(job, outcome, complete_job)
             _logger.info("job_completed")
 
-    def _settle(
-        self, job: ClaimedJob, outcome: Callable[[psycopg.Connection, ClaimedJob], None]
-    ) -> None:
+    def _settle(self, job: ClaimedJob, *steps: JobOutcome) -> None:
         with organization_transaction(self._pool, job.organization_id) as connection:
-            outcome(connection, job)
+            for step in steps:
+                step(connection, job)
 
     @contextmanager
     def _lease_renewed(self, job: ClaimedJob) -> Generator[None]:

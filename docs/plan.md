@@ -21,7 +21,7 @@ Extraction and findings are hardcoded. There is no UI, and no API endpoint for c
 | Status | Branch | Delivers |
 |---|---|---|
 | Done | `feat/tenant-schema-and-queue` | First six tables, RLS, isolation tests, job queue, worker process |
-| Planned | `feat/check-workflow` | Checkpoint store, graph, approval pause |
+| Done | `feat/check-workflow` | Checkpoint store, graph, findings, drafts, approval pause |
 | Planned | `feat/email-outbox` | Outbox, fake inbox, crash tests, linked runs, changelog |
 
 ### Risks this phase must test
@@ -34,19 +34,19 @@ Extraction and findings are hardcoded. There is no UI, and no API endpoint for c
 
 ## Phase 2: Extraction and rules
 
-Synthetic data, extraction with evidence, the rules engine and evals. Start with a small trial of extraction quality within Groq's free token limit, the largest risk Phase 1 does not cover.
+Synthetic data, extraction with evidence, the rules engine, LLM-written email drafts and evals. Start with a small trial of extraction quality within Groq's free token limit, the largest risk Phase 1 does not cover.
 
 **Done when** one command runs the evals and saves accuracy per field.
 
 ## Phase 3: Review experience
 
-Starts with login-token verification and organization lookup, because the review screen needs a real identity. Then the review screen, field-correction pause, live run page, vendor pages and dashboard.
+Starts with login-token verification and organization lookup, because the review screen needs a real identity. Then the review screen with draft editing, field-correction pause, live run page, vendor pages and dashboard.
 
 **Done when** the full workflow can be completed in the browser.
 
 ## Phase 4: Accounts and demo
 
-Sign-up, Google sign-in, settings, guest mode, usage limits and the Break it panel.
+Sign-up, Google sign-in, settings, guest mode, usage limits and the Break it panel. Removing an expired demo workspace also removes its checkpoints.
 
 **Done when** a stranger can run, break and recover a sample in under two minutes.
 

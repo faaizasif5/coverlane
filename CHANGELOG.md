@@ -15,5 +15,6 @@ Foundation and reliable core. There is no user interface for checks yet.
 - CI for the backend, frontend, API types, secrets and dependency licenses
 - Tenant tables with row-level security, restricted roles for the API and worker, and isolation tests
 - Job queue in Postgres with leases, retries and recovery after a worker is killed
+- Check workflow that evaluates a sample rule, drafts an email, pauses for approval and resumes after a crash
 - Git hooks that block commits and pushes to `main` and `dev`
 - Claude Code project rules, reviewer, permissions, check hooks and release steps

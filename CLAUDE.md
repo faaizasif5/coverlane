@@ -46,11 +46,13 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - **There is no API endpoint for checks until Phase 3.** Without a login, it would have to trust an organization ID from the caller.
 - **Every write made for a job calls `require_lease()` first,** in the same transaction. Otherwise a worker that lost its lease could overwrite newer work.
 - **A workflow node can run more than once.** Keep each side effect in its own node with an idempotency key (ADRs 3 and 5).
+- **Workflow nodes use the database only inside `_step()`.** LangGraph saves the text of a node's error, which could contain customer data.
+- **Decisions are read from `approvals`, not passed to LangGraph** with `Command(resume=...)` (ADR 3).
 
 ## Gotchas
 
 - `supabase db start` applies migrations only to a new database. `pnpm dev` also runs `supabase db push --include-seed` for existing ones.
-- Backend tests build their own `coverlane_test` database from the migrations, so a running worker cannot take their jobs. Two test runs at once would clash.
+- Backend tests build their own `coverlane_test` database from the migrations, so a running worker cannot take their jobs. Two runs at once clash unless one sets a different `TEST_DATABASE`.
 - Starlette's test client uses `httpx2`, not `httpx`.
 - The shadcn CLI fails under pnpm (seen with 4.24). Copy component source from its registry: `https://ui.shadcn.com/r/styles/new-york-v4/<name>.json`.
 - Git hooks block commits and pushes to `main` and `dev`. Do not bypass them with `--no-verify`.
