@@ -75,7 +75,17 @@
       ]
     },
     "general_liability_each_occurrence_limit": {
-      "status": "unclear"
+      "status": "unclear",
+      "value": null,
+      "quote": "USD 2,000,000",
+      "page": 1,
+      "box": [
+        126.5,
+        200,
+        188.1,
+        209
+      ],
+      "restated": "USD 500,000"
     },
     "general_liability_aggregate_limit": {
       "status": "found",

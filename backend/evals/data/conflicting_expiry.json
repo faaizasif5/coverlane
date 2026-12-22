@@ -63,7 +63,17 @@
       ]
     },
     "general_liability_expiry_date": {
-      "status": "unclear"
+      "status": "unclear",
+      "value": null,
+      "quote": "06/30/2027",
+      "page": 1,
+      "box": [
+        345.0,
+        190,
+        390.0,
+        199
+      ],
+      "restated": "03/31/2027"
     },
     "general_liability_each_occurrence_limit": {
       "status": "found",

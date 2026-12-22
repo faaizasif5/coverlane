@@ -1,6 +1,6 @@
 """Measures how well Groq's models extract the synthetic certificates.
 
-Usage, from the backend folder: uv run --env-file ../.env python -m evals.trial [label]
+Usage, from the backend folder: uv run --env-file ../.env python -m evals.trial [label] [model]
 
 Calls Groq once per certificate and model, within the free limits. Saves one file per model in
 evals/results. The results show how the models do on our own simple layouts, not on real
@@ -125,14 +125,16 @@ def run_model(api_key: str, model: str) -> dict[str, Any]:
 
 def main() -> None:
     label = sys.argv[1] if len(sys.argv) > 1 else "trial"
+    # One model at a time helps when the other is near its daily limit.
+    models = sys.argv[2:] or MODELS
     try:
         api_key = load_llm_settings().groq_api_key.get_secret_value()
     except ValidationError:
         sys.exit("GROQ_API_KEY is not set. Add it to .env, as .env.example explains.")
     RESULTS.mkdir(exist_ok=True)
     # Each model has its own limits, so they can run side by side.
-    with ThreadPoolExecutor(len(MODELS)) as executor:
-        for summary in executor.map(partial(run_model, api_key), MODELS):
+    with ThreadPoolExecutor(len(models)) as executor:
+        for summary in executor.map(partial(run_model, api_key), models):
             path = RESULTS / f"{label}-{summary['model'].split('/')[-1]}.json"
             path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8", newline="\n")
             _print(summary)

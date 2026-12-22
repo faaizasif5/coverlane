@@ -2,6 +2,10 @@
 
 from dataclasses import dataclass
 
+# In points. A normal space is about 3, and a character about 4 to 6.
+_COLUMN_GAP = 10
+_CHARACTER_WIDTH = 4
+
 
 @dataclass(frozen=True)
 class Box:
@@ -30,6 +34,21 @@ class Line:
     @property
     def text(self) -> str:
         return " ".join(word.text for word in self.words)
+
+    @property
+    def aligned_text(self) -> str:
+        """The text with extra spaces before each column, so columns line up between lines."""
+        text = ""
+        right = 0.0
+        for word in self.words:
+            if word.box.left - right > _COLUMN_GAP:
+                spaces = round(word.box.left / _CHARACTER_WIDTH) - len(text)
+                text += " " * max(spaces, 2)
+            elif text:
+                text += " "
+            text += word.text
+            right = word.box.right
+        return text
 
 
 @dataclass(frozen=True)

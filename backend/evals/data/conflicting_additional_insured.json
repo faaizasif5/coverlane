@@ -267,7 +267,17 @@
       ]
     },
     "additional_insured": {
-      "status": "unclear"
+      "status": "unclear",
+      "value": null,
+      "quote": "Additional insured: Yes",
+      "page": 1,
+      "box": [
+        40.0,
+        370,
+        132.0,
+        379
+      ],
+      "restated": "not an additional insured"
     },
     "waiver_of_subrogation": {
       "status": "found",

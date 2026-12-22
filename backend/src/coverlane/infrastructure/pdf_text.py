@@ -16,6 +16,8 @@ MAX_BYTES = 5_000_000
 MAX_PAGES = 5
 # Keeps one request well inside the LLM's limit of 8,000 tokens a minute.
 MAX_CHARACTERS = 12_000
+# With the spaces that keep columns apart, which use few tokens.
+_MAX_ALIGNED_CHARACTERS = 30_000
 
 # Words on one line can differ slightly in height, for example in bold. In points.
 _LINE_TOLERANCE = 3
@@ -54,7 +56,10 @@ def read_pdf(data: bytes) -> Document:
 
     if not lines:
         raise UnsupportedPdfError(PdfProblem.NO_TEXT)
-    if sum(len(line.text) for line in lines) > MAX_CHARACTERS:
+    if (
+        sum(len(line.text) for line in lines) > MAX_CHARACTERS
+        or sum(len(line.aligned_text) for line in lines) > _MAX_ALIGNED_CHARACTERS
+    ):
         raise UnsupportedPdfError(PdfProblem.TOO_LONG)
     return Document(tuple(lines))
 

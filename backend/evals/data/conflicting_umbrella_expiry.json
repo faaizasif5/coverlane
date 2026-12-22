@@ -243,7 +243,17 @@
       ]
     },
     "umbrella_expiry_date": {
-      "status": "unclear"
+      "status": "unclear",
+      "value": null,
+      "quote": "2027-05-09",
+      "page": 1,
+      "box": [
+        214.6,
+        292,
+        260.6,
+        301
+      ],
+      "restated": "2027-01-31"
     },
     "umbrella_limit": {
       "status": "found",
