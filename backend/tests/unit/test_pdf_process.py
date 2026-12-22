@@ -53,7 +53,7 @@ def test_a_small_file_that_expands_is_stopped_in_time() -> None:
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows has no such limits")
 @pytest.mark.parametrize(
-    "limits", [PdfLimits(memory_bytes=250_000_000, cpu_seconds=60), PdfLimits(cpu_seconds=2)]
+    "limits", [PdfLimits(memory_bytes=200_000_000, cpu_seconds=60), PdfLimits(cpu_seconds=2)]
 )
 def test_a_small_file_that_expands_is_stopped_by_the_system(limits: PdfLimits) -> None:
     with pytest.raises(UnsupportedPdfError) as error:
@@ -73,6 +73,15 @@ def test_the_process_gets_no_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
 
     # It printed nothing, so it did not find them. Finding one gives a different error.
     with pytest.raises(ValueError, match="Invalid JSON"):
+        read_pdf_safely(b"")
+
+
+def test_a_crash_while_reading_is_blamed_on_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    code = "import sys; print('reading', flush=True); sys.exit(1)"
+    monkeypatch.setattr(pdf_process, "_COMMAND", [sys.executable, "-c", code])
+    monkeypatch.setattr(pdf_process, "_READING", b"reading")
+
+    with pytest.raises(UnsupportedPdfError, match="too_complex"):
         read_pdf_safely(b"")
 
 

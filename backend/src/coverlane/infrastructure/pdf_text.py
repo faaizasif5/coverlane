@@ -126,10 +126,12 @@ def _parser_errors_hidden() -> Generator[None]:
         yield
     except UnsupportedPdfError:
         raise
-    except MemoryError:
-        raise UnsupportedPdfError(PdfProblem.TOO_COMPLEX) from None
     except Exception as error:  # noqa: BLE001 - a broken file can fail anywhere in the parser
         cause = error.args[0] if isinstance(error, PdfminerException) and error.args else error
-        encrypted = isinstance(cause, PDFPasswordIncorrect)
-        problem = PdfProblem.ENCRYPTED if encrypted else PdfProblem.UNREADABLE
+        if isinstance(cause, PDFPasswordIncorrect):
+            problem = PdfProblem.ENCRYPTED
+        elif isinstance(cause, MemoryError):
+            problem = PdfProblem.TOO_COMPLEX
+        else:
+            problem = PdfProblem.UNREADABLE
         raise UnsupportedPdfError(problem) from None

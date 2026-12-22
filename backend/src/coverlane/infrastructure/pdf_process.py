@@ -4,7 +4,6 @@ The process gets the file and nothing else: no database address and no API key.
 """
 
 import os
-import signal
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -14,6 +13,8 @@ from pydantic import TypeAdapter
 from coverlane.domain.document import Document
 from coverlane.infrastructure.pdf_text import PdfProblem, UnsupportedPdfError, read_pdf
 
+# Sent just before reading the file. A crash after it is the file's fault, not ours.
+_READING = b"reading\n"
 _COMMAND = [sys.executable, "-m", "coverlane.infrastructure.pdf_process"]
 _result = TypeAdapter[Document | PdfProblem](Document | PdfProblem)
 
@@ -24,7 +25,7 @@ class PdfLimits:
     seconds: float = 120
     # Linux only.
     cpu_seconds: int = 15
-    memory_bytes: int = 300_000_000
+    memory_bytes: int = 200_000_000
 
 
 def read_pdf_safely(data: bytes, limits: PdfLimits | None = None) -> Document:
@@ -39,27 +40,22 @@ def read_pdf_safely(data: bytes, limits: PdfLimits | None = None) -> Document:
             timeout=limits.seconds,
             # Windows cannot start Python without this one.
             env={name: os.environ[name] for name in ("SYSTEMROOT",) if name in os.environ},
-            # Stopping the worker must not also interrupt this process.
+            # Pressing Ctrl+C to stop the worker must not also interrupt this process.
             start_new_session=True,
+            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0,
             check=False,
         )
     except subprocess.TimeoutExpired:
         raise UnsupportedPdfError(PdfProblem.TOO_COMPLEX) from None
-    if _stopped_by_limits(process.returncode):
+    if process.returncode != 0 and process.stdout.startswith(_READING):
+        # At its memory limit, Python can crash without a clear error.
         raise UnsupportedPdfError(PdfProblem.TOO_COMPLEX)
     process.check_returncode()
 
-    result = _result.validate_json(process.stdout)
+    result = _result.validate_json(process.stdout.removeprefix(_READING))
     if isinstance(result, PdfProblem):
         raise UnsupportedPdfError(result)
     return result
-
-
-def _stopped_by_limits(return_code: int) -> bool:
-    if sys.platform == "win32":
-        return False
-    # Linux itself uses SIGKILL when the whole host runs out of memory.
-    return -return_code in (signal.SIGXCPU, signal.SIGKILL, signal.SIGSEGV)
 
 
 def _limit_this_process(cpu_seconds: int, memory_bytes: int) -> None:
@@ -73,8 +69,11 @@ def _limit_this_process(cpu_seconds: int, memory_bytes: int) -> None:
 def main() -> None:
     cpu_seconds, memory_bytes = map(int, sys.argv[1:])
     _limit_this_process(cpu_seconds, memory_bytes)
+    data = sys.stdin.buffer.read()
+    sys.stdout.buffer.write(_READING)
+    sys.stdout.buffer.flush()
     try:
-        result = read_pdf(sys.stdin.buffer.read())
+        result = read_pdf(data)
     except UnsupportedPdfError as error:
         result = error.problem
     sys.stdout.buffer.write(_result.dump_json(result))

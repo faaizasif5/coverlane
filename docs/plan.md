@@ -41,7 +41,7 @@ Synthetic data, extraction with evidence, the rules engine, LLM-written email dr
 | Status | Branch | Delivers |
 |---|---|---|
 | Done | `feat/extraction-trial` | Synthetic PDFs, PDF reading, evidence checks, Groq adapter, a measured trial and a model decision |
-| Planned | `feat/certificate-extraction` | Extraction in the workflow, files read from a local folder, `extracted_fields`, a pause until a person confirms the fields, recorded responses for CI. PDFs are read with time and memory limits, because a small file can expand enormously. |
+| Done | `feat/certificate-extraction` | Extraction in the workflow, files read from a local folder, `extracted_fields`, a pause until a person confirms the fields, recorded responses for CI. PDFs are read with time and memory limits, because a small file can expand enormously. |
 | Planned | `feat/requirement-rules` | Requirements stored per organization, all eight rules. Removes the `needs_review` outcome, which confirmed fields make unnecessary (ADR 9). |
 | Planned | `feat/drafts-and-evals` | LLM-written drafts, about 30 PDFs with a held-out set, one eval command, changelog. Tries to reduce what a person must correct, starting with the limits listed in ADR 9. |
 
