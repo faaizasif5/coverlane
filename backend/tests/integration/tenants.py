@@ -47,6 +47,32 @@ def create_tenant(admin: psycopg.Connection, name: str) -> Tenant:
     )
     insert(
         """
+        INSERT INTO app.findings (organization_id, check_run_id, rule, outcome, reason)
+        VALUES (%s, %s, 'example_rule', 'issue', 'Example reason') RETURNING id
+        """,
+        organization_id,
+        check_run_id,
+    )
+    email_draft_id = insert(
+        """
+        INSERT INTO app.email_drafts (organization_id, check_run_id, version, subject, body)
+        VALUES (%s, %s, 1, 'Example subject', 'Example body') RETURNING id
+        """,
+        organization_id,
+        check_run_id,
+    )
+    insert(
+        """
+        INSERT INTO app.approvals
+          (organization_id, check_run_id, email_draft_id, decision, decided_by)
+        VALUES (%s, %s, %s, 'approved', 'test') RETURNING id
+        """,
+        organization_id,
+        check_run_id,
+        email_draft_id,
+    )
+    insert(
+        """
         INSERT INTO app.audit_events (organization_id, check_run_id, actor, action)
         VALUES (%s, %s, 'test', 'created') RETURNING id
         """,
