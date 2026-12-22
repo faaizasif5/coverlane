@@ -82,6 +82,9 @@ def test_drafting_twice_saves_one_draft_that_lists_the_issues(
     assert len(drafts(admin, run_id)) == 1
     (body,) = read(admin, "SELECT body FROM app.email_drafts WHERE check_run_id = %s", run_id)
     assert "- General liability expired on 2027-06-30." in str(body)
+    assert read(
+        admin, "SELECT recipient FROM app.email_drafts WHERE check_run_id = %s", run_id
+    ) == ["office@example.com"]
     assert events(admin, run_id) == ["certificate_evaluated", "email_drafted"]
 
 

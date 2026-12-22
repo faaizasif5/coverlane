@@ -36,8 +36,9 @@ def add_job(admin: psycopg.Connection, tenant: Tenant, run_id: UUID) -> None:
 def add_draft(admin: psycopg.Connection, tenant: Tenant, run_id: UUID) -> UUID:
     row = admin.execute(
         """
-        INSERT INTO app.email_drafts (organization_id, check_run_id, version, subject, body)
-        VALUES (%s, %s, 1, 'Subject', 'Body') RETURNING id
+        INSERT INTO app.email_drafts
+          (organization_id, check_run_id, version, recipient, subject, body)
+        VALUES (%s, %s, 1, 'office@example.com', 'Subject', 'Body') RETURNING id
         """,
         [tenant.organization_id, run_id],
     ).fetchone()
