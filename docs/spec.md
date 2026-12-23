@@ -92,7 +92,7 @@ Every table except `organizations` has `organization_id`. Composite foreign keys
 |---|---|
 | `organizations` | Name, `is_demo`, `expires_at` |
 | `organization_members` | Links a user to an organization |
-| `requirement_sets` | Versioned limits and flags; each run records the version used |
+| `requirement_sets` | Versioned limits and flags, never changed; each run records the version that was newest when it started (ADR 12) |
 | `vendors` | Name and contact email |
 | `certificates` | Storage path, SHA-256, `supersedes_id` |
 | `check_runs` | Status, `as_of`, `previous_run_id`, a fixed `failure_reason` code; its ID is the LangGraph thread ID |
@@ -154,7 +154,7 @@ Fields: insured name, certificate holder, insurers, policy numbers, effective an
 7. Certificate holder matches the organization
 8. Additional insured is indicated when required
 
-Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason and evidence. Rules take an explicit `as_of` date. A policy is in force when its effective date is on or before `as_of` and its expiry date is on or after it. "Expiring" is calculated when viewed, because a passing certificate can expire later. Default limits are sample settings, not advice.
+Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason and the names of the fields it used, which lead to their evidence. Rules take an explicit `as_of` date. A policy is in force when its effective date is on or before `as_of` and its expiry date is on or after it. "Expiring" is calculated when viewed, because a passing certificate can expire later. Names match if they differ only in capitals, punctuation, spacing or common short forms such as "Inc." (ADR 12). An umbrella policy never counts toward another limit. Default limits are sample settings, not advice.
 
 **Wording:** say "issues found" or "no issues found, please review". Never say a vendor is safe, covered or guaranteed compliant. A certificate alone does not prove coverage.
 
