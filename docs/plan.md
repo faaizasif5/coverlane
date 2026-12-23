@@ -50,9 +50,16 @@ The screen for confirming fields arrives in Phase 3. Until then, only tests can 
 
 ## Phase 3: Review experience
 
-Starts with login-token verification and organization lookup, because the review screen needs a real identity. Then uploads to Supabase Storage, and the review screen with draft editing, confirming and correcting fields, a retry for failed runs, live run page, vendor pages and dashboard.
+Login comes first, because every screen needs to know the user's organization. Each branch leaves something to try in the browser.
 
 **Done when** the full workflow can be completed in the browser.
+
+| Status | Branch | Delivers |
+|---|---|---|
+| In progress | `feat/login` | Sign in with a sample account, token checks in the API, organization lookup, signed-in layout (ADR 14) |
+| Planned | `feat/vendors-and-uploads` | Vendors, uploads to Supabase Storage, status of each check, a retry for failed ones |
+| Planned | `feat/review-screen` | The PDF with highlighted evidence, confirming and correcting fields, findings, editing and approving the email |
+| Planned | `feat/runs-and-dashboard` | Live run page, vendor history, dashboard, and one Playwright test of the full workflow in CI |
 
 ## Phase 4: Accounts and demo
 
