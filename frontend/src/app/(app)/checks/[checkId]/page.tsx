@@ -66,7 +66,9 @@ async function Check({
               href={`/checks/${review.id}/run`}
               className="text-sm text-primary underline-offset-4 hover:underline"
             >
-              See each step
+              {review.can_break
+                ? "See each step, or break it"
+                : "See each step"}
             </Link>
           </div>
           <div role="status">
@@ -89,8 +91,9 @@ async function Check({
 /** What there is to do now, and what has been done. */
 function Work({ review }: { review: Review }) {
   const { id, status, fields, findings, email } = review;
+  const isBroken = review.fault !== null;
   if (status === "awaiting_confirmation") {
-    return <FieldsForm checkId={id} fields={fields} />;
+    return <FieldsForm checkId={id} fields={fields} isBroken={isBroken} />;
   }
   return (
     <>
@@ -113,7 +116,12 @@ function Work({ review }: { review: Review }) {
       {findings.length > 0 && <Findings findings={findings} />}
       {email &&
         (status === "awaiting_approval" ? (
-          <EmailForm key={email.id} checkId={id} email={email} />
+          <EmailForm
+            key={email.id}
+            checkId={id}
+            email={email}
+            isBroken={isBroken}
+          />
         ) : (
           email.decision && (
             <DecidedEmail email={email} hasFailed={status === "failed"} />

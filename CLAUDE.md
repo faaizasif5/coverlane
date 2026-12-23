@@ -53,6 +53,7 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - **Every way to sign in is off by default,** and both the page and its action check the setting. Never let people choose a password before their address is confirmed (ADR 18). `/auth/callback` never takes a destination from the link.
 - **`app.delete_ended_demos` deletes from every table by name** (ADR 19). A new tenant table must be added to it, and it must only ever touch organizations that have an end.
 - **A sample never calls the LLM** (ADR 19). Code that reads certificates or writes emails for a sample must use `SavedReplies`.
+- **A fault on purpose is decided by the database** (ADR 20). `take_fault` makes it happen once, and only `POST /vendors/{id}/samples` can set one. Never wait or sleep in a fault: one worker serves everyone.
 - **`logging.serverFunctions` stays off in `next.config.ts`.** `next dev` would otherwise print passwords.
 - **Every write made for a job calls `require_lease()` first,** in the same transaction. Otherwise a worker that lost its lease could overwrite newer work.
 - **A workflow node can run more than once.** Keep each side effect in its own node with an idempotency key (ADRs 3 and 5).

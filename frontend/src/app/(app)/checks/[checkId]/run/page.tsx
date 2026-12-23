@@ -9,6 +9,7 @@ import { brand } from "@/lib/brand";
 import { formatDate } from "@/lib/dates";
 
 import { CheckProblem } from "../check-problem";
+import { BreakIt } from "./break-it";
 import { LiveRun } from "./live-run";
 
 export const metadata: Metadata = { title: `Steps | ${brand.name}` };
@@ -48,7 +49,9 @@ async function Run({
           {run.sample && <SampleNote />}
         </div>
       </div>
-      <LiveRun loaded={run} />
+      {/* Breaking a check opens another run on this same page. */}
+      <LiveRun key={run.id} loaded={run} />
+      {run.can_break && <BreakIt vendorId={run.vendor.id} />}
     </div>
   );
 }

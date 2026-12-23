@@ -9,13 +9,20 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, ConfigDict, Field
 
-from coverlane.api.caller import CertificateStorage, CurrentOrganization, CurrentUser, Pool
+from coverlane.api.caller import (
+    CanBreak,
+    CertificateStorage,
+    CurrentOrganization,
+    CurrentUser,
+    Pool,
+)
 from coverlane.api.errors import SIGNED_IN_ERRORS, error_responses
 from coverlane.api.run_streams import RunStreams
 from coverlane.api.texts import EmailAddress, EmailBody, Subject
 from coverlane.application.approvals import Decision, FinalEmail, decide
 from coverlane.application.audit import SYSTEM
 from coverlane.application.checks import get_check, retry_check
+from coverlane.application.faults import Fault
 from coverlane.application.fields import (
     InvalidFieldsError,
     confirm_fields,
@@ -50,6 +57,8 @@ class CheckResponse(_Response):
     created_at: datetime
     # Set if this checks a sample, for which the LLM's replies were saved earlier.
     sample: Sample | None
+    # Set if the check was broken on purpose (ADR 20).
+    fault: Fault | None
 
 
 class CheckedVendor(_Response):
@@ -101,6 +110,8 @@ class EmailResponse(_Response):
 
 
 class ReviewResponse(CheckResponse):
+    # Whether another check like this one can be broken on purpose.
+    can_break: bool
     vendor: CheckedVendor
     # Every field, or none until the certificate has been read.
     fields: list[FieldResponse]
@@ -125,6 +136,10 @@ class RunResponse(CheckResponse):
     corrected_fields: int
     # Null until the rules have run.
     has_issues: bool | None
+    # How many messages of this check are in the test inbox.
+    inbox_messages: int
+    # Whether another check like this one can be broken on purpose.
+    can_break: bool
 
 
 class Confirmation(BaseModel):
@@ -151,12 +166,13 @@ class Rejection(BaseModel):
     "/{check_id}", operation_id="getCheck", responses=error_responses(status.HTTP_404_NOT_FOUND)
 )
 def get_check_review(
-    organization_id: CurrentOrganization, pool: Pool, check_id: UUID
+    organization_id: CurrentOrganization, pool: Pool, check_id: UUID, can_break: CanBreak
 ) -> ReviewResponse:
     with organization_transaction(pool, organization_id) as connection:
         review = get_review(connection, organization_id, check_id)
     return ReviewResponse(
         **CheckResponse.model_validate(review.check).model_dump(),
+        can_break=can_break and review.check.sample is not None,
         vendor=CheckedVendor.model_validate(review.vendor),
         fields=[FieldResponse.model_validate(field) for field in review.fields],
         confirmed_at=review.confirmed_at,
@@ -193,11 +209,15 @@ def get_certificate(
     "/{check_id}/run", operation_id="getRun", responses=error_responses(status.HTTP_404_NOT_FOUND)
 )
 def get_check_run(
-    organization_id: CurrentOrganization, user_id: CurrentUser, pool: Pool, check_id: UUID
+    organization_id: CurrentOrganization,
+    user_id: CurrentUser,
+    pool: Pool,
+    check_id: UUID,
+    can_break: CanBreak,
 ) -> RunResponse:
     with organization_transaction(pool, organization_id, is_snapshot=True) as connection:
         run = get_run(connection, organization_id, check_id)
-    return _run_response(run, user_id)
+    return _run_response(run, user_id, can_break=can_break)
 
 
 def _run_streams(request: Request) -> RunStreams:
@@ -230,6 +250,7 @@ def watch_run(
     user_id: CurrentUser,
     pool: Pool,
     check_id: UUID,
+    can_break: CanBreak,
     streams: Annotated[RunStreams, Depends(_reserved_stream)],
 ) -> Iterable[ServerSentEvent]:
     """Send the whole run, as in getRun, now and whenever it changes, until it has finished."""
@@ -247,12 +268,12 @@ def watch_run(
             yield ServerSentEvent(comment="no change")
             continue
         last = run
-        yield ServerSentEvent(data=_run_response(run, user_id))
+        yield ServerSentEvent(data=_run_response(run, user_id, can_break=can_break))
         if run.check.status in ("completed", "failed"):
             return
 
 
-def _run_response(run: Run, user_id: UUID) -> RunResponse:
+def _run_response(run: Run, user_id: UUID, *, can_break: bool) -> RunResponse:
     def by(actor: str) -> Literal["coverlane", "you", "another_person"]:
         if actor == SYSTEM:
             return "coverlane"
@@ -266,6 +287,8 @@ def _run_response(run: Run, user_id: UUID) -> RunResponse:
         ],
         corrected_fields=run.corrected_fields,
         has_issues=run.has_issues,
+        inbox_messages=run.inbox_messages,
+        can_break=can_break and run.check.sample is not None,
     )
 
 

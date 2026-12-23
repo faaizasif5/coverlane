@@ -166,6 +166,35 @@ test("a guest corrects a sample without an account", async ({ page }) => {
   await expect(page.getByRole("link", { name: VENDOR })).toBeVisible();
 });
 
+test("a guest breaks two checks and watches them recover", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await checkSample(page, "Expired policy");
+  await page.getByRole("link", { name: "See each step, or break it" }).click();
+
+  await breakCheck(page, "The worker crashes");
+  await expect(page.getByText("as if it had crashed")).toBeVisible();
+  await expect(page.getByText("Continued where it stopped")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "It recovered" }),
+  ).toBeVisible();
+  await expect(page.getByText("Certificate read", { exact: true })).toHaveCount(
+    1,
+  );
+
+  await breakCheck(page, "The email is sent, but the answer is lost");
+  // The steps of the check before it are gone.
+  await expect(page.getByText("as if it had crashed")).toHaveCount(0);
+  await page.getByRole("link", { name: "Confirm the fields" }).click();
+  await insurerOf(page, "Auto liability").fill("Placeholder Casualty Group");
+  await confirmFields(page);
+  await page.getByRole("link", { name: "Decide on the email" }).click();
+  await page.getByRole("button", { name: "Approve and send" }).click();
+  await expect(page.getByText("but the answer was lost")).toBeVisible();
+  await expect(page.getByText("in the test inbox: 1")).toBeVisible();
+  await expect(page.getByText("Check finished")).toBeVisible();
+});
+
 test("a forged return link signs nobody in and leads nowhere else", async ({
   page,
 }) => {
@@ -244,6 +273,16 @@ async function checkSample(page: Page, name: string) {
     .getByRole("button")
     .click();
   await expect(page.getByText("Sample. The AI’s replies")).toBeVisible();
+}
+
+async function breakCheck(page: Page, fault: string) {
+  const previous = page.url();
+  await page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: fault }) })
+    .getByRole("button")
+    .click();
+  await expect(page).not.toHaveURL(previous);
 }
 
 async function confirmFields(page: Page) {

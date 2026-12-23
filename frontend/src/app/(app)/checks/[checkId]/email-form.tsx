@@ -28,9 +28,11 @@ type Choice = "approved" | "rejected";
 export function EmailForm({
   checkId,
   email,
+  isBroken,
 }: {
   checkId: string;
   email: Email;
+  isBroken: boolean;
 }) {
   // Kept here, so nothing must be retyped after a failed attempt.
   const [recipient, setRecipient] = useState(email.recipient);
@@ -46,6 +48,7 @@ export function EmailForm({
         decision === "approved"
           ? { decision, email_draft_id: email.id, recipient, subject, body }
           : { decision, email_draft_id: email.id },
+        isBroken,
       ),
     {},
   );

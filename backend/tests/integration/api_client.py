@@ -21,6 +21,7 @@ def client_for(
     *,
     today: date | None = None,
     demo_enabled: bool = False,
+    break_it_enabled: bool = False,
 ) -> TestClient:
     """Tests that read the logs call this themselves, because pytest gives each fixture's setup
     another output than the test."""
@@ -29,6 +30,7 @@ def client_for(
         supabase_url=auth_url,
         supabase_secret_key=SecretStr(SECRET_KEY),
         demo_enabled=demo_enabled,
+        break_it_enabled=break_it_enabled,
     )
     app = build_app(settings)
     if storage:

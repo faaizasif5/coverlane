@@ -21,6 +21,7 @@ const E2E_EMAIL = `e2e-${Date.now()}@example.com`;
 const web = {
   ...process.env,
   DEMO_ENABLED: "true",
+  BREAK_IT_ENABLED: "true",
   SUPABASE_URL,
   SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
   EMAIL_SIGN_IN_ENABLED: "true",

@@ -50,6 +50,7 @@ def build_app(settings: ApiSettings) -> FastAPI:
     app.state.run_streams = RunStreams()
     app.state.access_tokens = AccessTokens(settings.supabase_url)
     app.state.demo_enabled = settings.demo_enabled
+    app.state.break_it_enabled = settings.break_it_enabled
     add_error_handlers(app)
     app.include_router(demo_router)
     app.include_router(organization_router)

@@ -29,6 +29,8 @@ class Run:
     corrected_fields: int
     # None until the rules have run.
     has_issues: bool | None
+    # How many messages of this run the email provider accepted.
+    inbox_messages: int
 
 
 def get_run(connection: psycopg.Connection, organization_id: UUID, check_run_id: UUID) -> Run:
@@ -40,6 +42,7 @@ def get_run(connection: psycopg.Connection, organization_id: UUID, check_run_id:
         steps=_steps(connection, organization_id, check_run_id),
         corrected_fields=_corrected_fields(connection, organization_id, check_run_id),
         has_issues=_has_issues(connection, organization_id, check_run_id),
+        inbox_messages=_inbox_messages(connection, organization_id, check_run_id),
     )
 
 
@@ -85,3 +88,22 @@ def _has_issues(
     ).fetchone()
     assert row is not None  # noqa: S101 - an aggregate always returns a row
     return row[0]
+
+
+def _inbox_messages(
+    connection: psycopg.Connection, organization_id: UUID, check_run_id: UUID
+) -> int:
+    [(count,)] = connection.execute(
+        """
+        SELECT count(*) FROM app.inbox_messages AS message
+        JOIN app.outbox_emails AS outbox
+          ON outbox.organization_id = message.organization_id
+          AND outbox.idempotency_key = message.idempotency_key
+        JOIN app.approvals AS approval
+          ON approval.organization_id = outbox.organization_id
+          AND approval.id = outbox.approval_id
+        WHERE message.organization_id = %s AND approval.check_run_id = %s
+        """,
+        [organization_id, check_run_id],
+    ).fetchall()
+    return count

@@ -25,6 +25,7 @@ from coverlane.application.jobs import (
     retry_job,
 )
 from coverlane.infrastructure.database import organization_transaction
+from coverlane.worker.faults import SimulatedCrashError
 from coverlane.workflow.graph import StepFailedError
 
 # Saves the state a job leaves its run in, in the same transaction that completes the job.
@@ -34,6 +35,8 @@ JobOutcome = Callable[[psycopg.Connection, ClaimedJob], None]
 JobHandler = Callable[[ConnectionPool, ClaimedJob], JobOutcome]
 
 _SECONDS_BETWEEN_DELETIONS = 600
+# A visitor is watching (ADR 20).
+_LEASE_AFTER_SIMULATED_CRASH = timedelta(seconds=10)
 
 _logger = structlog.get_logger(__name__)
 
@@ -116,6 +119,8 @@ class Worker:
                 outcome = self._handler(self._pool, job)
         except LeaseLostError:
             raise
+        except SimulatedCrashError:
+            self._abandon(job)
         except Exception as error:  # noqa: BLE001 - most failures are retried, then given up
             # Only the type: the message could contain customer data.
             known = isinstance(error, CheckError | StepFailedError)
@@ -131,6 +136,12 @@ class Worker:
         else:
             self._settle(job, outcome, complete_job)
             _logger.info("job_completed")
+
+    def _abandon(self, job: ClaimedJob) -> None:
+        """Leave the job as a killed worker would, but let its lease end soon."""
+        with organization_transaction(self._pool, job.organization_id) as connection:
+            renew_lease(connection, job, _LEASE_AFTER_SIMULATED_CRASH)
+        _logger.warning("job_abandoned_on_purpose")
 
     def _settle(self, job: ClaimedJob, *steps: JobOutcome) -> None:
         with organization_transaction(self._pool, job.organization_id) as connection:
