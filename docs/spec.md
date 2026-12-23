@@ -91,7 +91,7 @@ Every table except `organizations` has `organization_id`. Composite foreign keys
 | Table | Purpose and key constraints |
 |---|---|
 | `organizations` | Name, `is_demo`, `expires_at` |
-| `organization_members` | Links a user to an organization |
+| `organization_members` | Links a user to an organization; one organization per user (ADR 14) |
 | `requirement_sets` | Versioned limits and flags, never changed; each run records the version that was newest when it started (ADR 12) |
 | `vendors` | Name and contact email |
 | `certificates` | Storage path, SHA-256, `supersedes_id` |
@@ -177,7 +177,7 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 | Agent run page | Live steps and a "Break it" panel |
 | Settings | Editable requirements |
 
-**Accounts.** Google sign-in and guest mode at launch. Email signup is built but switched off until SMTP is configured, because Supabase's built-in email reaches only the project team.
+**Accounts.** The browser talks only to the Next.js server, which calls the API with the user's access token (ADR 14). Google sign-in and guest mode at launch. Email signup is built but switched off until SMTP is configured, because Supabase's built-in email reaches only the project team.
 
 **Guest mode.** "Try the demo" opens an isolated temporary workspace with sample data and no signup. Guests use samples only. Signed-in users can upload, with a notice not to upload real certificates and a limit on runs.
 

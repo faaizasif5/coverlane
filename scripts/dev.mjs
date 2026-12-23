@@ -1,9 +1,26 @@
-// Starts local Postgres, the API, the worker and the web app. Usage: pnpm dev
+// Starts local Supabase, the API, the worker and the web app. Usage: pnpm dev
 import { spawnSync } from "node:child_process";
 import { constants, copyFileSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 
 import concurrently from "concurrently";
+
+import { createSampleAccount, SAMPLE_ACCOUNT } from "./sample-account.mjs";
+
+// Everything that `supabase start` offers except Postgres, Auth and the gateway in front of it.
+const UNUSED_SERVICES = [
+  "realtime",
+  "storage-api",
+  "imgproxy",
+  "mailpit",
+  "postgrest",
+  "postgres-meta",
+  "studio",
+  "edge-runtime",
+  "logflare",
+  "vector",
+  "supavisor",
+];
 
 function requireTool(name, helpUrl) {
   if (spawnSync(name, ["--version"], { stdio: "ignore" }).error) {
@@ -38,15 +55,47 @@ function runSupabase(command, failureMessage) {
   }
 }
 
+/** Reads the address and keys of local Supabase, which are different from any hosted project's. */
+function readLocalSupabase() {
+  const { stdout } = spawnSync("pnpm exec supabase status -o env", {
+    encoding: "utf8",
+    shell: true,
+  });
+  return parseEnv(stdout);
+}
+
+async function isAuthRunning() {
+  try {
+    return (await fetch(`${process.env.SUPABASE_URL}/auth/v1/health`)).ok;
+  } catch {
+    return false;
+  }
+}
+
+async function startSupabase() {
+  const start = `start --exclude ${UNUSED_SERVICES.join(",")}`;
+  const failure = "Could not start local Supabase. Is Docker running?";
+  runSupabase(start, failure);
+  if (await isAuthRunning()) return;
+  // "start" does nothing if only Postgres is running. Stopping keeps the data.
+  runSupabase("stop", "Could not restart local Supabase.");
+  runSupabase(start, failure);
+}
+
 requireTool("uv", "https://docs.astral.sh/uv/getting-started/installation/");
 requireTool("docker", "https://docs.docker.com/get-started/get-docker/");
 createEnvFileIfMissing();
 process.loadEnvFile(".env");
 requireSettings();
 process.env.SUPABASE_TELEMETRY_DISABLED = "1";
-runSupabase("db start", "Could not start local Postgres. Is Docker running?");
-// "db start" applies migrations only to a new database, so apply any that were added since.
+await startSupabase();
+// "start" applies migrations only to a new database, so apply any that were added since.
 runSupabase("db push --include-seed --yes", "Could not apply the database migrations.");
+
+const localSupabase = readLocalSupabase();
+process.env.SUPABASE_PUBLISHABLE_KEY = localSupabase.PUBLISHABLE_KEY;
+await createSampleAccount(process.env.SUPABASE_URL, localSupabase.SECRET_KEY);
+console.log(`Sign in with ${SAMPLE_ACCOUNT.email} and ${SAMPLE_ACCOUNT.password}`);
 
 // Uvicorn's own --reload sends Ctrl+C on Windows, which also stops the web app.
 const reloading = (command) => `uv run watchfiles --filter python "${command}" src`;

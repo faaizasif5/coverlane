@@ -12,7 +12,12 @@ from test_schema import API, TABLE_GRANTS, UPDATABLE_COLUMNS, WORKER
 
 from coverlane.infrastructure.database import create_pool, organization_transaction
 
-READABLE = sorted((role, table) for role, table, action in TABLE_GRANTS if action == "SELECT")
+# Memberships are read before the organization is known, so test_members.py covers them.
+READABLE = sorted(
+    (role, table)
+    for role, table, action in TABLE_GRANTS
+    if action == "SELECT" and table != "organization_members"
+)
 # The worker claims jobs before it knows the organization, so test_jobs.py covers that case.
 HIDDEN_WITHOUT_ORGANIZATION = [item for item in READABLE if item != (WORKER, "jobs")]
 INSERTABLE = sorted((role, table) for role, table, action in TABLE_GRANTS if action == "INSERT")
