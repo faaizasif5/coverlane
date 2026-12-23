@@ -52,7 +52,7 @@ load -> extract -> verify evidence -> PAUSE: confirm fields
 |---|---|
 | Backend | Python, FastAPI, Pydantic, LangGraph with the Postgres checkpointer |
 | Frontend | Next.js, TypeScript, Tailwind, shadcn/ui |
-| Database, auth, files | Supabase. Files are in a local folder until uploading is built. |
+| Database, auth, files | Supabase. Certificates are in a private bucket (ADR 15). |
 | LLM | Groq, behind one interface |
 | Live updates | Server-sent events |
 | PDF text and coordinates | pdfplumber |

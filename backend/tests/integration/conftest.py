@@ -5,11 +5,14 @@ from urllib.parse import urlsplit
 
 import psycopg
 import pytest
+from api_client import client_for
+from fastapi.testclient import TestClient
 from psycopg import sql
 from psycopg_pool import ConnectionPool
 from tenants import Tenant, create_tenant
 
 from coverlane.infrastructure.database import create_pool
+from tests.auth_server import AuthServer, auth_server
 
 # Runs with different names can go side by side.
 TEST_DATABASE = os.environ.get("TEST_DATABASE", "coverlane_test")
@@ -75,3 +78,15 @@ def worker_pool(worker_url: str) -> Iterator[ConnectionPool]:
 @pytest.fixture
 def tenant(admin: psycopg.Connection) -> Tenant:
     return create_tenant(admin, "Sample General Contractors Inc.")
+
+
+@pytest.fixture
+def auth() -> Iterator[AuthServer]:
+    with auth_server() as server:
+        yield server
+
+
+@pytest.fixture
+def client(api_url: str, auth: AuthServer) -> Iterator[TestClient]:
+    with client_for(api_url, auth.url) as client:
+        yield client

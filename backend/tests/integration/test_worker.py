@@ -10,7 +10,14 @@ from uuid import UUID
 import psycopg
 import pytest
 from crashes import SAVES_BEFORE_RULES
-from processes import REAL_WORKER, TEST_WORKER, kill_worker_after, process, wait_until
+from processes import (
+    REAL_WORKER,
+    TEST_WORKER,
+    UNREACHABLE_SERVICES,
+    kill_worker_after,
+    process,
+    wait_until,
+)
 from psycopg_pool import ConnectionPool
 from recorded import run_check
 from runs import IN_FORCE, add_job, add_run
@@ -230,7 +237,7 @@ def test_an_unexpected_crash_is_logged_without_the_error_message(api_url: str) -
     # The API's role may not read jobs, so the first claim fails in a way that retrying cannot fix.
     result = subprocess.run(  # noqa: S603
         REAL_WORKER,
-        env=os.environ | {"WORKER_DATABASE_URL": api_url, "GROQ_API_KEY": "unused"},
+        env=os.environ | UNREACHABLE_SERVICES | {"WORKER_DATABASE_URL": api_url},
         capture_output=True,
         text=True,
         timeout=20,

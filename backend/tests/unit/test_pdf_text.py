@@ -15,13 +15,12 @@ from PIL import Image
 from reportlab.lib.pdfencrypt import StandardEncryption
 from reportlab.pdfgen.canvas import Canvas
 
+from coverlane.application.pdf import PdfProblem, UnsupportedPdfError
 from coverlane.infrastructure import pdf_text
 from coverlane.infrastructure.pdf_text import (
     MAX_BYTES,
     MAX_CHARACTERS,
     MAX_PAGES,
-    PdfProblem,
-    UnsupportedPdfError,
     read_pdf,
 )
 from evals.certificates import DATA

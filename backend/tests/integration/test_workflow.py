@@ -40,8 +40,9 @@ from runs import (
 from tenants import Tenant
 
 from coverlane.application.approvals import Decision, decide
+from coverlane.application.checks import retry_check
 from coverlane.application.email import OutgoingEmail
-from coverlane.application.jobs import ClaimedJob, LeaseLostError, claim_job
+from coverlane.application.jobs import MAX_ATTEMPTS, ClaimedJob, LeaseLostError, claim_job
 from coverlane.application.llm import LlmError, LlmProblem, LlmReply, LlmRequest
 from coverlane.domain.rules import Rule
 from coverlane.infrastructure.checkpoints import create_checkpointer
@@ -313,6 +314,42 @@ def test_an_email_that_sends_but_times_out_is_sent_once(
     saved = saved_progress(admin)
     assert b"TimeoutError" in saved
     assert b"office@example.com" not in saved
+
+
+def test_trying_a_check_again_after_approval_sends_one_email(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    api_url: str,
+    tenant: Tenant,
+    run_id: UUID,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The email was sent, but every attempt failed before the run could record it."""
+    send = FakeInbox.send
+
+    def send_then_time_out(self: FakeInbox, email: OutgoingEmail) -> str:
+        send(self, email)
+        raise TimeoutError
+
+    worker = Worker(worker_pool, run_check)
+    worker.run_next_job()
+    decide_as_person(admin, api_url, tenant, run_id, Decision.APPROVED)
+    admin.execute("UPDATE app.jobs SET attempts = %s WHERE status = 'queued'", [MAX_ATTEMPTS - 1])
+    with monkeypatch.context() as patch:
+        patch.setattr(FakeInbox, "send", send_then_time_out)
+        worker.run_next_job()
+    assert run_status(admin, run_id) == "failed"
+
+    with (
+        create_pool(api_url, max_size=1) as pool,
+        organization_transaction(pool, tenant.organization_id) as connection,
+    ):
+        retry_check(connection, tenant.organization_id, run_id, actor="Sam")
+    worker.run_next_job()
+
+    assert run_status(admin, run_id) == "completed"
+    assert inbox(admin, run_id) == ["office@example.com"]
+    assert outbox(admin, run_id) == ["sent"]
 
 
 def test_the_email_goes_to_the_address_that_was_approved(

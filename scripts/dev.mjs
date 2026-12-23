@@ -7,10 +7,9 @@ import concurrently from "concurrently";
 
 import { createSampleAccount, SAMPLE_ACCOUNT } from "./sample-account.mjs";
 
-// Everything that `supabase start` offers except Postgres, Auth and the gateway in front of it.
+// Everything that `supabase start` offers except Postgres, Auth, Storage and the gateway in front of them.
 const UNUSED_SERVICES = [
   "realtime",
-  "storage-api",
   "imgproxy",
   "mailpit",
   "postgrest",
@@ -64,9 +63,13 @@ function readLocalSupabase() {
   return parseEnv(stdout);
 }
 
-async function isAuthRunning() {
+async function areServicesRunning() {
   try {
-    return (await fetch(`${process.env.SUPABASE_URL}/auth/v1/health`)).ok;
+    const paths = ["auth/v1/health", "storage/v1/status"];
+    const replies = await Promise.all(
+      paths.map((path) => fetch(`${process.env.SUPABASE_URL}/${path}`)),
+    );
+    return replies.every(({ ok }) => ok);
   } catch {
     return false;
   }
@@ -76,8 +79,8 @@ async function startSupabase() {
   const start = `start --exclude ${UNUSED_SERVICES.join(",")}`;
   const failure = "Could not start local Supabase. Is Docker running?";
   runSupabase(start, failure);
-  if (await isAuthRunning()) return;
-  // "start" does nothing if only Postgres is running. Stopping keeps the data.
+  if (await areServicesRunning()) return;
+  // "start" does nothing if only some of them are running. Stopping keeps the data.
   runSupabase("stop", "Could not restart local Supabase.");
   runSupabase(start, failure);
 }
@@ -91,11 +94,18 @@ process.env.SUPABASE_TELEMETRY_DISABLED = "1";
 await startSupabase();
 // "start" applies migrations only to a new database, so apply any that were added since.
 runSupabase("db push --include-seed --yes", "Could not apply the database migrations.");
+// "start" creates buckets only with a new database, too.
+runSupabase("seed buckets --yes", "Could not create the storage bucket.");
 
 const localSupabase = readLocalSupabase();
 process.env.SUPABASE_PUBLISHABLE_KEY = localSupabase.PUBLISHABLE_KEY;
 await createSampleAccount(process.env.SUPABASE_URL, localSupabase.SECRET_KEY);
 console.log(`Sign in with ${SAMPLE_ACCOUNT.email} and ${SAMPLE_ACCOUNT.password}`);
+
+// It can read every file, so the web app does not get it (ADR 15).
+const storageKey = { SUPABASE_SECRET_KEY: localSupabase.SECRET_KEY };
+// One from .env would otherwise reach every app.
+delete process.env.SUPABASE_SECRET_KEY;
 
 // Uvicorn's own --reload sends Ctrl+C on Windows, which also stops the web app.
 const reloading = (command) => `uv run watchfiles --filter python "${command}" src`;
@@ -106,8 +116,14 @@ const { result } = concurrently(
       name: "api",
       command: reloading("uvicorn --factory coverlane.api.app:create_app"),
       cwd: "backend",
+      env: storageKey,
     },
-    { name: "worker", command: reloading("coverlane-worker"), cwd: "backend" },
+    {
+      name: "worker",
+      command: reloading("coverlane-worker"),
+      cwd: "backend",
+      env: storageKey,
+    },
     { name: "web", command: "pnpm dev", cwd: "frontend" },
   ],
   { killOthersOn: ["failure", "success"], prefixColors: ["cyan", "yellow", "green"] },

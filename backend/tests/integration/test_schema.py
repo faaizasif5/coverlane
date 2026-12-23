@@ -10,6 +10,7 @@ TABLE_GRANTS = {
     (API, "organizations", "SELECT"),
     (API, "organization_members", "SELECT"),
     (API, "vendors", "SELECT"),
+    (API, "vendors", "INSERT"),
     (API, "requirement_sets", "SELECT"),
     (API, "certificates", "SELECT"),
     (API, "certificates", "INSERT"),
@@ -45,7 +46,10 @@ TABLE_GRANTS = {
     (WORKER, "audit_events", "INSERT"),
 }
 UPDATABLE_COLUMNS = {
+    (API, "vendors", "name"),
+    (API, "vendors", "contact_email"),
     (API, "check_runs", "status"),
+    (API, "check_runs", "failure_reason"),
     (WORKER, "check_runs", "status"),
     (WORKER, "check_runs", "failure_reason"),
     (WORKER, "outbox_emails", "status"),

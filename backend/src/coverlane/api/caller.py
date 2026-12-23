@@ -27,14 +27,19 @@ def _access_tokens(request: Request) -> AccessTokens:
 Pool = Annotated[ConnectionPool, Depends(_pool)]
 
 
-def _current_organization(
-    pool: Pool,
+def _current_user(
     access_tokens: Annotated[AccessTokens, Depends(_access_tokens)],
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
 ) -> UUID:
     if credentials is None:
         raise InvalidTokenError
-    user_id = access_tokens.user_id(credentials.credentials)
+    return access_tokens.user_id(credentials.credentials)
+
+
+CurrentUser = Annotated[UUID, Depends(_current_user)]
+
+
+def _current_organization(pool: Pool, user_id: CurrentUser) -> UUID:
     with user_transaction(pool, user_id) as connection:
         organization_id = find_organization(connection, user_id)
     if organization_id is None:

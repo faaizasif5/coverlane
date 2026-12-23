@@ -1,0 +1,30 @@
+"""Calls the API the way the web server does."""
+
+from uuid import UUID
+
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+
+from coverlane.api.app import build_app
+from coverlane.application.storage import Storage
+from coverlane.settings import ApiSettings
+from tests.auth_server import AuthServer
+from tests.storage_server import SECRET_KEY
+
+
+def client_for(database_url: str, auth_url: str, storage: Storage | None = None) -> TestClient:
+    """Tests that read the logs call this themselves, because pytest gives each fixture's setup
+    another output than the test."""
+    settings = ApiSettings(
+        api_database_url=SecretStr(database_url),
+        supabase_url=auth_url,
+        supabase_secret_key=SecretStr(SECRET_KEY),
+    )
+    app = build_app(settings)
+    if storage:
+        app.state.storage = storage
+    return TestClient(app)
+
+
+def signed_in(auth: AuthServer, user_id: UUID) -> dict[str, str]:
+    return {"Authorization": f"Bearer {auth.token(user_id)}"}

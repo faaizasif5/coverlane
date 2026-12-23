@@ -12,12 +12,13 @@ from dataclasses import asdict
 from functools import partial
 from pathlib import Path
 
+from folder_storage import FolderStorage
+
 from coverlane.application.email_writer import Brief, write_email
 from coverlane.application.extraction import extract_fields
 from coverlane.application.fields import CertificateReader
 from coverlane.application.llm import Llm, LlmReply, LlmRequest
 from coverlane.infrastructure.groq_llm import GroqLlm
-from coverlane.infrastructure.local_storage import LocalStorage
 from coverlane.infrastructure.pdf_text import read_pdf
 from coverlane.settings import load_llm_settings
 from coverlane.worker import handler
@@ -56,7 +57,7 @@ def _key(request: LlmRequest) -> str:
 
 # Reads PDFs without a separate process, which test_pdf_process.py covers.
 llm = RecordedLlm()
-reader = CertificateReader(LocalStorage(CERTIFICATES), read_pdf, llm)
+reader = CertificateReader(FolderStorage(CERTIFICATES), read_pdf, llm)
 run_check = partial(handler.run_check, reader, llm)
 
 

@@ -1,0 +1,91 @@
+"use client";
+
+import { startTransition, useActionState, useRef, useState } from "react";
+
+import { FormError } from "@/components/form-error";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useHydrated } from "@/lib/use-hydrated";
+
+import { type ActionResult, upload } from "../actions";
+
+// The API has the same limit. Checked here too, because our web server refuses to pass on a
+// larger request at all.
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
+
+export function UploadForm({ vendorId }: { vendorId: string }) {
+  const formRef = useRef<HTMLFormElement>(null);
+  // Kept, so that a page left open past midnight does not replace the chosen date.
+  const [today] = useState(() => localDate(new Date()));
+  const defaultDate = useHydrated() ? today : "";
+  const [result, submit, pending] = useActionState(
+    async (_previous: ActionResult, form: FormData): Promise<ActionResult> => {
+      const file = form.get("certificate");
+      if (file instanceof File && file.size > MAX_FILE_BYTES) {
+        return { error: "The file is larger than 4 MB." };
+      }
+      const outcome = await upload(vendorId, form);
+      if (!outcome.error) formRef.current?.reset();
+      return outcome;
+    },
+    {},
+  );
+
+  return (
+    <form
+      ref={formRef}
+      // Not "action", which would also clear the chosen file after an error.
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        startTransition(() => submit(form));
+      }}
+      className="space-y-5 rounded-lg border bg-card p-6"
+    >
+      <h2 className="font-medium">Upload a certificate</h2>
+      <div className="space-y-2">
+        <Label htmlFor="certificate">PDF file</Label>
+        <Input
+          id="certificate"
+          name="certificate"
+          type="file"
+          accept="application/pdf,.pdf"
+          aria-describedby="certificate-hint"
+          required
+        />
+        <p id="certificate-hint" className="text-sm text-muted-foreground">
+          Up to 4 MB. This is a demo, so please don’t upload real certificates.
+        </p>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="as_of">Check coverage on</Label>
+        <Input
+          // Only a new input takes a new default value.
+          key={defaultDate}
+          id="as_of"
+          name="as_of"
+          type="date"
+          defaultValue={defaultDate}
+          min="2000-01-01"
+          max="2099-12-31"
+          aria-describedby="as-of-hint"
+          required
+        />
+        <p id="as-of-hint" className="text-sm text-muted-foreground">
+          Usually the day work starts.
+        </p>
+      </div>
+      <FormError>{pending ? null : result.error}</FormError>
+      <Button type="submit" disabled={pending}>
+        {pending ? "Uploading…" : "Upload and check"}
+      </Button>
+    </form>
+  );
+}
+
+function localDate(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}

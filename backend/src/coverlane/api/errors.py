@@ -1,11 +1,22 @@
 """Turns errors into responses, in one place."""
 
+from typing import Any
+
 import psycopg
 import structlog
 from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from coverlane.api.uploads import NotAPdfError, UploadTooLargeError
+from coverlane.application.checks import (
+    CannotRetryError,
+    CheckNotFoundError,
+    RequirementsNotFoundError,
+)
+from coverlane.application.storage import MAX_FILE_BYTES, FileError
+from coverlane.application.vendors import VendorNotFoundError
 from coverlane.infrastructure.access_tokens import InvalidTokenError, KeysUnavailableError
 
 _logger = structlog.get_logger(__name__)
@@ -21,11 +32,70 @@ class ErrorResponse(BaseModel):
     message: str
 
 
+def error_responses(*status_codes: int) -> dict[int | str, dict[str, Any]]:
+    """Describe the errors an endpoint can answer with, for the API schema."""
+    return {status_code: {"model": ErrorResponse} for status_code in status_codes}
+
+
+# What every endpoint for signed-in users can answer.
+SIGNED_IN_ERRORS = error_responses(
+    status.HTTP_401_UNAUTHORIZED,
+    status.HTTP_403_FORBIDDEN,
+    status.HTTP_422_UNPROCESSABLE_CONTENT,
+    status.HTTP_503_SERVICE_UNAVAILABLE,
+)
+
+_NOT_FOUND = (status.HTTP_404_NOT_FOUND, "not_found", "This does not exist.")
+
+# Errors that a caller can understand and act on.
+_ANSWERS: dict[type[Exception], tuple[int, str, str]] = {
+    NoOrganizationError: (
+        status.HTTP_403_FORBIDDEN,
+        "no_organization",
+        "Your account does not belong to an organization.",
+    ),
+    VendorNotFoundError: _NOT_FOUND,
+    CheckNotFoundError: _NOT_FOUND,
+    CannotRetryError: (
+        status.HTTP_409_CONFLICT,
+        "cannot_retry",
+        "This check cannot be tried again.",
+    ),
+    RequirementsNotFoundError: (
+        status.HTTP_409_CONFLICT,
+        "no_requirements",
+        "Your organization has no requirements to check a certificate against.",
+    ),
+    UploadTooLargeError: (
+        status.HTTP_413_CONTENT_TOO_LARGE,
+        "file_too_large",
+        f"The file is larger than {MAX_FILE_BYTES // (1024 * 1024)} MB.",
+    ),
+    NotAPdfError: (
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        "not_a_pdf",
+        "Choose a certificate in PDF format.",
+    ),
+    # FastAPI's own answer repeats the values that were sent.
+    RequestValidationError: (
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        "invalid_request",
+        "Some of the values are missing or not valid.",
+    ),
+}
+
+
 def add_error_handlers(app: FastAPI) -> None:
+    for error in _ANSWERS:
+        app.add_exception_handler(error, _answer)
     app.add_exception_handler(InvalidTokenError, _not_signed_in)
-    app.add_exception_handler(NoOrganizationError, _no_organization)
     app.add_exception_handler(KeysUnavailableError, _keys_unavailable)
+    app.add_exception_handler(FileError, _storage_unavailable)
     app.add_exception_handler(psycopg.Error, _database_error)
+
+
+def _answer(_request: Request, error: Exception) -> JSONResponse:
+    return _response(*_ANSWERS[type(error)])
 
 
 def _not_signed_in(_request: Request, _error: Exception) -> JSONResponse:
@@ -34,16 +104,13 @@ def _not_signed_in(_request: Request, _error: Exception) -> JSONResponse:
     return response
 
 
-def _no_organization(_request: Request, _error: Exception) -> JSONResponse:
-    return _response(
-        status.HTTP_403_FORBIDDEN,
-        "no_organization",
-        "Your account does not belong to an organization.",
-    )
-
-
 def _keys_unavailable(_request: Request, _error: Exception) -> JSONResponse:
     _logger.warning("signing_keys_unavailable")
+    return _unavailable()
+
+
+def _storage_unavailable(_request: Request, _error: Exception) -> JSONResponse:
+    # The storage client has logged why.
     return _unavailable()
 
 

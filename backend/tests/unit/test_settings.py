@@ -10,6 +10,7 @@ from coverlane.settings import load_api_settings, load_llm_settings, load_worker
 def other_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GROQ_API_KEY", "unused")
     monkeypatch.setenv("SUPABASE_URL", "http://127.0.0.1:54321")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "sb_secret_unused")
 
 
 both_processes = pytest.mark.parametrize(
@@ -94,3 +95,16 @@ def test_token_keys_never_come_over_an_unprotected_connection(
 
     with pytest.raises(ValidationError, match="supabase_url"):
         load_api_settings()
+
+
+@both_processes
+def test_the_publishable_key_is_refused_without_revealing_it(
+    monkeypatch: pytest.MonkeyPatch, load: Callable[[], object], variable: str
+) -> None:
+    monkeypatch.setenv(variable, "postgresql://user:secret@db.example:5432/app")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "sb_publishable_example")
+
+    with pytest.raises(ValidationError, match="supabase_secret_key") as error:
+        load()
+
+    assert "sb_publishable_example" not in str(error.value)

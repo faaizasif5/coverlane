@@ -1,40 +1,14 @@
 """The API answers only for the organization of the user that the token names."""
 
-from collections.abc import Iterator
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import psycopg
 import pytest
+from api_client import client_for, signed_in
 from fastapi.testclient import TestClient
-from pydantic import SecretStr
 from tenants import Tenant, create_tenant
 
-from coverlane.api.app import build_app
-from coverlane.settings import ApiSettings
-from tests.auth_server import AuthServer, auth_server
-
-
-@pytest.fixture
-def auth() -> Iterator[AuthServer]:
-    with auth_server() as server:
-        yield server
-
-
-def client_for(database_url: str, auth_url: str) -> TestClient:
-    """Tests that read the logs call this themselves, because pytest gives each fixture's setup
-    another output than the test."""
-    settings = ApiSettings(api_database_url=SecretStr(database_url), supabase_url=auth_url)
-    return TestClient(build_app(settings))
-
-
-@pytest.fixture
-def client(api_url: str, auth: AuthServer) -> Iterator[TestClient]:
-    with client_for(api_url, auth.url) as client:
-        yield client
-
-
-def signed_in(auth: AuthServer, user_id: UUID) -> dict[str, str]:
-    return {"Authorization": f"Bearer {auth.token(user_id)}"}
+from tests.auth_server import AuthServer
 
 
 def test_each_user_sees_their_own_organization(

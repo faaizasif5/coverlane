@@ -10,12 +10,11 @@ from io import BytesIO
 import pytest
 from reportlab.pdfgen.canvas import Canvas
 
+from coverlane.application.pdf import PdfProblem, UnsupportedPdfError
 from coverlane.infrastructure import pdf_process
 from coverlane.infrastructure.pdf_process import PdfLimits, read_pdf_safely
 from coverlane.infrastructure.pdf_text import (
     MAX_BYTES,
-    PdfProblem,
-    UnsupportedPdfError,
     read_pdf,
 )
 from evals.certificates import CASES, DATA
