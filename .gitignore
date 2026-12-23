@@ -16,6 +16,8 @@ htmlcov/
 node_modules/
 .next/
 *.tsbuildinfo
+# Copied from pdfjs-dist before each start and build
+frontend/public/pdfjs/
 next-env.d.ts
 
 # Playwright
@@ -35,9 +37,6 @@ CLAUDE.local.md
 .idea/
 .DS_Store
 Thumbs.db
-
-# Certificates the worker reads locally
-backend/certificates/
 
 # Intermediate file for generating API types
 backend/openapi.json

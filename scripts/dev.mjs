@@ -1,16 +1,16 @@
-// Starts local Postgres, the API, the worker and the web app. Usage: pnpm dev
-import { spawnSync } from "node:child_process";
+// Starts local Supabase, the API, the worker and the web app. Usage: pnpm dev
 import { constants, copyFileSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 
 import concurrently from "concurrently";
 
-function requireTool(name, helpUrl) {
-  if (spawnSync(name, ["--version"], { stdio: "ignore" }).error) {
-    console.error(`${name} is required but was not found. See ${helpUrl}`);
-    process.exit(1);
-  }
-}
+import {
+  readLocalSupabase,
+  requireTools,
+  runSupabase,
+  startSupabase,
+} from "./local-supabase.mjs";
+import { createSampleAccount, SAMPLE_ACCOUNT } from "./sample-account.mjs";
 
 function createEnvFileIfMissing() {
   try {
@@ -30,23 +30,24 @@ function requireSettings() {
   }
 }
 
-function runSupabase(command, failureMessage) {
-  const { status } = spawnSync(`pnpm exec supabase ${command}`, { stdio: "inherit", shell: true });
-  if (status !== 0) {
-    console.error(failureMessage);
-    process.exit(1);
-  }
-}
-
-requireTool("uv", "https://docs.astral.sh/uv/getting-started/installation/");
-requireTool("docker", "https://docs.docker.com/get-started/get-docker/");
+requireTools();
 createEnvFileIfMissing();
 process.loadEnvFile(".env");
 requireSettings();
 process.env.SUPABASE_TELEMETRY_DISABLED = "1";
-runSupabase("db start", "Could not start local Postgres. Is Docker running?");
-// "db start" applies migrations only to a new database, so apply any that were added since.
+await startSupabase(process.env.SUPABASE_URL);
+// "start" applies migrations only to a new database, so apply any that were added since.
 runSupabase("db push --include-seed --yes", "Could not apply the database migrations.");
+
+const localSupabase = readLocalSupabase();
+process.env.SUPABASE_PUBLISHABLE_KEY = localSupabase.PUBLISHABLE_KEY;
+await createSampleAccount(process.env.SUPABASE_URL, localSupabase.SECRET_KEY);
+console.log(`Sign in with ${SAMPLE_ACCOUNT.email} and ${SAMPLE_ACCOUNT.password}`);
+
+// It can read every file, so the web app does not get it (ADR 15).
+const storageKey = { SUPABASE_SECRET_KEY: localSupabase.SECRET_KEY };
+// One from .env would otherwise reach every app.
+delete process.env.SUPABASE_SECRET_KEY;
 
 // Uvicorn's own --reload sends Ctrl+C on Windows, which also stops the web app.
 const reloading = (command) => `uv run watchfiles --filter python "${command}" src`;
@@ -57,8 +58,14 @@ const { result } = concurrently(
       name: "api",
       command: reloading("uvicorn --factory coverlane.api.app:create_app"),
       cwd: "backend",
+      env: storageKey,
     },
-    { name: "worker", command: reloading("coverlane-worker"), cwd: "backend" },
+    {
+      name: "worker",
+      command: reloading("coverlane-worker"),
+      cwd: "backend",
+      env: storageKey,
+    },
     { name: "web", command: "pnpm dev", cwd: "frontend" },
   ],
   { killOthersOn: ["failure", "success"], prefixColors: ["cyan", "yellow", "green"] },

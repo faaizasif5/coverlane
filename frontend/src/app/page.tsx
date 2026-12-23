@@ -1,9 +1,11 @@
 import Image from "next/image";
+import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { ApiStatus } from "@/components/api-status";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { brand } from "@/lib/brand";
 
 export default async function HomePage() {
@@ -26,6 +28,9 @@ export default async function HomePage() {
         <p className="text-lg text-muted-foreground">
           This app is in development.
         </p>
+        <Button asChild size="lg">
+          <Link href="/sign-in">Sign in</Link>
+        </Button>
       </div>
 
       <section

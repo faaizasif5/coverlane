@@ -1,0 +1,144 @@
+import path from "node:path";
+
+import { expect, type Page, test } from "@playwright/test";
+
+const CERTIFICATES = path.join(import.meta.dirname, "../../backend/evals/data");
+// The recorded LLM replies are about this vendor.
+const VENDOR = "Northwind Example Roofing LLC";
+// General liability expired before this day on the first certificate, but not on the second.
+const COVERAGE_DATE = "2027-01-15";
+
+test("a certificate with an issue is corrected", async ({ page, context }) => {
+  await signIn(page);
+  await expect(page.getByText("No vendors yet")).toBeVisible();
+  await page.getByRole("link", { name: "Add vendor" }).click();
+  await page.getByLabel("Company name").fill(VENDOR);
+  await page.getByLabel("Contact email").fill("office@example.com");
+  await page.getByRole("button", { name: "Add vendor" }).click();
+  await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
+  const vendorUrl = page.url();
+
+  await upload(page, "expired.pdf");
+  await page.getByRole("link", { name: /^Coverage on/ }).click();
+
+  // Stays open in its own tab and is never reloaded, so every step has to arrive live.
+  const steps = await context.newPage();
+  const stream = steps.waitForResponse(/\/run\/events$/);
+  // The page would refresh itself without a stream, which must not hide that it is broken.
+  let refreshes = 0;
+  steps.on("request", (request) => {
+    if (request.url().includes("/run?_rsc=")) refreshes += 1;
+  });
+  await steps.goto(`${page.url()}/run`);
+  expect((await stream).status()).toBe(200);
+  expect((await stream).headers()["content-type"]).toBe("text/event-stream");
+  const now = steps.getByRole("status");
+  await expect(now).toHaveText("A person confirms the fields");
+
+  // The LLM was not sure of one field, so confirming is refused until a person fills it in.
+  await confirmFields(page);
+  await expect(
+    page.getByText("1 thing needs your attention above."),
+  ).toBeVisible();
+  await expect(insurerOf(page, "Auto liability")).toBeFocused();
+  await insurerOf(page, "Auto liability").fill("Placeholder Casualty Group");
+  await confirmFields(page);
+  await expect(
+    page.getByRole("heading", { name: "1 issue found" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("General liability expired on 2026-02-28.", { exact: true }),
+  ).toBeVisible();
+  await expect(now).toHaveText("A person decides on the email");
+
+  await page
+    .getByRole("textbox", { name: "To", exact: true })
+    .fill("renewals@example.com");
+  await page
+    .getByRole("textbox", { name: "Subject" })
+    .fill("Please renew your certificate");
+  await page.getByRole("button", { name: "Approve and send" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Email sent to the test inbox" }),
+  ).toBeVisible();
+  await expect(page.getByText("renewals@example.com")).toBeVisible();
+  await expect(page.getByText("Please renew your certificate")).toBeVisible();
+  for (const step of [
+    "Email edited",
+    "Email approved",
+    "Email sent to the test inbox",
+    "Check finished",
+  ]) {
+    await expect(steps.getByText(step, { exact: true })).toBeVisible();
+  }
+  expect(refreshes).toBe(0);
+
+  await page.goto("/dashboard");
+  await expect(group(page, "Issues found")).toContainText(VENDOR);
+
+  await page.goto(vendorUrl);
+  await upload(page, "complete_table.pdf");
+  await page.goto("/dashboard");
+  // The known issue stays visible until a person has confirmed the new certificate.
+  await expect(group(page, "Issues found")).toContainText(
+    "New certificate:Ready to review",
+  );
+
+  await page.goto(vendorUrl);
+  await page
+    .getByRole("link", { name: /^Coverage on/ })
+    .first()
+    .click();
+  for (const [policy, insurer] of [
+    ["General liability", "Example Mutual Insurance Co."],
+    ["Auto liability", "Placeholder Casualty Group"],
+    ["Workers’ compensation", "Example Mutual Insurance Co."],
+    ["Umbrella", "Placeholder Casualty Group"],
+  ] as const) {
+    await insurerOf(page, policy).fill(insurer);
+  }
+  await confirmFields(page);
+  await expect(
+    page.getByRole("heading", { name: "No issues found, please review" }),
+  ).toBeVisible();
+
+  await page.goto(vendorUrl);
+  await expect(page.getByText("1 fixed")).toBeVisible();
+  await page.goto("/dashboard");
+  await expect(group(page, "No issues found, please review")).toContainText(
+    VENDOR,
+  );
+  await expect(group(page, "Issues found")).toHaveCount(0);
+});
+
+async function signIn(page: Page) {
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(process.env.E2E_EMAIL ?? "");
+  await page.getByLabel("Password").fill(process.env.E2E_PASSWORD ?? "");
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+async function upload(page: Page, certificate: string) {
+  await page
+    .getByLabel("PDF file")
+    .setInputFiles(`${CERTIFICATES}/${certificate}`);
+  await page.getByLabel("Check coverage on").fill(COVERAGE_DATE);
+  await page.getByRole("button", { name: "Upload and check" }).click();
+  await expect(page.getByText("Ready to review").first()).toBeVisible();
+}
+
+async function confirmFields(page: Page) {
+  // The certificate is drawn next to its fields.
+  await expect(page.locator("canvas").first()).toBeVisible();
+  await page.getByRole("button", { name: "Confirm fields" }).click();
+}
+
+function insurerOf(page: Page, policy: string) {
+  return page
+    .getByRole("group", { name: policy })
+    .getByLabel("Insurer", { exact: true });
+}
+
+function group(page: Page, title: string) {
+  return page.getByRole("region", { name: new RegExp(`^${title} \\(`) });
+}

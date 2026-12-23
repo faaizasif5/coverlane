@@ -23,7 +23,7 @@ It is a portfolio project showing production-grade agent engineering. Constraint
 5. If there are issues, an LLM drafts an email asking the vendor for a fix. Code checks its facts, and fixed wording is used if there is no usable draft (ADR 13).
 6. Pause for a person to approve, edit or reject the draft.
 7. On approval, send it to a fake in-app inbox.
-8. When a corrected certificate arrives, start a new check linked to the earlier one.
+8. When a corrected certificate arrives, start a new check linked to the vendor's newest check that has a result.
 9. After a crash at any point, resume without repeating a completed side effect.
 
 ```
@@ -52,7 +52,7 @@ load -> extract -> verify evidence -> PAUSE: confirm fields
 |---|---|
 | Backend | Python, FastAPI, Pydantic, LangGraph with the Postgres checkpointer |
 | Frontend | Next.js, TypeScript, Tailwind, shadcn/ui |
-| Database, auth, files | Supabase. Files are in a local folder until uploading is built. |
+| Database, auth, files | Supabase. Certificates are in a private bucket (ADR 15). |
 | LLM | Groq, behind one interface |
 | Live updates | Server-sent events |
 | PDF text and coordinates | pdfplumber |
@@ -91,7 +91,7 @@ Every table except `organizations` has `organization_id`. Composite foreign keys
 | Table | Purpose and key constraints |
 |---|---|
 | `organizations` | Name, `is_demo`, `expires_at` |
-| `organization_members` | Links a user to an organization |
+| `organization_members` | Links a user to an organization; one organization per user (ADR 14) |
 | `requirement_sets` | Versioned limits and flags, never changed; each run records the version that was newest when it started (ADR 12) |
 | `vendors` | Name and contact email |
 | `certificates` | Storage path, SHA-256, `supersedes_id` |
@@ -171,13 +171,13 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 | Screen | Content |
 |---|---|
 | Landing page | "Try the demo" and "Sign up" |
-| Dashboard | Vendors with issues, expiring, or no issues found |
-| Vendor page | Certificates, issues and history |
-| Review screen | Document with highlighted evidence on the left. On the right, the fields to confirm or correct, then the findings. Email approval below. |
-| Agent run page | Live steps and a "Break it" panel |
+| Dashboard | Vendors grouped by their newest result: issues found, expiring within 30 days, or no issues found. A newer certificate that has no result yet is shown as a note, so known issues stay visible. |
+| Vendor page | Policies that have expired since the newest result or will within 30 days. Each check with its issues, and what a corrected certificate fixed, left open or added. |
+| Review screen | Document with highlighted evidence on the left (ADR 16). On the right, the fields to confirm or correct, then the findings and the email to approve. Every unclear field needs a value or a "Not on the certificate" tick, and so does every policy with missing fields. The email's address, subject and text can be edited while approving it. |
+| Agent run page | Live steps (ADR 17) and a "Break it" panel |
 | Settings | Editable requirements |
 
-**Accounts.** Google sign-in and guest mode at launch. Email signup is built but switched off until SMTP is configured, because Supabase's built-in email reaches only the project team.
+**Accounts.** The browser talks only to the Next.js server, which calls the API with the user's access token (ADR 14). Google sign-in and guest mode at launch. Email signup is built but switched off until SMTP is configured, because Supabase's built-in email reaches only the project team.
 
 **Guest mode.** "Try the demo" opens an isolated temporary workspace with sample data and no signup. Guests use samples only. Signed-in users can upload, with a notice not to upload real certificates and a limit on runs.
 

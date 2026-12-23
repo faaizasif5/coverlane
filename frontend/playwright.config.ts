@@ -1,0 +1,37 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const WEB_URL = "http://localhost:3100";
+const API_URL = "http://127.0.0.1:8100";
+const STACK = "uv run python tests/integration/e2e_stack.py";
+
+// Other ports than `pnpm dev`, so both can run. Start it with `pnpm e2e`, which prepares the rest.
+const backend = {
+  cwd: "../backend",
+  env: { SUPABASE_SECRET_KEY: process.env.E2E_STORAGE_KEY ?? "" },
+};
+
+export default defineConfig({
+  testDir: "e2e",
+  forbidOnly: Boolean(process.env.CI),
+  // A test that passes only sometimes points to a real problem.
+  retries: 0,
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
+  reporter: process.env.CI ? [["github"], ["list"]] : "list",
+  use: {
+    ...devices["Desktop Chrome"],
+    baseURL: WEB_URL,
+    screenshot: "only-on-failure",
+    trace: "retain-on-failure",
+  },
+  webServer: [
+    { ...backend, command: `${STACK} api`, url: `${API_URL}/health` },
+    { ...backend, command: `${STACK} worker` },
+    {
+      command: "pnpm exec next start --port 3100",
+      url: `${WEB_URL}/sign-in`,
+      // It must not get the key that can read every file (ADR 15).
+      env: { API_URL, E2E_STORAGE_KEY: "" },
+    },
+  ],
+});

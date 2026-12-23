@@ -1,5 +1,5 @@
-from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
 from pydantic import AfterValidator, Field, PostgresDsn, SecretStr, TypeAdapter
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -14,7 +14,25 @@ def _require_postgres_url(value: SecretStr) -> SecretStr:
     return value
 
 
+def _require_safe_url(value: str) -> str:
+    """Refuse http, because anyone on the way could then replace the keys that check tokens."""
+    url = urlsplit(value)
+    is_local = url.hostname in ("127.0.0.1", "localhost")
+    if not url.hostname or not (url.scheme == "https" or (url.scheme == "http" and is_local)):
+        raise ValueError("must start with https://, or be a local http:// address")
+    return value.rstrip("/")
+
+
+def _require_secret_key(value: SecretStr) -> SecretStr:
+    """Refuse the publishable key, with which every file looks missing."""
+    if not value.get_secret_value().startswith("sb_secret_"):
+        raise ValueError("must be a secret key, which starts with sb_secret_")
+    return value
+
+
+SafeUrl = Annotated[str, AfterValidator(_require_safe_url)]
 PostgresUrl = Annotated[SecretStr, AfterValidator(_require_postgres_url)]
+SupabaseSecretKey = Annotated[SecretStr, AfterValidator(_require_secret_key)]
 
 
 class _Settings(BaseSettings):
@@ -24,7 +42,12 @@ class _Settings(BaseSettings):
     log_level: LogLevel = "INFO"
 
 
-class ApiSettings(_Settings):
+class StorageSettings(_Settings):
+    supabase_url: SafeUrl
+    supabase_secret_key: SupabaseSecretKey
+
+
+class ApiSettings(StorageSettings):
     api_database_url: PostgresUrl
 
 
@@ -33,10 +56,8 @@ class LlmSettings(_Settings):
     groq_model: str = "openai/gpt-oss-120b"
 
 
-class WorkerSettings(LlmSettings):
+class WorkerSettings(LlmSettings, StorageSettings):
     worker_database_url: PostgresUrl
-    # Relative to the folder the worker starts in.
-    certificates_folder: Path = Path("certificates")
 
 
 def load_api_settings() -> ApiSettings:

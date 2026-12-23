@@ -58,13 +58,17 @@ class Finding:
 
 
 @dataclass(frozen=True)
-class _Policy:
+class Policy:
     label: str
     prefix: str
 
     @property
+    def expiry_date(self) -> FieldName:
+        return FieldName(f"{self.prefix}_expiry_date")
+
+    @property
     def dates(self) -> tuple[FieldName, FieldName]:
-        return FieldName(f"{self.prefix}_effective_date"), FieldName(f"{self.prefix}_expiry_date")
+        return FieldName(f"{self.prefix}_effective_date"), self.expiry_date
 
     def is_listed(self, fields: Fields) -> bool:
         return any(
@@ -74,9 +78,10 @@ class _Policy:
         )
 
 
-_GENERAL_LIABILITY = _Policy("general liability", "general_liability")
-_WORKERS_COMPENSATION = _Policy("workers' compensation", "workers_compensation")
-_AUTO_LIABILITY = _Policy("auto liability", "auto_liability")
+_GENERAL_LIABILITY = Policy("general liability", "general_liability")
+_WORKERS_COMPENSATION = Policy("workers' compensation", "workers_compensation")
+_AUTO_LIABILITY = Policy("auto liability", "auto_liability")
+REQUIRED_POLICIES = (_GENERAL_LIABILITY, _WORKERS_COMPENSATION, _AUTO_LIABILITY)
 
 
 def check_certificate(fields: Fields, expected: Expected, as_of: date) -> list[Finding]:
@@ -118,7 +123,7 @@ def check_certificate(fields: Fields, expected: Expected, as_of: date) -> list[F
     ]
 
 
-def _in_force(rule: Rule, policy: _Policy, fields: Fields, as_of: date) -> Finding:
+def _in_force(rule: Rule, policy: Policy, fields: Fields, as_of: date) -> Finding:
     problem = _date_problem(policy, fields, as_of)
     passed = f"The certificate shows {policy.label} in force until {fields[policy.dates[1]]}."
     return _finding(rule, problem, passed, policy.dates)
@@ -168,7 +173,7 @@ def _additional_insured(fields: Fields, *, is_required: bool) -> Finding:
     return _finding(Rule.ADDITIONAL_INSURED, problem, passed, (field,))
 
 
-def _date_problem(policy: _Policy, fields: Fields, as_of: date) -> str | None:
+def _date_problem(policy: Policy, fields: Fields, as_of: date) -> str | None:
     label = policy.label
     effective, expires = (fields[name] for name in policy.dates)
     if not policy.is_listed(fields):

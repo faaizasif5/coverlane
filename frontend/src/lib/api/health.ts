@@ -3,17 +3,13 @@ import "server-only";
 import createClient from "openapi-fetch";
 
 import type { paths } from "./schema";
-
-const TIMEOUT_MS = 5_000;
+import { apiUrl, TIMEOUT_MS } from "./settings";
 
 export async function isApiAvailable(): Promise<boolean> {
-  const baseUrl = process.env.API_URL;
-  if (!baseUrl) {
-    throw new Error("API_URL is not set");
-  }
+  const client = createClient<paths>({ baseUrl: apiUrl() });
 
   try {
-    const { response } = await createClient<paths>({ baseUrl }).GET("/health", {
+    const { response } = await client.GET("/health", {
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });

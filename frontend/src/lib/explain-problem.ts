@@ -1,0 +1,31 @@
+import type { ApiProblem } from "@/lib/api/client";
+
+export interface ActionResult {
+  error?: string;
+}
+
+const EXPLANATIONS: Record<string, string> = {
+  not_found: "This no longer exists.",
+  no_organization: "Your account has no organization.",
+  no_requirements:
+    "Your organization has no requirements to check a certificate against.",
+  not_a_pdf: "This is not a PDF. Choose a certificate in PDF format.",
+  file_too_large: "The file is larger than 4 MB.",
+  cannot_retry: "This check cannot be tried again.",
+  not_waiting: "Someone has already done this.",
+  email_changed: "The email has changed. Please reload the page.",
+  invalid_fields:
+    "Some values are not valid. Check that names have at most 200 characters.",
+};
+
+/** Explains why the API could not do something. What was invalid depends on the form. */
+export function explain(problem: ApiProblem, invalidRequest?: string): string {
+  if (problem.status === "refused") {
+    const explanation =
+      problem.code === "invalid_request"
+        ? invalidRequest
+        : EXPLANATIONS[problem.code];
+    if (explanation) return explanation;
+  }
+  return "This did not work. Please try again in a moment.";
+}

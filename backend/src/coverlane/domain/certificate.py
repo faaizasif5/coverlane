@@ -46,6 +46,11 @@ _PUNCTUATION = " .,;:()"
 YES_OR_NO = re.compile(r"(?<![\w/])(?:yes|no|y|n)(?![\w/-])", re.IGNORECASE)
 _ANSWERS = {"yes": True, "y": True, "no": False, "n": False}
 
+_MAX_TYPED_CHARACTERS = 200
+_CONTROL_CHARACTER = re.compile(r"[\x00-\x1f\x7f]")
+_MIN_YEAR = 1900
+_MAX_DOLLARS = 999_999_999_999
+
 
 def _value_type(field: FieldName) -> type:
     if field.endswith("_date"):
@@ -82,6 +87,27 @@ def value_from_text(field: FieldName, text: str) -> FieldValue:
     if kind is bool:
         return text == "yes"
     return int(text) if kind is int else text
+
+
+def read_typed_value(field: FieldName, text: str) -> FieldValue | None:
+    """Read a value that a person typed, or return None if it is not written as value_to_text does.
+
+    The limits only catch typing mistakes.
+    """
+    if len(text) > _MAX_TYPED_CHARACTERS or _CONTROL_CHARACTER.search(text):
+        return None
+    try:
+        value = value_from_text(field, text)
+    except ValueError:
+        return None
+    if value_to_text(value) != text or not has_valid_type(field, value):
+        return None
+    if isinstance(value, date) and value.year < _MIN_YEAR:
+        return None
+    # An answer is also an int.
+    if isinstance(value, int) and value > _MAX_DOLLARS:
+        return None
+    return value
 
 
 def parse_value(field: FieldName, text: str) -> FieldValue | None:

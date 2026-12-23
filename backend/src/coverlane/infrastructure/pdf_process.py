@@ -10,11 +10,10 @@ from dataclasses import dataclass
 
 from pydantic import TypeAdapter
 
+from coverlane.application.pdf import PdfProblem, UnsupportedPdfError
 from coverlane.domain.document import Document
 from coverlane.infrastructure.pdf_text import (
     MAX_BYTES,
-    PdfProblem,
-    UnsupportedPdfError,
     read_pdf,
 )
 

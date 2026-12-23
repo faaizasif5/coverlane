@@ -9,8 +9,13 @@ from contextlib import contextmanager
 from pathlib import Path
 
 TEST_WORKER = [sys.executable, str(Path(__file__).with_name("worker_process.py"))]
-# Nothing listens there, so a real worker can never reach Groq.
-_NO_LLM = {"GROQ_API_KEY": "unused", "GROQ_BASE_URL": "http://127.0.0.1:9"}
+# Nothing listens there, so a real worker can never reach Groq or Supabase.
+UNREACHABLE_SERVICES = {
+    "GROQ_API_KEY": "unused",
+    "GROQ_BASE_URL": "http://127.0.0.1:9",
+    "SUPABASE_URL": "http://127.0.0.1:9",
+    "SUPABASE_SECRET_KEY": "sb_secret_unused",
+}
 REAL_WORKER = [str(Path(sys.executable).with_name("coverlane-worker"))]
 
 
@@ -18,7 +23,7 @@ REAL_WORKER = [str(Path(sys.executable).with_name("coverlane-worker"))]
 def process(command: list[str], **env: str) -> Generator[subprocess.Popen[str]]:
     with subprocess.Popen(  # noqa: S603
         command,
-        env=os.environ | _NO_LLM | env,
+        env=os.environ | UNREACHABLE_SERVICES | env,
         stdout=subprocess.PIPE,
         text=True,
     ) as child:

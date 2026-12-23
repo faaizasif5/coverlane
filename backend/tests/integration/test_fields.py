@@ -16,6 +16,7 @@ import psycopg
 import pytest
 import recorded
 from crashes import CrashError
+from folder_storage import FolderStorage
 from processes import REAL_WORKER, TEST_WORKER, kill_worker_after, process, wait_until
 from psycopg_pool import ConnectionPool
 from recorded import CERTIFICATES, RecordedLlm, run_check
@@ -41,11 +42,11 @@ from coverlane.domain.certificate import (
 )
 from coverlane.domain.rules import Rule
 from coverlane.infrastructure.database import create_pool, organization_transaction
-from coverlane.infrastructure.local_storage import LocalStorage
 from coverlane.logging import configure_logging
 from coverlane.worker import handler
 from coverlane.worker.runner import Worker
 from coverlane.workflow import graph
+from tests.storage_server import SECRET_KEY, storage_server
 
 Values = Mapping[FieldName, FieldValue | None]
 EXPIRY = FieldName.GENERAL_LIABILITY_EXPIRY_DATE
@@ -385,7 +386,7 @@ def test_a_file_that_is_not_what_was_uploaded_fails_the_run_at_once(
     file.write_bytes((CERTIFICATES / file.name).read_bytes())
     use_certificate(admin, tenant, file)
     damage(file)
-    reader = replace(recorded.reader, storage=LocalStorage(tmp_path))
+    reader = replace(recorded.reader, storage=FolderStorage(tmp_path))
 
     Worker(worker_pool, partial(handler.run_check, reader, recorded.llm)).run_next_job()
 
@@ -407,7 +408,7 @@ def test_an_unsupported_pdf_fails_and_the_worker_takes_the_next_job(
     add_job(admin, tenant, broken)
     following = add_run(admin, tenant, as_of=IN_FORCE)
     add_job(admin, tenant, following)
-    reader = replace(recorded.reader, storage=LocalStorage(tmp_path))
+    reader = replace(recorded.reader, storage=FolderStorage(tmp_path))
     worker = Worker(worker_pool, partial(handler.run_check, reader, recorded.llm))
 
     worker.run_next_job()
@@ -433,7 +434,16 @@ def test_the_worker_command_reads_pdfs_with_limits(
     run_id = add_run(admin, tenant, as_of=IN_FORCE, confirmed=False)
     add_job(admin, tenant, run_id)
 
-    with process(REAL_WORKER, WORKER_DATABASE_URL=worker_url, CERTIFICATES_FOLDER=str(tmp_path)):
+    with (
+        storage_server() as storage,
+        process(
+            REAL_WORKER,
+            WORKER_DATABASE_URL=worker_url,
+            SUPABASE_URL=storage.url,
+            SUPABASE_SECRET_KEY=SECRET_KEY,
+        ),
+    ):
+        storage.files[file.name] = file.read_bytes()
         wait_until(lambda: run_status(admin, run_id) == "failed")
 
     assert failure_reason(admin, run_id) == "too_complex"

@@ -10,8 +10,9 @@ Checks subcontractors' insurance certificates and drafts follow-up emails for a 
 
 | Command | Purpose |
 |---|---|
-| `pnpm dev` | Start Postgres, apply migrations, and run the API, worker and web app. Needs Docker. |
-| `pnpm check` | Every check CI runs except secret scanning and API type drift. Needs Postgres running. |
+| `pnpm dev` | Start Postgres, Supabase Auth and Storage, apply migrations, create the sample account, and run the API, worker and web app. Needs Docker. |
+| `pnpm check` | Every check CI runs except secret scanning, API type drift and the browser test. Needs Postgres running. |
+| `pnpm e2e` | Complete the workflow in a real browser, with recorded LLM replies and its own database and ports. Needs Docker, and `pnpm --filter frontend exec playwright install --only-shell chromium` once. |
 | `pnpm api:types` | Regenerate the web app's API types. Run after any API change and commit the result. |
 | `pnpm eval` | Measure extraction per field and email drafts with live Groq calls. Never tune anything on the held-out results. |
 | `pnpm exec supabase db start` | Start only Postgres |
@@ -43,21 +44,30 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - **`pnpm dev` reloads the API with `watchfiles`, not `uvicorn --reload`.** On Windows, Uvicorn's reload sends Ctrl+C to the whole console and stops the web app too.
 - **`pnpm dev` starts the worker as `coverlane-worker`, not `python -m`.** Under `watchfiles` on Windows, `python` resolves to one without our packages.
 - **The backend is synchronous** (ADR 1). Do not add async database code.
+- **A live stream yields on every tick,** even without a change (ADR 17). Otherwise a closed browser keeps its thread for minutes.
 - **The API and worker connect as separate restricted roles,** never as `postgres` or the Supabase service role, which can bypass row-level security (ADR 4).
-- **There is no API endpoint for checks until Phase 3.** Without a login, it would have to trust an organization ID from the caller.
+- **Endpoints get the organization from `CurrentOrganization`,** never from the caller (ADR 14).
+- **The browser calls only the Next.js server,** which sends the access token to the API (ADR 14).
+- **New pages need a signed-in user** unless `proxy.ts` lists them as public.
+- **`logging.serverFunctions` stays off in `next.config.ts`.** `next dev` would otherwise print passwords.
 - **Every write made for a job calls `require_lease()` first,** in the same transaction. Otherwise a worker that lost its lease could overwrite newer work.
 - **A workflow node can run more than once.** Keep each side effect in its own node with an idempotency key (ADRs 3 and 5).
 - **Workflow nodes use the database only inside `_step()`.** LangGraph saves the text of a node's error, which could contain customer data.
 - **A person confirms every certificate before the rules run** (ADR 9). One eval run met our pass mark, but only on simple synthetic layouts, so never skip this when all fields look certain.
 - **The worker reads PDFs only through `read_pdf_safely`** (ADR 10). `read_pdf` has no time or memory limit.
+- **A storage path is made by our server or read from a row of the current organization,** never taken from the caller. The storage key can read every file (ADR 15).
+- **Storage answers a missing file with status 400.** Read the `code` in its reply, never only the status.
 - **Decisions are read from `approvals`, not passed to LangGraph** with `Command(resume=...)` (ADR 3).
 
 ## Gotchas
 
-- `supabase db start` applies migrations only to a new database. `pnpm dev` also runs `supabase db push --include-seed` for existing ones.
+- `supabase db start` applies migrations only to a new database. A change to `supabase/config.jsonc` needs `pnpm exec supabase stop` first. `pnpm dev` also runs `supabase db push --include-seed` for existing ones. That runs new seed files but never changed ones, so add a file instead of editing one.
 - Backend tests build their own `coverlane_test` database from the migrations, so a running worker cannot take their jobs. Two runs at once clash unless one sets a different `TEST_DATABASE`.
+- Ruff runs with `--no-cache` in `pnpm check`. Its cache keeps an old import order for a test written before the module it imports, and CI then fails.
+- `pdfjs-dist` must be exactly the version that `react-pdf` depends on, or the certificate does not load. Update both together.
 - Starlette's test client uses `httpx2`, not `httpx`.
 - The shadcn CLI fails under pnpm (seen with 4.24). Copy component source from its registry: `https://ui.shadcn.com/r/styles/new-york-v4/<name>.json`.
 - Git hooks block commits and pushes to `main` and `dev`. Do not bypass them with `--no-verify`.
+- Tests replace the current date through `current_date` in `api/caller.py`. The sample certificates expire in 2027, so never let a test depend on the real one.
 - If the extraction prompt or PDF text changes, tests fail with `NoRecordingError`. `tests/integration/recorded.py` explains how to record replies again.
 - `.env` is never read or printed. Add new settings to `.env.example` and `settings.py`.

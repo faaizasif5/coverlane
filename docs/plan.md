@@ -46,13 +46,20 @@ Synthetic data, extraction with evidence, the rules engine, LLM-written email dr
 | Done | `feat/requirement-rules` | Requirements stored per organization, all eight rules, company names compared (ADR 12). Removes the `needs_review` outcome, which confirmed fields make unnecessary (ADR 9). |
 | Done | `feat/drafts-and-evals` | LLM-written drafts, about 30 PDFs with a held-out set, one eval command, changelog. Tries to reduce what a person must correct, starting with the limits listed in ADR 9. |
 
-The screen for confirming fields arrives in Phase 3. Until then, only tests can confirm them.
+The screen for confirming fields arrived in Phase 3.
 
 ## Phase 3: Review experience
 
-Starts with login-token verification and organization lookup, because the review screen needs a real identity. Then uploads to Supabase Storage, and the review screen with draft editing, confirming and correcting fields, a retry for failed runs, live run page, vendor pages and dashboard.
+Login comes first, because every screen needs to know the user's organization. Each branch leaves something to try in the browser.
 
 **Done when** the full workflow can be completed in the browser.
+
+| Status | Branch | Delivers |
+|---|---|---|
+| Done | `feat/login` | Sign in with a sample account, token checks in the API, organization lookup, signed-in layout (ADR 14) |
+| Done | `feat/vendors-and-uploads` | Vendors, uploads to Supabase Storage, status of each check, a retry for failed ones (ADR 15) |
+| Done | `feat/review-screen` | The PDF with highlighted evidence (ADR 16), confirming and correcting fields, findings, editing and approving the email |
+| Done | `feat/runs-and-dashboard` | Live run page (ADR 17), vendor history, dashboard, and one Playwright test of the full workflow in CI |
 
 ## Phase 4: Accounts and demo
 

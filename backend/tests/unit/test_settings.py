@@ -7,8 +7,10 @@ from coverlane.settings import load_api_settings, load_llm_settings, load_worker
 
 
 @pytest.fixture(autouse=True)
-def groq_key(monkeypatch: pytest.MonkeyPatch) -> None:
+def other_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GROQ_API_KEY", "unused")
+    monkeypatch.setenv("SUPABASE_URL", "http://127.0.0.1:54321")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "sb_secret_unused")
 
 
 both_processes = pytest.mark.parametrize(
@@ -64,3 +66,45 @@ def test_a_missing_groq_key_is_reported_by_name(
 
     with pytest.raises(ValidationError, match="groq_api_key"):
         load()
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://project.supabase.co/", "https://project.supabase.co"),
+        ("http://127.0.0.1:54321", "http://127.0.0.1:54321"),
+        ("http://localhost:54321", "http://localhost:54321"),
+    ],
+)
+def test_reads_the_supabase_url(monkeypatch: pytest.MonkeyPatch, url: str, expected: str) -> None:
+    monkeypatch.setenv("API_DATABASE_URL", "postgresql://user:secret@db.example:5432/app")
+    monkeypatch.setenv("SUPABASE_URL", url)
+
+    assert load_api_settings().supabase_url == expected
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["", "project.supabase.co", "http://project.supabase.co", "http://127.0.0.1.evil.example"],
+)
+def test_token_keys_never_come_over_an_unprotected_connection(
+    monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    monkeypatch.setenv("API_DATABASE_URL", "postgresql://user:secret@db.example:5432/app")
+    monkeypatch.setenv("SUPABASE_URL", url)
+
+    with pytest.raises(ValidationError, match="supabase_url"):
+        load_api_settings()
+
+
+@both_processes
+def test_the_publishable_key_is_refused_without_revealing_it(
+    monkeypatch: pytest.MonkeyPatch, load: Callable[[], object], variable: str
+) -> None:
+    monkeypatch.setenv(variable, "postgresql://user:secret@db.example:5432/app")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "sb_publishable_example")
+
+    with pytest.raises(ValidationError, match="supabase_secret_key") as error:
+        load()
+
+    assert "sb_publishable_example" not in str(error.value)

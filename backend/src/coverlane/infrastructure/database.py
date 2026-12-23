@@ -38,13 +38,27 @@ def create_pool(database_url: str, *, max_size: int) -> ConnectionPool:
 
 @contextmanager
 def organization_transaction(
-    pool: ConnectionPool, organization_id: UUID
+    pool: ConnectionPool, organization_id: UUID, *, is_snapshot: bool = False
 ) -> Generator[psycopg.Connection]:
-    """Run one transaction that can only see and change this organization's rows."""
+    """Run one transaction that can only see and change this organization's rows.
+
+    In a snapshot, every query sees the same moment. Otherwise each one sees the newest rows.
+    """
     with pool.connection() as connection:
+        if is_snapshot:
+            # Postgres accepts this only before the transaction's first query.
+            connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
         connection.execute(
             "SELECT set_config('app.organization_id', %s, true)", [str(organization_id)]
         )
+        yield connection
+
+
+@contextmanager
+def user_transaction(pool: ConnectionPool, user_id: UUID) -> Generator[psycopg.Connection]:
+    """Run one transaction that can only see which organization this user belongs to."""
+    with pool.connection() as connection:
+        connection.execute("SELECT set_config('app.user_id', %s, true)", [str(user_id)])
         yield connection
 
 
