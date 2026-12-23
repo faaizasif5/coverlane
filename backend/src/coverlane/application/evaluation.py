@@ -5,7 +5,6 @@ import psycopg
 from coverlane.application.audit import SYSTEM, record_event
 from coverlane.application.fields import find_confirmed_fields
 from coverlane.application.jobs import ClaimedJob, require_lease
-from coverlane.domain.certificate import FieldName
 from coverlane.domain.rules import general_liability_in_force
 
 
@@ -14,13 +13,7 @@ def evaluate_certificate(connection: psycopg.Connection, job: ClaimedJob) -> boo
     require_lease(connection, job)
     fields = find_confirmed_fields(connection, job)
     assert fields is not None  # noqa: S101 - the workflow waits for them first
-    effective = fields[FieldName.GENERAL_LIABILITY_EFFECTIVE_DATE]
-    expires = fields[FieldName.GENERAL_LIABILITY_EXPIRY_DATE]
-    finding = general_liability_in_force(
-        effective if isinstance(effective, date) else None,
-        expires if isinstance(expires, date) else None,
-        _as_of(connection, job),
-    )
+    finding = general_liability_in_force(fields, _as_of(connection, job))
     saved = connection.execute(
         """
         INSERT INTO app.findings (organization_id, check_run_id, rule, outcome, reason)
