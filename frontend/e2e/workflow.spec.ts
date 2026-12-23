@@ -18,6 +18,7 @@ test("a new user has a certificate with an issue corrected", async ({
   await page.getByLabel("Company name").fill(COMPANY);
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("No vendors yet")).toBeVisible();
+  await changeRequirements(page);
   await page.getByRole("link", { name: "Add vendor" }).click();
   await page.getByLabel("Company name").fill(VENDOR);
   await page.getByLabel("Contact email").fill("office@example.com");
@@ -132,6 +133,27 @@ test("a forged return link signs nobody in and leads nowhere else", async ({
     await expect(page).toHaveURL(/\/sign-in$/);
   }
 });
+
+/** Leaves them as they were, because the recorded replies depend on them. */
+async function changeRequirements(page: Page) {
+  const limit = page.getByLabel("Auto liability limit");
+  await page.getByRole("link", { name: "Settings" }).click();
+  await saveLimit("2000000");
+
+  await page.getByRole("link", { name: "Coverlane" }).click();
+  await expect(page.getByText("No vendors yet")).toBeVisible();
+  await page.goBack();
+  await expect(limit).toHaveValue("$2,000,000");
+
+  await saveLimit("1000000");
+  await page.getByRole("link", { name: "Coverlane" }).click();
+
+  async function saveLimit(dollars: string) {
+    await limit.fill(dollars);
+    await page.getByRole("button", { name: "Save requirements" }).click();
+    await expect(page.getByText("Saved. New checks")).toBeVisible();
+  }
+}
 
 async function signUp(page: Page) {
   await page.goto("/sign-up");

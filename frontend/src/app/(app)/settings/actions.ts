@@ -67,10 +67,15 @@ export async function saveRequirements(
     additional_insured: typed.additionalInsured,
     based_on_version: version,
   });
-  if (result.status === "ok") return { ...shown(result.data), isSaved: true };
+  if (result.status === "ok") {
+    // Otherwise the browser's Back button shows the old ones.
+    refresh();
+    return { ...shown(result.data), isSaved: true };
+  }
   if (result.status === "refused" && result.code === "requirements_changed") {
     const current = await getRequirements();
     if (current.status === "ok") {
+      refresh();
       return {
         ...shown(current.data),
         error:
