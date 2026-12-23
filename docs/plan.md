@@ -42,6 +42,7 @@ Synthetic data, extraction with evidence, the rules engine, LLM-written email dr
 |---|---|---|
 | Done | `feat/extraction-trial` | Synthetic PDFs, PDF reading, evidence checks, Groq adapter, a measured trial and a model decision |
 | Done | `feat/certificate-extraction` | Extraction in the workflow, files read from a local folder, `extracted_fields`, a pause until a person confirms the fields, recorded responses for CI. PDFs are read with time and memory limits, because a small file can expand enormously. |
+| In progress | `feat/openrouter-trial` | Compares three paid models with the current one on synthetic certificates, for at most $1. The app keeps using Groq (ADR 11). |
 | Planned | `feat/requirement-rules` | Requirements stored per organization, all eight rules. Removes the `needs_review` outcome, which confirmed fields make unnecessary (ADR 9). |
 | Planned | `feat/drafts-and-evals` | LLM-written drafts, about 30 PDFs with a held-out set, one eval command, changelog. Tries to reduce what a person must correct, starting with the limits listed in ADR 9. |
 

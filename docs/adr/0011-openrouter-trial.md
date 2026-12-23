@@ -1,0 +1,30 @@
+# 11. Trial of paid models on OpenRouter
+
+Status: proposed, 2026-12-23
+
+## Context
+
+`gpt-oss-120b` on Groq missed our pass mark (ADR 9), and its free limit is about 59 certificates a day. We test whether a cheap paid model reads certificates clearly better. The rule below was written before any of them was called.
+
+| Model | Host | Dollars per million tokens, in / out |
+|---|---|---|
+| `openai/gpt-oss-120b` (baseline) | Groq | 0.33 / 0.71 |
+| `openai/gpt-6-luna` | OpenAI | 0.10 / 0.50 |
+| `anthropic/claude-haiku-5.5` | Google Vertex | 0.10 / 0.50 |
+| `deepseek/deepseek-v4.1-flash-1214` | Fireworks | 0.15 / 0.60 |
+
+- Each model is fixed to one host that OpenRouter lists as keeping no data and as supporting our JSON format (checked 2026-12-23).
+- Each reads 29 synthetic certificates three times. Ten of them are new, in two new layouts, and nothing was tuned on them.
+- The prompt, checks and scoring are the ones the app uses, with low reasoning effort. Temperature 0 is sent only to the hosts that accept it, which are those of `gpt-oss-120b` and DeepSeek.
+- The trial may spend at most $1.
+
+## Decision rule
+
+A model is worth switching to only if it does both:
+
+1. accepts no wrong value in any of its three runs
+2. gets at least 5 percentage points more fields correct than the baseline on the new certificates, averaged over the runs
+
+If several qualify, the most accurate wins, then the cheapest. If none does, we stay with Groq.
+
+Whatever the result, a person still confirms every certificate, and switching needs a change to the $0 budget in the spec.
