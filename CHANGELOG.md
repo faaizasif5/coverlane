@@ -9,6 +9,9 @@ Notable changes to Coverlane, one entry per release.
 - Sign-in with an emailed link or Google, which also creates an account. Both are off by default. Google sign-in is not yet proven with real credentials.
 - A page where a new user names their company, which creates their workspace
 - Settings for the company name and its requirements. Changed requirements apply to new checks only, and the vendor page says if two compared checks had different requirements.
+- "Try the demo", which opens a private workspace without an account and deletes it after 24 hours. Off by default.
+- Three sample certificates with saved and labeled LLM replies: an expired policy, its corrected certificate, and a PDF with hidden instructions
+- Limits: 5 uploads and 20 samples a day for each user and 3 retries for each check. If Groq's daily limit is used up, the check says so at once.
 
 ## v0.3.0 - 2026-12-23
 

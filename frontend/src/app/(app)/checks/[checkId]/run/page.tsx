@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { Loading } from "@/components/notice";
+import { SampleNote } from "@/components/sample-note";
 import { getRun } from "@/lib/api/checks";
 import { brand } from "@/lib/brand";
 import { formatDate } from "@/lib/dates";
@@ -44,6 +45,7 @@ async function Run({
           <p className="break-words text-muted-foreground">
             {run.vendor.name}, coverage on {formatDate(run.as_of)}
           </p>
+          {run.sample && <SampleNote />}
         </div>
       </div>
       <LiveRun loaded={run} />

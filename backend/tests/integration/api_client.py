@@ -8,14 +8,19 @@ from pydantic import SecretStr
 
 from coverlane.api.app import build_app
 from coverlane.api.caller import current_date
-from coverlane.application.storage import Storage
+from coverlane.application.storage import FileError, FileProblem, Storage
 from coverlane.settings import ApiSettings
 from tests.auth_server import AuthServer
 from tests.storage_server import SECRET_KEY
 
 
 def client_for(
-    database_url: str, auth_url: str, storage: Storage | None = None, *, today: date | None = None
+    database_url: str,
+    auth_url: str,
+    storage: Storage | None = None,
+    *,
+    today: date | None = None,
+    demo_enabled: bool = False,
 ) -> TestClient:
     """Tests that read the logs call this themselves, because pytest gives each fixture's setup
     another output than the test."""
@@ -23,6 +28,7 @@ def client_for(
         api_database_url=SecretStr(database_url),
         supabase_url=auth_url,
         supabase_secret_key=SecretStr(SECRET_KEY),
+        demo_enabled=demo_enabled,
     )
     app = build_app(settings)
     if storage:
@@ -34,3 +40,24 @@ def client_for(
 
 def signed_in(auth: AuthServer, user_id: UUID) -> dict[str, str]:
     return {"Authorization": f"Bearer {auth.token(user_id)}"}
+
+
+class MemoryStorage:
+    def __init__(self) -> None:
+        self.files: dict[str, bytes] = {}
+        self.broken: set[str] = set()
+
+    def save(self, path: str, data: bytes) -> None:
+        self._fail_if_broken("save")
+        self.files[path] = data
+
+    def read(self, path: str) -> bytes:
+        return self.files[path]
+
+    def delete(self, path: str) -> None:
+        self._fail_if_broken("delete")
+        del self.files[path]
+
+    def _fail_if_broken(self, operation: str) -> None:
+        if operation in self.broken:
+            raise FileError(FileProblem.UNAVAILABLE)

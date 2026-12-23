@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 
 import {
   addVendor,
+  type Sample,
+  startSample,
   updateVendor,
   uploadCertificate,
   type VendorDetails,
@@ -54,6 +56,17 @@ export async function upload(
   }
   refresh();
   return {};
+}
+
+export async function checkSample(
+  vendorId: string,
+  form: FormData,
+): Promise<ActionResult> {
+  // The API refuses anything that is not a sample.
+  const sample = String(form.get("sample")) as Sample;
+  const result = await startSample(vendorId, sample);
+  if (result.status !== "ok") return { error: explain(result) };
+  redirect(`/checks/${result.data.id}`);
 }
 
 function readDetails(form: FormData): VendorDetails {

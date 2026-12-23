@@ -34,6 +34,7 @@ from coverlane.application.fields import (
 )
 from coverlane.application.jobs import ClaimedJob, LeaseLostError
 from coverlane.application.llm import Llm
+from coverlane.application.samples import SavedReplies, is_sample
 
 _logger = structlog.get_logger(__name__)
 
@@ -139,12 +140,16 @@ def _draft_email(state: CheckState, runtime: Runtime[StepContext]) -> None:
     context = runtime.context
     with _step(context) as connection:
         brief = undrafted_brief(connection, context.job)
+        uses_saved_replies = is_sample(connection, context.job)
     if brief is None:
         return
+    llm, writer = (
+        (SavedReplies(), Writer.SAVED) if uses_saved_replies else (context.llm, Writer.LLM)
+    )
     # No transaction is open here, because the LLM can take many seconds.
     with _without_error_details():
         try:
-            email, writer = write_email(context.llm, brief), Writer.LLM
+            email = write_email(llm, brief)
         except CheckError as problem:
             # The findings are ready, so the check does not wait for an LLM to word them.
             _logger.warning("standard_email_used", reason=problem.reason)

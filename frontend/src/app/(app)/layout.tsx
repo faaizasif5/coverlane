@@ -6,6 +6,8 @@ import { BrandLink } from "@/components/brand-link";
 import { Button } from "@/components/ui/button";
 import { getOrganization } from "@/lib/api/organization";
 
+import { DemoBanner } from "./demo-banner";
+
 export default function SignedInLayout({ children }: { children: ReactNode }) {
   return (
     // A page can ask for more room, for example to show a document next to its fields.
@@ -28,6 +30,9 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+      <Suspense>
+        <DemoBanner />
+      </Suspense>
       <main className="mx-auto max-w-(--page-width) px-6 py-10">
         {children}
       </main>

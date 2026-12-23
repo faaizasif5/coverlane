@@ -49,6 +49,7 @@ console.log(`Sign in with ${SAMPLE_ACCOUNT.email} and ${SAMPLE_ACCOUNT.password}
 process.env.EMAIL_SIGN_IN_ENABLED = "true";
 process.env.PASSWORD_SIGN_IN_ENABLED = "true";
 process.env.SITE_URL = "http://localhost:3000";
+process.env.DEMO_ENABLED = "true";
 console.log(`Or use any email address. The links arrive at ${MAIL_URL}`);
 
 // It can read every file, so the web app does not get it (ADR 15).

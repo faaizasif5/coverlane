@@ -18,6 +18,7 @@ from coverlane.infrastructure.access_tokens import (
     AccessTokens,
     InvalidTokenError,
     KeysUnavailableError,
+    TokenUser,
 )
 from tests.auth_server import KEY_ID, AuthServer, auth_server
 
@@ -40,12 +41,21 @@ def tokens(auth: AuthServer) -> AccessTokens:
 
 
 def test_a_valid_token_names_its_user(auth: AuthServer, tokens: AccessTokens) -> None:
-    assert tokens.user_id(auth.token(USER)) == USER
+    assert tokens.user(auth.token(USER)) == TokenUser(USER, is_guest=False)
+
+
+@pytest.mark.parametrize(
+    ("claim", "is_guest"), [(True, True), (False, False), (None, False), ("true", False)]
+)
+def test_a_token_says_if_its_user_is_a_guest(
+    auth: AuthServer, tokens: AccessTokens, claim: object, is_guest: bool
+) -> None:
+    assert tokens.user(auth.token(USER, is_anonymous=claim)) == TokenUser(USER, is_guest)
 
 
 def test_the_keys_are_loaded_once_for_many_tokens(auth: AuthServer, tokens: AccessTokens) -> None:
     for _ in range(3):
-        tokens.user_id(auth.token(USER))
+        tokens.user(auth.token(USER))
 
     assert auth.key_requests == 1
 
@@ -53,7 +63,7 @@ def test_the_keys_are_loaded_once_for_many_tokens(auth: AuthServer, tokens: Acce
 def test_a_little_clock_difference_is_accepted(auth: AuthServer, tokens: AccessTokens) -> None:
     now = int(time.time())
 
-    assert tokens.user_id(auth.token(USER, iat=now + 5)) == USER
+    assert tokens.user(auth.token(USER, iat=now + 5)) == TokenUser(USER, is_guest=False)
 
 
 @pytest.mark.parametrize(
@@ -70,7 +80,7 @@ def test_wrong_or_missing_claims_are_refused(
     auth: AuthServer, tokens: AccessTokens, changes: dict[str, object]
 ) -> None:
     with pytest.raises(InvalidTokenError):
-        tokens.user_id(auth.token(USER, **changes))
+        tokens.user(auth.token(USER, **changes))
 
 
 def test_a_token_signed_with_another_key_is_refused(auth: AuthServer, tokens: AccessTokens) -> None:
@@ -82,7 +92,7 @@ def test_a_token_signed_with_another_key_is_refused(auth: AuthServer, tokens: Ac
     )
 
     with pytest.raises(InvalidTokenError):
-        tokens.user_id(forged)
+        tokens.user(forged)
 
 
 def test_an_unknown_key_is_refused(auth: AuthServer, tokens: AccessTokens) -> None:
@@ -91,7 +101,7 @@ def test_an_unknown_key_is_refused(auth: AuthServer, tokens: AccessTokens) -> No
     )
 
     with pytest.raises(InvalidTokenError):
-        tokens.user_id(token)
+        tokens.user(token)
 
 
 class Clock:
@@ -114,7 +124,7 @@ def test_tokens_with_unknown_keys_cannot_flood_supabase(
 ) -> None:
     for _ in range(5):
         with pytest.raises(InvalidTokenError):
-            tokens.user_id(auth.token(USER, key_id="other"))
+            tokens.user(auth.token(USER, key_id="other"))
 
     assert auth.key_requests == 1
 
@@ -122,35 +132,35 @@ def test_tokens_with_unknown_keys_cannot_flood_supabase(
 def test_an_outage_neither_floods_supabase_nor_affects_known_keys(
     auth: AuthServer, tokens: AccessTokens, clock: Clock
 ) -> None:
-    tokens.user_id(auth.token(USER))
+    tokens.user(auth.token(USER))
     auth.status = 500
     clock.now += 60
 
     for _ in range(5):
         with pytest.raises(KeysUnavailableError):
-            tokens.user_id(auth.token(USER, key_id="other"))
+            tokens.user(auth.token(USER, key_id="other"))
 
     assert auth.key_requests == 2
-    assert tokens.user_id(auth.token(USER)) == USER
+    assert tokens.user(auth.token(USER)) == TokenUser(USER, is_guest=False)
 
 
 def test_known_keys_do_not_wait_while_the_keys_are_loading(
     auth: AuthServer, tokens: AccessTokens, clock: Clock
 ) -> None:
-    tokens.user_id(auth.token(USER))
+    tokens.user(auth.token(USER))
     clock.now += 60
     auth.answers.clear()
 
     def forged() -> None:
         with pytest.raises(InvalidTokenError):
-            tokens.user_id(auth.token(USER, key_id="other"))
+            tokens.user(auth.token(USER, key_id="other"))
 
     waiting = Thread(target=forged)
     waiting.start()
     while auth.key_requests < 2:
         time.sleep(0.01)
 
-    assert tokens.user_id(auth.token(USER)) == USER
+    assert tokens.user(auth.token(USER)) == TokenUser(USER, is_guest=False)
     assert waiting.is_alive(), "the keys must still be loading"
     auth.answers.set()
     waiting.join()
@@ -159,35 +169,35 @@ def test_known_keys_do_not_wait_while_the_keys_are_loading(
 def test_a_new_key_is_found_and_an_old_one_expires(
     auth: AuthServer, tokens: AccessTokens, clock: Clock
 ) -> None:
-    tokens.user_id(auth.token(USER))
+    tokens.user(auth.token(USER))
     auth.body = auth.public_keys("new")
 
     clock.now += 60
-    assert tokens.user_id(auth.token(USER, key_id="new")) == USER
+    assert tokens.user(auth.token(USER, key_id="new")) == TokenUser(USER, is_guest=False)
     with pytest.raises(InvalidTokenError):
-        tokens.user_id(auth.token(USER))
+        tokens.user(auth.token(USER))
 
 
 def test_keys_are_not_used_after_five_minutes(
     auth: AuthServer, tokens: AccessTokens, clock: Clock
 ) -> None:
-    tokens.user_id(auth.token(USER))
+    tokens.user(auth.token(USER))
     auth.status = 500
     clock.now += 301
 
     with pytest.raises(KeysUnavailableError):
-        tokens.user_id(auth.token(USER))
+        tokens.user(auth.token(USER))
 
     auth.status = 200
     clock.now += 5
-    assert tokens.user_id(auth.token(USER)) == USER
+    assert tokens.user(auth.token(USER)) == TokenUser(USER, is_guest=False)
 
 
 def test_a_token_without_a_signature_is_refused(auth: AuthServer, tokens: AccessTokens) -> None:
     token = jwt.encode(auth.claims(USER), "", algorithm="none", headers={"kid": KEY_ID})
 
     with pytest.raises(InvalidTokenError):
-        tokens.user_id(token)
+        tokens.user(token)
 
 
 def test_the_public_key_cannot_be_used_as_a_shared_secret(
@@ -204,13 +214,13 @@ def test_the_public_key_cannot_be_used_as_a_shared_secret(
     token = ".".join([*parts, encoded(signature)])
 
     with pytest.raises(InvalidTokenError):
-        tokens.user_id(token)
+        tokens.user(token)
 
 
 @pytest.mark.parametrize("token", ["", "abc", "a.b.c", "é.é.é"])
 def test_text_that_is_no_token_is_refused(tokens: AccessTokens, token: str) -> None:
     with pytest.raises(InvalidTokenError):
-        tokens.user_id(token)
+        tokens.user(token)
 
 
 @pytest.mark.parametrize(
@@ -223,19 +233,19 @@ def test_unusable_keys_are_not_the_tokens_fault(
     auth.status, auth.body = status, body
 
     with pytest.raises(KeysUnavailableError):
-        tokens.user_id(auth.token(USER))
+        tokens.user(auth.token(USER))
 
 
 def test_an_unreachable_server_is_not_the_tokens_fault(auth: AuthServer) -> None:
     with pytest.raises(KeysUnavailableError):
-        AccessTokens("http://127.0.0.1:9").user_id(auth.token(USER))
+        AccessTokens("http://127.0.0.1:9").user(auth.token(USER))
 
 
 def test_errors_never_hold_the_token(auth: AuthServer, tokens: AccessTokens) -> None:
     token = auth.token(USER, aud="anon")
 
     with pytest.raises(InvalidTokenError) as error:
-        tokens.user_id(token)
+        tokens.user(token)
 
     assert str(error.value) == ""
     assert error.value.__suppress_context__

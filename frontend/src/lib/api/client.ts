@@ -22,7 +22,7 @@ interface Reply<Data> {
 
 /**
  * Calls the API as the signed-in user, or shows the sign-in page if there is none. Shows the
- * welcome page to a user without an organization.
+ * welcome page to a user without an organization, and says so if a guest's demo has ended.
  * The name is only for the logs.
  */
 export async function callApi<Data>(
@@ -66,6 +66,7 @@ export async function callApi<Data>(
   }
   // A new user has to name their company before anything else works.
   if (error?.code === "no_organization") redirect("/welcome");
+  if (error?.code === "demo_ended") redirect("/demo-ended");
   if (response.status < 500 && error?.code) {
     return { status: "refused", code: error.code };
   }

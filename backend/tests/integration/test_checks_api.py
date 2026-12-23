@@ -25,7 +25,8 @@ def add_failed_run(admin: psycopg.Connection, tenant: Tenant, reason: str | None
 
 
 @pytest.mark.parametrize(
-    "reason", [None, "rate_limited", "unavailable", "storage_unavailable", "rejected"]
+    "reason",
+    [None, "rate_limited", "quota_used_up", "unavailable", "storage_unavailable", "rejected"],
 )
 def test_a_failed_check_can_be_tried_again(
     admin: psycopg.Connection,
@@ -96,6 +97,20 @@ def test_only_a_failed_check_can_be_tried_again(
 
     assert (response.status_code, response.json()["code"]) == (409, "cannot_retry")
     assert (run_status(admin, run_id), job_statuses(admin, run_id)) == (status, [])
+
+
+def test_a_check_can_be_tried_again_three_times(
+    admin: psycopg.Connection, client: TestClient, headers: dict[str, str], tenant: Tenant
+) -> None:
+    run_id = add_failed_run(admin, tenant, "invalid_reply")
+
+    def retry() -> int:
+        admin.execute("UPDATE app.check_runs SET status = 'failed' WHERE id = %s", [run_id])
+        admin.execute("UPDATE app.jobs SET status = 'failed' WHERE check_run_id = %s", [run_id])
+        return client.post(f"/checks/{run_id}/retry", headers=headers).status_code
+
+    assert [retry() for _ in range(4)] == [204, 204, 204, 409]
+    assert not client.get(f"/checks/{run_id}", headers=headers).json()["can_retry"]
 
 
 def test_two_people_trying_again_at_once_start_one_job(

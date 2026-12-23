@@ -24,6 +24,7 @@ class FakeGroq(ThreadingHTTPServer):
         self.requests: list[dict[str, Any]] = []
         self.delay_seconds = 0.0
         self.content_type = "application/json"
+        self.retry_after: str | None = None
 
     @property
     def url(self) -> str:
@@ -43,6 +44,8 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_response(status)
             self.send_header("Content-Type", self.server.content_type)
             self.send_header("Content-Length", str(len(data)))
+            if self.server.retry_after is not None:
+                self.send_header("Retry-After", self.server.retry_after)
             self.end_headers()
             self.wfile.write(data)
         except ConnectionError:
@@ -154,6 +157,31 @@ def test_failures_are_reported_without_the_document_or_key(
     output = capsys.readouterr()
     assert "Secret Name" not in output.out + output.err
     assert KEY not in output.out + output.err
+
+
+@pytest.mark.parametrize(
+    ("retry_after", "problem"),
+    [
+        ("7", LlmProblem.RATE_LIMITED),
+        ("600", LlmProblem.RATE_LIMITED),
+        ("601", LlmProblem.QUOTA_USED_UP),
+        ("28800.5", LlmProblem.QUOTA_USED_UP),
+        ("soon", LlmProblem.RATE_LIMITED),
+        ("nan", LlmProblem.RATE_LIMITED),
+        (None, LlmProblem.RATE_LIMITED),
+    ],
+)
+def test_a_long_wait_means_the_daily_limit_is_used_up(
+    groq: FakeGroq, llm: GroqLlm, retry_after: str | None, problem: LlmProblem
+) -> None:
+    groq.retry_after = retry_after
+    groq.replies = [(429, ERROR)]
+
+    with pytest.raises(LlmError) as caught:
+        llm.complete(REQUEST)
+
+    assert caught.value.problem is problem
+    assert caught.value.can_retry is (problem is LlmProblem.RATE_LIMITED)
 
 
 def test_a_web_page_instead_of_a_reply_is_unavailable(groq: FakeGroq, llm: GroqLlm) -> None:

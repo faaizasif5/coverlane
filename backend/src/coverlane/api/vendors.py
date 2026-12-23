@@ -8,7 +8,14 @@ import psycopg
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from coverlane.api.caller import CertificateStorage, CurrentOrganization, CurrentUser, Pool, Today
+from coverlane.api.caller import (
+    CertificateStorage,
+    CurrentOrganization,
+    CurrentUser,
+    Pool,
+    Today,
+    UserWithAccount,
+)
 from coverlane.api.checks import CheckResponse
 from coverlane.api.errors import SIGNED_IN_ERRORS, error_responses
 from coverlane.api.texts import EmailAddress, Name
@@ -19,7 +26,9 @@ from coverlane.application.checks import (
     latest_checks,
     start_check,
 )
+from coverlane.application.limits import require_sample_left, require_upload_left
 from coverlane.application.results import CheckInHistory, latest_results, vendor_history
+from coverlane.application.samples import SAMPLE_DATE, Sample, sample_pdf
 from coverlane.application.storage import FileError
 from coverlane.application.vendors import (
     Vendor,
@@ -58,12 +67,18 @@ class ResultResponse(BaseModel):
     standing: Standing
     # Why, in sentences. Empty if no issues were found.
     reasons: list[str]
+    # Set if it is about a sample and not about the vendor's own certificate.
+    sample: Sample | None
 
 
 class ListedVendor(VendorResponse):
     latest_check: CheckResponse | None
     # From an earlier check if the latest one has no result yet.
     latest_result: ResultResponse | None
+
+
+class SampleChoice(BaseModel):
+    sample: Sample
 
 
 class VendorListResponse(BaseModel):
@@ -201,13 +216,16 @@ def put_vendor(
     operation_id="uploadCertificate",
     status_code=status.HTTP_201_CREATED,
     responses=error_responses(
-        status.HTTP_404_NOT_FOUND, status.HTTP_409_CONFLICT, status.HTTP_413_CONTENT_TOO_LARGE
+        status.HTTP_404_NOT_FOUND,
+        status.HTTP_409_CONFLICT,
+        status.HTTP_413_CONTENT_TOO_LARGE,
+        status.HTTP_429_TOO_MANY_REQUESTS,
     ),
     openapi_extra=UPLOAD_SCHEMA,
 )
 def post_certificate(
     organization_id: CurrentOrganization,
-    user_id: CurrentUser,
+    user_id: UserWithAccount,
     pool: Pool,
     storage: CertificateStorage,
     today: Today,
@@ -219,14 +237,15 @@ def post_certificate(
     """Save a certificate and start checking it against the requirements on a date."""
     with organization_transaction(pool, organization_id) as connection:
         get_vendor(connection, organization_id, vendor_id)
+        # Checked again below. Here, a refused file is not even stored.
+        require_upload_left(connection, organization_id, user_id)
 
     # The storage key can reach every organization's files, so nothing here is from the caller.
     path = f"{organization_id}/{uuid4()}.pdf"
     storage.save(path, data)
     try:
         with organization_transaction(pool, organization_id) as connection:
-            # The dashboard shows this one too, even if nobody has decided on its email yet.
-            earlier = latest_results(connection, organization_id, today, vendor_id).get(vendor_id)
+            require_upload_left(connection, organization_id, user_id)
             check_run_id = start_check(
                 connection,
                 organization_id,
@@ -236,7 +255,9 @@ def post_certificate(
                     sha256=hashlib.sha256(data).hexdigest(),
                     as_of=as_of,
                     actor=str(user_id),
-                    previous_run_id=earlier.check_id if earlier else None,
+                    previous_run_id=_previous_run(
+                        connection, organization_id, vendor_id, today, is_sample=False
+                    ),
                 ),
             )
             check = get_check(connection, organization_id, check_run_id)
@@ -248,3 +269,56 @@ def post_certificate(
             storage.delete(path)
         raise
     return CheckResponse.model_validate(check)
+
+
+@router.post(
+    "/{vendor_id}/samples",
+    operation_id="checkSample",
+    status_code=status.HTTP_201_CREATED,
+    responses=error_responses(
+        status.HTTP_404_NOT_FOUND, status.HTTP_409_CONFLICT, status.HTTP_429_TOO_MANY_REQUESTS
+    ),
+)
+def post_sample(
+    organization_id: CurrentOrganization,
+    user_id: CurrentUser,
+    pool: Pool,
+    today: Today,
+    vendor_id: UUID,
+    choice: SampleChoice,
+) -> CheckResponse:
+    """Start checking a sample certificate, always for the same date and without the LLM."""
+    with organization_transaction(pool, organization_id) as connection:
+        require_sample_left(connection, organization_id, user_id)
+        check_run_id = start_check(
+            connection,
+            organization_id,
+            NewCheck(
+                vendor_id=vendor_id,
+                storage_path=None,
+                sample=choice.sample,
+                sha256=hashlib.sha256(sample_pdf(choice.sample)).hexdigest(),
+                as_of=SAMPLE_DATE,
+                actor=str(user_id),
+                previous_run_id=_previous_run(
+                    connection, organization_id, vendor_id, today, is_sample=True
+                ),
+            ),
+        )
+        return CheckResponse.model_validate(get_check(connection, organization_id, check_run_id))
+
+
+def _previous_run(
+    connection: psycopg.Connection,
+    organization_id: UUID,
+    vendor_id: UUID,
+    today: date,
+    *,
+    is_sample: bool,
+) -> UUID | None:
+    """Return the check that this one follows. A sample never corrects a real certificate."""
+    # Even if nobody has decided on its email yet.
+    earlier = latest_results(
+        connection, organization_id, today, vendor_id, of_samples=is_sample
+    ).get(vendor_id)
+    return earlier.check_id if earlier else None

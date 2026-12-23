@@ -14,6 +14,7 @@ from coverlane.application.checks import CheckNotFoundError
 from coverlane.application.extraction import extract_fields
 from coverlane.application.jobs import ClaimedJob, enqueue_job, require_lease
 from coverlane.application.llm import Llm
+from coverlane.application.samples import Sample, SavedReplies, sample_pdf
 from coverlane.application.storage import FileError, FileProblem, Storage
 from coverlane.domain.certificate import (
     ExtractedField,
@@ -36,7 +37,10 @@ class InvalidFieldsError(Exception):
 
 @dataclass(frozen=True)
 class CertificateFile:
-    storage_path: str
+    """Either a file in storage or a sample, which is part of the app."""
+
+    storage_path: str | None
+    sample: Sample | None
     sha256: str
 
 
@@ -48,12 +52,18 @@ class CertificateReader:
 
     def read(self, file: CertificateFile) -> dict[FieldName, ExtractedField]:
         """Return every field, or raise CheckError."""
-        return extract_fields(self.llm, self.read_pdf(read_file(self.storage, file)))
+        llm = SavedReplies() if file.sample else self.llm
+        return extract_fields(llm, self.read_pdf(read_file(self.storage, file)))
 
 
 def read_file(storage: Storage, file: CertificateFile) -> bytes:
     """Return exactly the file that was uploaded, or raise FileError."""
-    data = storage.read(file.storage_path)
+    if file.sample:
+        data = sample_pdf(file.sample)
+    elif file.storage_path:
+        data = storage.read(file.storage_path)
+    else:
+        raise FileError(FileProblem.MISSING)
     if hashlib.sha256(data).hexdigest() != file.sha256:
         raise FileError(FileProblem.CHANGED)
     return data
@@ -65,7 +75,7 @@ def find_certificate(
     with connection.cursor(row_factory=class_row(CertificateFile)) as cursor:
         file = cursor.execute(
             """
-            SELECT certificate.storage_path, certificate.sha256
+            SELECT certificate.storage_path, certificate.sample, certificate.sha256
             FROM app.check_runs AS run
             JOIN app.certificates AS certificate
               ON certificate.organization_id = run.organization_id
@@ -84,7 +94,7 @@ def unread_certificate(connection: psycopg.Connection, job: ClaimedJob) -> Certi
     with connection.cursor(row_factory=class_row(CertificateFile)) as cursor:
         return cursor.execute(
             """
-            SELECT certificate.storage_path, certificate.sha256
+            SELECT certificate.storage_path, certificate.sample, certificate.sha256
             FROM app.check_runs AS run
             JOIN app.certificates AS certificate
               ON certificate.organization_id = run.organization_id

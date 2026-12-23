@@ -56,7 +56,8 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
           required
         />
         <p id="certificate-hint" className="text-sm text-muted-foreground">
-          Up to 4 MB. This is a demo, so please don’t upload real certificates.
+          Up to 4 MB, and 5 files a day. This is a demo, so please don’t upload
+          real certificates.
         </p>
       </div>
       <div className="space-y-2">

@@ -11,11 +11,11 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg_pool import ConnectionPool
 
-from coverlane.api.errors import NoOrganizationError
-from coverlane.application.members import find_organization
+from coverlane.api.errors import DemoEndedError, NoOrganizationError, NotForGuestsError
+from coverlane.application.members import find_organization, has_ended
 from coverlane.application.storage import Storage
-from coverlane.infrastructure.access_tokens import AccessTokens, InvalidTokenError
-from coverlane.infrastructure.database import user_transaction
+from coverlane.infrastructure.access_tokens import AccessTokens, InvalidTokenError, TokenUser
+from coverlane.infrastructure.database import set_organization, user_transaction
 
 # Our own errors are used instead, so all responses look the same.
 _bearer = HTTPBearer(auto_error=False, description="A Supabase Auth access token")
@@ -43,23 +43,42 @@ Today = Annotated[date, Depends(current_date)]
 CertificateStorage = Annotated[Storage, Depends(_storage)]
 
 
-def _current_user(
+def _caller(
     access_tokens: Annotated[AccessTokens, Depends(_access_tokens)],
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
-) -> UUID:
+) -> TokenUser:
     if credentials is None:
         raise InvalidTokenError
-    return access_tokens.user_id(credentials.credentials)
+    return access_tokens.user(credentials.credentials)
+
+
+Caller = Annotated[TokenUser, Depends(_caller)]
+
+
+def _current_user(caller: Caller) -> UUID:
+    return caller.id
+
+
+def _user_with_account(caller: Caller) -> UUID:
+    if caller.is_guest:
+        raise NotForGuestsError
+    return caller.id
 
 
 CurrentUser = Annotated[UUID, Depends(_current_user)]
+# For what guests of the demo may not do.
+UserWithAccount = Annotated[UUID, Depends(_user_with_account)]
 
 
-def _current_organization(pool: Pool, user_id: CurrentUser) -> UUID:
-    with user_transaction(pool, user_id) as connection:
-        organization_id = find_organization(connection, user_id)
-    if organization_id is None:
-        raise NoOrganizationError
+def _current_organization(pool: Pool, caller: Caller) -> UUID:
+    with user_transaction(pool, caller.id) as connection:
+        organization_id = find_organization(connection, caller.id)
+        if organization_id is None:
+            # A guest's demo is deleted a while after it ends.
+            raise DemoEndedError if caller.is_guest else NoOrganizationError
+        set_organization(connection, organization_id)
+        if has_ended(connection, organization_id):
+            raise DemoEndedError
     return organization_id
 
 
