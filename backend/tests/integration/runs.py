@@ -26,10 +26,17 @@ def add_run(
     """Add a run. By default a person has already confirmed its fields."""
     row = admin.execute(
         """
-        INSERT INTO app.check_runs (organization_id, certificate_id, as_of, status)
-        VALUES (%s, %s, %s, %s) RETURNING id
+        INSERT INTO app.check_runs
+          (organization_id, certificate_id, requirement_set_id, as_of, status)
+        VALUES (%s, %s, %s, %s, %s) RETURNING id
         """,
-        [tenant.organization_id, tenant.certificate_id, as_of, status],
+        [
+            tenant.organization_id,
+            tenant.certificate_id,
+            tenant.requirement_set_id,
+            as_of,
+            status,
+        ],
     ).fetchone()
     assert row is not None
     if confirmed:

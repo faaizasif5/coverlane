@@ -56,8 +56,9 @@ def test_repeating_an_evaluation_returns_the_saved_result(
     run_id = add_queued_run(admin, tenant, IN_FORCE)
     admin.execute(
         """
-        INSERT INTO app.findings (organization_id, check_run_id, rule, outcome, reason)
-        VALUES (%s, %s, 'general_liability_in_force', 'issue', 'Saved by the old release')
+        INSERT INTO app.findings (organization_id, check_run_id, rule, outcome, reason, fields)
+        VALUES (%s, %s, 'general_liability_in_force', 'issue', 'Saved by the old release',
+                '{general_liability_expiry_date}')
         """,
         [tenant.organization_id, run_id],
     )

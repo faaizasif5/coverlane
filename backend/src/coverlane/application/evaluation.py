@@ -16,11 +16,18 @@ def evaluate_certificate(connection: psycopg.Connection, job: ClaimedJob) -> boo
     finding = general_liability_in_force(fields, _as_of(connection, job))
     saved = connection.execute(
         """
-        INSERT INTO app.findings (organization_id, check_run_id, rule, outcome, reason)
-        VALUES (%s, %s, %s, %s, %s)
+        INSERT INTO app.findings (organization_id, check_run_id, rule, outcome, reason, fields)
+        VALUES (%s, %s, %s, %s, %s, %s)
         ON CONFLICT (organization_id, check_run_id, rule) DO NOTHING
         """,
-        [job.organization_id, job.check_run_id, finding.rule, finding.outcome, finding.reason],
+        [
+            job.organization_id,
+            job.check_run_id,
+            finding.rule,
+            finding.outcome,
+            finding.reason,
+            list(finding.fields),
+        ],
     )
     if saved.rowcount > 0:
         record_event(

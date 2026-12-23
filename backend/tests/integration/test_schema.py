@@ -9,6 +9,7 @@ WORKER = "coverlane_worker"
 TABLE_GRANTS = {
     (API, "organizations", "SELECT"),
     (API, "vendors", "SELECT"),
+    (API, "requirement_sets", "SELECT"),
     (API, "certificates", "SELECT"),
     (API, "certificates", "INSERT"),
     (API, "check_runs", "SELECT"),
@@ -22,7 +23,9 @@ TABLE_GRANTS = {
     (API, "inbox_messages", "SELECT"),
     (API, "audit_events", "INSERT"),
     (API, "jobs", "INSERT"),
+    (WORKER, "organizations", "SELECT"),
     (WORKER, "vendors", "SELECT"),
+    (WORKER, "requirement_sets", "SELECT"),
     (WORKER, "certificates", "SELECT"),
     (WORKER, "check_runs", "SELECT"),
     (WORKER, "extracted_fields", "SELECT"),
