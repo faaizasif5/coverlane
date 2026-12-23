@@ -26,6 +26,7 @@ TABLE_GRANTS = {
     (API, "approvals", "INSERT"),
     (API, "outbox_emails", "SELECT"),
     (API, "inbox_messages", "SELECT"),
+    (API, "audit_events", "SELECT"),
     (API, "audit_events", "INSERT"),
     (API, "jobs", "INSERT"),
     (WORKER, "organizations", "SELECT"),
