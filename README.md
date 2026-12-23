@@ -18,7 +18,7 @@ pnpm dev
 
 This installs dependencies, starts Postgres, Supabase Auth and Supabase Storage, applies database migrations, and starts the API, the worker and the web app. The first run also downloads Python, Node and the Supabase images, so it takes several minutes.
 
-- Web app: <http://localhost:3000>. Enter any email address to create an account. Or choose "Use a password" for `sam@example.com` with `sample-password`, a sample account that exists only on your computer.
+- Web app: <http://localhost:3000>. "Try the demo" needs no account. To upload certificates, sign in: enter any email address to create an account. Or choose "Use a password" for `sam@example.com` with `sample-password`, a sample account that exists only on your computer.
 - Emails with sign-in links: <http://localhost:54324>. They never leave your computer.
 - API docs: <http://localhost:8000/docs>
 

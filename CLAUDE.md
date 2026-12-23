@@ -51,6 +51,8 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - **New pages need a signed-in user** unless `proxy.ts` lists them as public.
 - **Only `app.create_workspace` adds organizations and memberships** (ADR 18). The API's role must never get those grants.
 - **Every way to sign in is off by default,** and both the page and its action check the setting. Never let people choose a password before their address is confirmed (ADR 18). `/auth/callback` never takes a destination from the link.
+- **`app.delete_ended_demos` deletes from every table by name** (ADR 19). A new tenant table must be added to it, and it must only ever touch organizations that have an end.
+- **A sample never calls the LLM** (ADR 19). Code that reads certificates or writes emails for a sample must use `SavedReplies`.
 - **`logging.serverFunctions` stays off in `next.config.ts`.** `next dev` would otherwise print passwords.
 - **Every write made for a job calls `require_lease()` first,** in the same transaction. Otherwise a worker that lost its lease could overwrite newer work.
 - **A workflow node can run more than once.** Keep each side effect in its own node with an idempotency key (ADRs 3 and 5).
@@ -71,5 +73,5 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - The shadcn CLI fails under pnpm (seen with 4.24). Copy component source from its registry: `https://ui.shadcn.com/r/styles/new-york-v4/<name>.json`.
 - Git hooks block commits and pushes to `main` and `dev`. Do not bypass them with `--no-verify`.
 - Tests replace the current date through `current_date` in `api/caller.py`. The sample certificates expire in 2027, so never let a test depend on the real one.
-- If the extraction prompt or PDF text changes, tests fail with `NoRecordingError`. `tests/integration/recorded.py` explains how to record replies again.
+- If the extraction prompt or PDF text changes, tests fail with `NoRecordingError`. `tests/integration/recorded.py` explains how to record replies again. The samples then fail too, and `scripts/record_samples.py` records theirs.
 - `.env` is never read or printed. Add new settings to `.env.example` and `settings.py`.
