@@ -2,7 +2,13 @@ from datetime import date
 
 import pytest
 
-from coverlane.domain.certificate import FieldName, FieldValue, parse_value
+from coverlane.domain.certificate import (
+    FieldName,
+    FieldValue,
+    parse_value,
+    read_typed_value,
+    value_to_text,
+)
 
 
 @pytest.mark.parametrize(
@@ -40,3 +46,42 @@ def test_reads_a_value(field: FieldName, text: str, value: FieldValue) -> None:
 )
 def test_refuses_to_guess(field: FieldName, text: str) -> None:
     assert parse_value(field, text) is None
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        (FieldName.UMBRELLA_EXPIRY_DATE, date(2027, 6, 30)),
+        (FieldName.UMBRELLA_LIMIT, 0),
+        (FieldName.UMBRELLA_LIMIT, 5_000_000),
+        (FieldName.ADDITIONAL_INSURED, True),
+        (FieldName.ADDITIONAL_INSURED, False),
+        (FieldName.INSURED_NAME, "Señal & Søns, Inc."),
+    ],
+)
+def test_a_typed_value_is_read_as_it_was_written(field: FieldName, value: FieldValue) -> None:
+    assert read_typed_value(field, value_to_text(value)) == value
+
+
+@pytest.mark.parametrize(
+    ("field", "text"),
+    [
+        (FieldName.UMBRELLA_EXPIRY_DATE, "06/30/2027"),
+        (FieldName.UMBRELLA_EXPIRY_DATE, "2027-02-30"),
+        (FieldName.UMBRELLA_EXPIRY_DATE, "20270630"),
+        (FieldName.UMBRELLA_EXPIRY_DATE, "0202-06-30"),
+        (FieldName.UMBRELLA_LIMIT, "-1"),
+        (FieldName.UMBRELLA_LIMIT, "1,000"),
+        (FieldName.UMBRELLA_LIMIT, "10.5"),
+        (FieldName.UMBRELLA_LIMIT, "9" * 13),
+        (FieldName.UMBRELLA_LIMIT, "9" * 5000),
+        (FieldName.ADDITIONAL_INSURED, "maybe"),
+        (FieldName.INSURED_NAME, ""),
+        (FieldName.INSURED_NAME, "  "),
+        (FieldName.INSURED_NAME, "Two\nlines"),
+        (FieldName.INSURED_NAME, "\0"),
+        (FieldName.INSURED_NAME, "x" * 201),
+    ],
+)
+def test_a_typing_mistake_is_refused(field: FieldName, text: str) -> None:
+    assert read_typed_value(field, text) is None
