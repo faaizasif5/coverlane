@@ -8,7 +8,7 @@ import psycopg
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from coverlane.api.caller import CertificateStorage, CurrentOrganization, CurrentUser, Pool
+from coverlane.api.caller import CertificateStorage, CurrentOrganization, CurrentUser, Pool, Today
 from coverlane.api.checks import CheckResponse
 from coverlane.api.errors import SIGNED_IN_ERRORS, error_responses
 from coverlane.api.texts import EmailAddress, Name
@@ -19,8 +19,8 @@ from coverlane.application.checks import (
     latest_checks,
     latest_completed_check,
     start_check,
-    vendor_checks,
 )
+from coverlane.application.results import CheckInHistory, latest_results, vendor_history
 from coverlane.application.storage import FileError
 from coverlane.application.vendors import (
     Vendor,
@@ -29,6 +29,8 @@ from coverlane.application.vendors import (
     list_vendors,
     update_vendor,
 )
+from coverlane.domain.rules import Rule
+from coverlane.domain.standing import Standing
 from coverlane.infrastructure.database import organization_transaction
 
 router = APIRouter(prefix="/vendors", tags=["vendors"], responses=SIGNED_IN_ERRORS)
@@ -47,24 +49,64 @@ class VendorResponse(BaseModel):
     contact_email: str
 
 
+class ResultResponse(BaseModel):
+    """How the vendor stands today, from its newest check whose fields were confirmed."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    check_id: UUID
+    as_of: date
+    standing: Standing
+    # Why, in sentences. Empty if no issues were found.
+    reasons: list[str]
+
+
 class ListedVendor(VendorResponse):
     latest_check: CheckResponse | None
+    # From an earlier check if the latest one has no result yet.
+    latest_result: ResultResponse | None
 
 
 class VendorListResponse(BaseModel):
     vendors: list[ListedVendor]
 
 
+class IssueResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    rule: Rule
+    reason: str
+
+
+class ChangesResponse(BaseModel):
+    """Compared with the check whose certificate this one corrects."""
+
+    since_check_id: UUID
+    since_as_of: date
+    fixed: list[Rule]
+    still_open: list[Rule]
+    new: list[Rule]
+
+
+class CheckInHistoryResponse(CheckResponse):
+    # Null until a person has confirmed the fields and the rules have run.
+    issues: list[IssueResponse] | None
+    changes: ChangesResponse | None
+
+
 class VendorWithChecks(VendorResponse):
     # Newest first.
-    checks: list[CheckResponse]
+    checks: list[CheckInHistoryResponse]
 
 
 @router.get("", operation_id="listVendors")
-def get_vendors(organization_id: CurrentOrganization, pool: Pool) -> VendorListResponse:
+def get_vendors(
+    organization_id: CurrentOrganization, pool: Pool, today: Today
+) -> VendorListResponse:
     with organization_transaction(pool, organization_id) as connection:
         vendors = list_vendors(connection, organization_id)
         checks = latest_checks(connection, organization_id)
+        results = latest_results(connection, organization_id, today)
     return VendorListResponse(
         vendors=[
             ListedVendor(
@@ -73,6 +115,11 @@ def get_vendors(organization_id: CurrentOrganization, pool: Pool) -> VendorListR
                 contact_email=vendor.contact_email,
                 latest_check=(
                     CheckResponse.model_validate(checks[vendor.id]) if vendor.id in checks else None
+                ),
+                latest_result=(
+                    ResultResponse.model_validate(results[vendor.id])
+                    if vendor.id in results
+                    else None
                 ),
             )
             for vendor in vendors
@@ -99,12 +146,34 @@ def get_vendor_with_checks(
 ) -> VendorWithChecks:
     with organization_transaction(pool, organization_id) as connection:
         vendor = get_vendor(connection, organization_id, vendor_id)
-        checks = vendor_checks(connection, organization_id, vendor_id)
+        history = vendor_history(connection, organization_id, vendor_id)
     return VendorWithChecks(
         id=vendor.id,
         name=vendor.name,
         contact_email=vendor.contact_email,
-        checks=[CheckResponse.model_validate(check) for check in checks],
+        checks=[_check_in_history(item) for item in history],
+    )
+
+
+def _check_in_history(item: CheckInHistory) -> CheckInHistoryResponse:
+    changes = None
+    if item.changes:
+        since, change = item.changes.check, item.changes.changes
+        changes = ChangesResponse(
+            since_check_id=since.id,
+            since_as_of=since.as_of,
+            fixed=change.fixed,
+            still_open=change.still_open,
+            new=change.new,
+        )
+    return CheckInHistoryResponse(
+        **CheckResponse.model_validate(item.check).model_dump(),
+        issues=(
+            None
+            if item.issues is None
+            else [IssueResponse.model_validate(issue) for issue in item.issues]
+        ),
+        changes=changes,
     )
 
 

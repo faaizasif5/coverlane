@@ -86,7 +86,7 @@ def create_tenant(admin: psycopg.Connection, name: str) -> Tenant:
     insert(
         """
         INSERT INTO app.findings (organization_id, check_run_id, rule, outcome, reason, fields)
-        VALUES (%s, %s, 'example_rule', 'issue', 'Example reason', '{insured_name}') RETURNING id
+        VALUES (%s, %s, 'insured_name', 'issue', 'Example reason', '{insured_name}') RETURNING id
         """,
         organization_id,
         check_run_id,

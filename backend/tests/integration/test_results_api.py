@@ -1,0 +1,215 @@
+"""How vendors stand, and what a corrected certificate changed, through the API."""
+
+from collections.abc import Iterator
+from datetime import date
+from typing import Any
+from uuid import UUID
+
+import psycopg
+import pytest
+from api_client import client_for, signed_in
+from fastapi.testclient import TestClient
+from runs import EXPIRED, IN_FORCE, add_run
+from tenants import Tenant, create_tenant
+
+from coverlane.domain.rules import Rule
+from tests.auth_server import AuthServer
+
+TODAY = date(2027, 2, 1)
+
+
+@pytest.fixture
+def headers(auth: AuthServer, tenant: Tenant) -> dict[str, str]:
+    return signed_in(auth, tenant.user_id)
+
+
+@pytest.fixture
+def client(api_url: str, auth: AuthServer) -> Iterator[TestClient]:
+    with client_for(api_url, auth.url, today=TODAY) as client:
+        yield client
+
+
+@pytest.fixture
+def tenant(admin: psycopg.Connection) -> Tenant:
+    """An organization whose only vendor has no checks."""
+    tenant = create_tenant(admin, "Sample General Contractors Inc.")
+    admin.execute("TRUNCATE app.check_runs CASCADE")
+    return tenant
+
+
+def add_check(
+    admin: psycopg.Connection,
+    tenant: Tenant,
+    *issues: Rule,
+    as_of: date = IN_FORCE,
+    status: str = "completed",
+    follows: UUID | None = None,
+    has_result: bool = True,
+) -> UUID:
+    """Add a check that is newer than the others, with these rules as its issues."""
+    run_id = add_run(admin, tenant, as_of=as_of, status=status, confirmed=has_result)
+    admin.execute(
+        "UPDATE app.check_runs SET previous_run_id = %s, created_at = clock_timestamp()"
+        " WHERE id = %s",
+        [follows, run_id],
+    )
+    if has_result:
+        for rule in Rule:
+            admin.execute(
+                """
+                INSERT INTO app.findings
+                  (organization_id, check_run_id, rule, outcome, reason, fields)
+                VALUES (%s, %s, %s, %s, %s, '{insured_name}')
+                """,
+                [
+                    tenant.organization_id,
+                    run_id,
+                    rule,
+                    "issue" if rule in issues else "pass",
+                    f"About {rule}.",
+                ],
+            )
+    return run_id
+
+
+def listed_vendor(client: TestClient, headers: dict[str, str]) -> dict[str, Any]:
+    [vendor] = client.get("/vendors", headers=headers).json()["vendors"]
+    return vendor
+
+
+def history(client: TestClient, headers: dict[str, str], tenant: Tenant) -> list[dict[str, Any]]:
+    return client.get(f"/vendors/{tenant.vendor_id}", headers=headers).json()["checks"]
+
+
+def test_a_vendor_without_a_result_has_no_standing(
+    admin: psycopg.Connection, client: TestClient, headers: dict[str, str], tenant: Tenant
+) -> None:
+    assert listed_vendor(client, headers)["latest_result"] is None
+
+    add_check(admin, tenant, status="awaiting_confirmation", has_result=False)
+
+    vendor = listed_vendor(client, headers)
+    assert vendor["latest_result"] is None
+    assert vendor["latest_check"]["status"] == "awaiting_confirmation"
+
+
+def test_a_vendor_stands_as_its_newest_result(
+    admin: psycopg.Connection, client: TestClient, headers: dict[str, str], tenant: Tenant
+) -> None:
+    add_check(admin, tenant)
+    newest = add_check(admin, tenant, Rule.INSURED_NAME, Rule.ADDITIONAL_INSURED)
+
+    assert listed_vendor(client, headers)["latest_result"] == {
+        "check_id": str(newest),
+        "as_of": "2027-01-15",
+        "standing": "issues_found",
+        "reasons": ["About insured_name.", "About additional_insured."],
+    }
+
+
+@pytest.mark.parametrize("status", ["queued", "awaiting_confirmation", "failed"])
+def test_a_new_certificate_without_a_result_does_not_hide_known_issues(
+    admin: psycopg.Connection,
+    client: TestClient,
+    headers: dict[str, str],
+    tenant: Tenant,
+    status: str,
+) -> None:
+    known = add_check(admin, tenant, Rule.INSURED_NAME)
+    newer = add_check(admin, tenant, status=status, has_result=False)
+
+    vendor = listed_vendor(client, headers)
+
+    assert vendor["latest_result"]["check_id"] == str(known)
+    assert vendor["latest_result"]["standing"] == "issues_found"
+    assert (vendor["latest_check"]["id"], vendor["latest_check"]["status"]) == (str(newer), status)
+
+
+def test_a_result_counts_before_its_email_is_decided(
+    admin: psycopg.Connection, client: TestClient, headers: dict[str, str], tenant: Tenant
+) -> None:
+    add_check(admin, tenant)
+    newer = add_check(admin, tenant, Rule.INSURED_NAME, status="awaiting_approval")
+
+    result = listed_vendor(client, headers)["latest_result"]
+    assert (result["check_id"], result["standing"]) == (str(newer), "issues_found")
+
+
+@pytest.mark.parametrize(
+    ("today", "standing", "reasons"),
+    [
+        (date(2027, 5, 30), "no_issues_found", []),
+        (date(2027, 6, 1), "expiring_soon", ["General liability expires on 2027-06-30."]),
+        (
+            date(2027, 7, 1),
+            "issues_found",
+            ["General liability has expired since, on 2027-06-30."],
+        ),
+    ],
+)
+def test_standing_changes_as_time_passes(
+    admin: psycopg.Connection,
+    api_url: str,
+    auth: AuthServer,
+    headers: dict[str, str],
+    tenant: Tenant,
+    today: date,
+    standing: str,
+    reasons: list[str],
+) -> None:
+    add_check(admin, tenant)
+
+    with client_for(api_url, auth.url, today=today) as client:
+        result = listed_vendor(client, headers)["latest_result"]
+
+    assert (result["standing"], result["reasons"]) == (standing, reasons)
+
+
+def test_history_shows_issues_and_what_a_corrected_certificate_changed(
+    admin: psycopg.Connection, client: TestClient, headers: dict[str, str], tenant: Tenant
+) -> None:
+    first = add_check(
+        admin, tenant, Rule.GENERAL_LIABILITY_IN_FORCE, Rule.INSURED_NAME, as_of=EXPIRED
+    )
+    add_check(admin, tenant, Rule.INSURED_NAME, Rule.AUTO_LIABILITY, follows=first)
+    add_check(admin, tenant, status="queued", follows=first, has_result=False)
+
+    waiting, second, earliest = history(client, headers, tenant)
+
+    assert (waiting["issues"], waiting["changes"]) == (None, None)
+    assert second["issues"] == [
+        {"rule": "auto_liability", "reason": "About auto_liability."},
+        {"rule": "insured_name", "reason": "About insured_name."},
+    ]
+    assert second["changes"] == {
+        "since_check_id": str(first),
+        "since_as_of": EXPIRED.isoformat(),
+        "fixed": ["general_liability_in_force"],
+        "still_open": ["insured_name"],
+        "new": ["auto_liability"],
+    }
+    assert [issue["rule"] for issue in earliest["issues"]] == [
+        "general_liability_in_force",
+        "insured_name",
+    ]
+    assert earliest["changes"] is None
+
+
+def test_a_check_without_issues_has_an_empty_list(
+    admin: psycopg.Connection, client: TestClient, headers: dict[str, str], tenant: Tenant
+) -> None:
+    add_check(admin, tenant)
+
+    [check] = history(client, headers, tenant)
+    assert check["issues"] == []
+
+
+def test_another_organizations_results_are_not_mixed_in(
+    admin: psycopg.Connection, client: TestClient, headers: dict[str, str], tenant: Tenant
+) -> None:
+    add_check(admin, tenant)
+    theirs = create_tenant(admin, "Theirs")
+    add_check(admin, theirs, Rule.INSURED_NAME)
+
+    assert listed_vendor(client, headers)["latest_result"]["standing"] == "no_issues_found"
+    assert len(history(client, headers, tenant)) == 1

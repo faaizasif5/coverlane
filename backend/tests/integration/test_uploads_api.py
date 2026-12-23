@@ -118,7 +118,7 @@ def test_an_upload_saves_the_file_and_queues_its_check(
     ]
     assert storage.files[path] == PDF
     vendor = client.get(f"/vendors/{tenant.vendor_id}", headers=headers).json()
-    assert vendor["checks"][0] == check
+    assert vendor["checks"][0] == check | {"issues": None, "changes": None}
 
 
 def test_the_path_starts_with_the_organization_and_is_never_reused(

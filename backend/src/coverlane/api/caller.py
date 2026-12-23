@@ -3,6 +3,7 @@
 Endpoints never take an organization ID from the caller.
 """
 
+from datetime import UTC, date, datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -32,7 +33,13 @@ def _access_tokens(request: Request) -> AccessTokens:
     return request.app.state.access_tokens
 
 
+def current_date() -> date:
+    """Today in UTC. Tests replace it, because policies expire as time passes."""
+    return datetime.now(UTC).date()
+
+
 Pool = Annotated[ConnectionPool, Depends(_pool)]
+Today = Annotated[date, Depends(current_date)]
 CertificateStorage = Annotated[Storage, Depends(_storage)]
 
 

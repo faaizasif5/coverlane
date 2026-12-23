@@ -219,6 +219,58 @@ export interface components {
             /** Bottom */
             bottom: number;
         };
+        /**
+         * ChangesResponse
+         * @description Compared with the check whose certificate this one corrects.
+         */
+        ChangesResponse: {
+            /**
+             * Since Check Id
+             * Format: uuid
+             */
+            since_check_id: string;
+            /**
+             * Since As Of
+             * Format: date
+             */
+            since_as_of: string;
+            /** Fixed */
+            fixed: components["schemas"]["Rule"][];
+            /** Still Open */
+            still_open: components["schemas"]["Rule"][];
+            /** New */
+            new: components["schemas"]["Rule"][];
+        };
+        /** CheckInHistoryResponse */
+        CheckInHistoryResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "awaiting_confirmation" | "awaiting_approval" | "completed" | "failed";
+            /** Failure Reason */
+            failure_reason: string | null;
+            /** Can Retry */
+            can_retry: boolean;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Issues */
+            issues: components["schemas"]["IssueResponse"][] | null;
+            changes: components["schemas"]["ChangesResponse"] | null;
+        };
         /** CheckResponse */
         CheckResponse: {
             /**
@@ -349,6 +401,12 @@ export interface components {
              */
             status: "ok" | "unavailable";
         };
+        /** IssueResponse */
+        IssueResponse: {
+            rule: components["schemas"]["Rule"];
+            /** Reason */
+            reason: string;
+        };
         /** ListedVendor */
         ListedVendor: {
             /**
@@ -361,6 +419,7 @@ export interface components {
             /** Contact Email */
             contact_email: string;
             latest_check: components["schemas"]["CheckResponse"] | null;
+            latest_result: components["schemas"]["ResultResponse"] | null;
         };
         /** OrganizationResponse */
         OrganizationResponse: {
@@ -384,6 +443,25 @@ export interface components {
              * Format: uuid
              */
             email_draft_id: string;
+        };
+        /**
+         * ResultResponse
+         * @description How the vendor stands today, from its newest check whose fields were confirmed.
+         */
+        ResultResponse: {
+            /**
+             * Check Id
+             * Format: uuid
+             */
+            check_id: string;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            standing: components["schemas"]["Standing"];
+            /** Reasons */
+            reasons: string[];
         };
         /** ReviewResponse */
         ReviewResponse: {
@@ -426,6 +504,12 @@ export interface components {
          * @enum {string}
          */
         Rule: "general_liability_in_force" | "general_liability_each_occurrence" | "general_liability_aggregate" | "workers_compensation_in_force" | "auto_liability" | "insured_name" | "certificate_holder" | "additional_insured";
+        /**
+         * Standing
+         * @description In the order a person should look at them.
+         * @enum {string}
+         */
+        Standing: "issues_found" | "expiring_soon" | "no_issues_found";
         /** VendorDetails */
         VendorDetails: {
             /** Name */
@@ -462,7 +546,7 @@ export interface components {
             /** Contact Email */
             contact_email: string;
             /** Checks */
-            checks: components["schemas"]["CheckResponse"][];
+            checks: components["schemas"]["CheckInHistoryResponse"][];
         };
     };
     responses: never;

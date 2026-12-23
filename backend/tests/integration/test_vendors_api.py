@@ -40,7 +40,7 @@ def test_an_added_vendor_is_listed_by_name(
         "Lakeside Example Electric LLC",
         "Northwind Example Roofing LLC",
     ]
-    assert listed[0] == added.json() | {"latest_check": None}
+    assert listed[0] == added.json() | {"latest_check": None, "latest_result": None}
     assert listed[1]["latest_check"]["id"] == str(tenant.check_run_id)
 
 
@@ -66,7 +66,9 @@ def test_a_vendor_shows_its_checks_newest_first(
     assert (newest["status"], newest["failure_reason"]) == ("failed", "scanned")
     assert newest["as_of"] == "2027-02-01"
     [listed] = client.get("/vendors", headers=headers).json()["vendors"]
-    assert listed["latest_check"] == newest
+    assert listed["latest_check"] == {
+        name: value for name, value in newest.items() if name not in ("issues", "changes")
+    }
 
 
 def test_a_vendor_can_be_corrected(
