@@ -373,6 +373,7 @@ export interface components {
              */
             created_at: string;
             sample: components["schemas"]["Sample"] | null;
+            fault: components["schemas"]["Fault"] | null;
             /** Issues */
             issues: components["schemas"]["IssueResponse"][] | null;
             changes: components["schemas"]["ChangesResponse"] | null;
@@ -404,6 +405,7 @@ export interface components {
              */
             created_at: string;
             sample: components["schemas"]["Sample"] | null;
+            fault: components["schemas"]["Fault"] | null;
         };
         /** CheckedVendor */
         CheckedVendor: {
@@ -483,6 +485,11 @@ export interface components {
             /** Quote */
             quote: string;
         };
+        /**
+         * Fault
+         * @enum {string}
+         */
+        Fault: "pdf_timeout" | "damaged_reply" | "worker_crash" | "lost_email_reply";
         /**
          * FieldName
          * @enum {string}
@@ -644,6 +651,9 @@ export interface components {
              */
             created_at: string;
             sample: components["schemas"]["Sample"] | null;
+            fault: components["schemas"]["Fault"] | null;
+            /** Can Break */
+            can_break: boolean;
             vendor: components["schemas"]["CheckedVendor"];
             /** Fields */
             fields: components["schemas"]["FieldResponse"][];
@@ -686,6 +696,7 @@ export interface components {
              */
             created_at: string;
             sample: components["schemas"]["Sample"] | null;
+            fault: components["schemas"]["Fault"] | null;
             vendor: components["schemas"]["CheckedVendor"];
             /** Steps */
             steps: components["schemas"]["StepResponse"][];
@@ -693,6 +704,10 @@ export interface components {
             corrected_fields: number;
             /** Has Issues */
             has_issues: boolean | null;
+            /** Inbox Messages */
+            inbox_messages: number;
+            /** Can Break */
+            can_break: boolean;
         };
         /**
          * Sample
@@ -703,6 +718,7 @@ export interface components {
         /** SampleChoice */
         SampleChoice: {
             sample: components["schemas"]["Sample"];
+            fault?: components["schemas"]["Fault"] | null;
         };
         /**
          * Standing

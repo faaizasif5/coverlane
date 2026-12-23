@@ -6,6 +6,7 @@ import psycopg
 from psycopg.rows import class_row
 
 from coverlane.application.audit import SYSTEM, record_event
+from coverlane.application.faults import Fault
 from coverlane.application.jobs import ClaimedJob, enqueue_job, require_lease
 from coverlane.application.pdf import PdfProblem
 from coverlane.application.requirements import RequirementsNotFoundError
@@ -44,6 +45,8 @@ class NewCheck:
     # The run whose certificate this one corrects.
     previous_run_id: UUID | None = None
     sample: Sample | None = None
+    # Only for a sample.
+    fault: Fault | None = None
 
 
 def start_check(connection: psycopg.Connection, organization_id: UUID, check: NewCheck) -> UUID:
@@ -75,11 +78,19 @@ def start_check(connection: psycopg.Connection, organization_id: UUID, check: Ne
     run = connection.execute(
         """
         INSERT INTO app.check_runs
-          (id, organization_id, requirement_set_id, certificate_id, as_of, previous_run_id)
-        SELECT %s, organization_id, id, %s, %s, %s FROM app.requirement_sets
+          (id, organization_id, requirement_set_id, certificate_id, as_of, previous_run_id,
+           fault)
+        SELECT %s, organization_id, id, %s, %s, %s, %s FROM app.requirement_sets
         WHERE organization_id = %s ORDER BY version DESC LIMIT 1
         """,
-        [check_run_id, certificate_id, check.as_of, check.previous_run_id, organization_id],
+        [
+            check_run_id,
+            certificate_id,
+            check.as_of,
+            check.previous_run_id,
+            check.fault,
+            organization_id,
+        ],
     )
     if run.rowcount == 0:
         raise RequirementsNotFoundError
@@ -102,6 +113,8 @@ class Check:
     previous_run_id: UUID | None
     requirement_set_id: UUID
     sample: Sample | None
+    # How the visitor chose to break it (ADR 20).
+    fault: Fault | None
     retries: int
 
     @property
@@ -118,7 +131,8 @@ def get_check(connection: psycopg.Connection, organization_id: UUID, check_run_i
         check = cursor.execute(
             """
             SELECT run.id, certificate.vendor_id, run.status, run.failure_reason, run.as_of,
-                   run.created_at, run.previous_run_id, run.requirement_set_id, certificate.sample,
+                   run.created_at, run.previous_run_id, run.requirement_set_id, run.fault,
+                   certificate.sample,
                    (
                      SELECT count(*) FROM app.audit_events AS event
                      WHERE event.organization_id = run.organization_id
@@ -145,7 +159,8 @@ def vendor_checks(
         return cursor.execute(
             """
             SELECT run.id, certificate.vendor_id, run.status, run.failure_reason, run.as_of,
-                   run.created_at, run.previous_run_id, run.requirement_set_id, certificate.sample,
+                   run.created_at, run.previous_run_id, run.requirement_set_id, run.fault,
+                   certificate.sample,
                    (
                      SELECT count(*) FROM app.audit_events AS event
                      WHERE event.organization_id = run.organization_id
@@ -172,7 +187,8 @@ def latest_checks(connection: psycopg.Connection, organization_id: UUID) -> dict
             """
             SELECT DISTINCT ON (certificate.vendor_id)
                    run.id, certificate.vendor_id, run.status, run.failure_reason, run.as_of,
-                   run.created_at, run.previous_run_id, run.requirement_set_id, certificate.sample,
+                   run.created_at, run.previous_run_id, run.requirement_set_id, run.fault,
+                   certificate.sample,
                    (
                      SELECT count(*) FROM app.audit_events AS event
                      WHERE event.organization_id = run.organization_id

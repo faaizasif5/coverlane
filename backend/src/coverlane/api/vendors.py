@@ -9,6 +9,7 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from coverlane.api.caller import (
+    CanBreak,
     CertificateStorage,
     CurrentOrganization,
     CurrentUser,
@@ -17,7 +18,7 @@ from coverlane.api.caller import (
     UserWithAccount,
 )
 from coverlane.api.checks import CheckResponse
-from coverlane.api.errors import SIGNED_IN_ERRORS, error_responses
+from coverlane.api.errors import SIGNED_IN_ERRORS, BreakItOffError, error_responses
 from coverlane.api.texts import EmailAddress, Name
 from coverlane.api.uploads import UPLOAD_SCHEMA, UploadedPdf
 from coverlane.application.checks import (
@@ -26,6 +27,7 @@ from coverlane.application.checks import (
     latest_checks,
     start_check,
 )
+from coverlane.application.faults import Fault
 from coverlane.application.limits import require_sample_left, require_upload_left
 from coverlane.application.results import CheckInHistory, latest_results, vendor_history
 from coverlane.application.samples import SAMPLE_DATE, Sample, sample_pdf
@@ -79,6 +81,8 @@ class ListedVendor(VendorResponse):
 
 class SampleChoice(BaseModel):
     sample: Sample
+    # Breaks the check once, on purpose (ADR 20).
+    fault: Fault | None = None
 
 
 class VendorListResponse(BaseModel):
@@ -286,8 +290,11 @@ def post_sample(
     today: Today,
     vendor_id: UUID,
     choice: SampleChoice,
+    can_break: CanBreak,
 ) -> CheckResponse:
     """Start checking a sample certificate, always for the same date and without the LLM."""
+    if choice.fault and not can_break:
+        raise BreakItOffError
     with organization_transaction(pool, organization_id) as connection:
         require_sample_left(connection, organization_id, user_id)
         check_run_id = start_check(
@@ -297,6 +304,7 @@ def post_sample(
                 vendor_id=vendor_id,
                 storage_path=None,
                 sample=choice.sample,
+                fault=choice.fault,
                 sha256=hashlib.sha256(sample_pdf(choice.sample)).hexdigest(),
                 as_of=SAMPLE_DATE,
                 actor=str(user_id),

@@ -41,6 +41,10 @@ class DemoEndedError(Exception):
     """The guest's demo has ended, and may be deleted already."""
 
 
+class BreakItOffError(Exception):
+    """Checks cannot be broken on purpose here."""
+
+
 class DemoOffError(Exception):
     """The demo is not enabled in the settings."""
 
@@ -89,6 +93,11 @@ _ANSWERS: dict[type[Exception], tuple[int, str, str]] = {
     ),
     DemoEndedError: (status.HTTP_403_FORBIDDEN, "demo_ended", "This demo has ended."),
     DemoOffError: (status.HTTP_403_FORBIDDEN, "demo_off", "There is no demo here."),
+    BreakItOffError: (
+        status.HTTP_403_FORBIDDEN,
+        "break_it_off",
+        "Checks cannot be broken on purpose here.",
+    ),
     DemoFullError: (
         status.HTTP_409_CONFLICT,
         "demo_full",

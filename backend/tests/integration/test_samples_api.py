@@ -2,7 +2,6 @@
 
 import json
 from collections.abc import Iterator
-from functools import partial
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -13,35 +12,13 @@ from fastapi.testclient import TestClient
 from psycopg_pool import ConnectionPool
 from recorded import CERTIFICATES
 from runs import events, read, run_status
+from sample_checks import UNUSED, approve, confirm, sample_worker, start
 
-from coverlane.application.fields import CertificateReader
-from coverlane.application.llm import LlmReply, LlmRequest
-from coverlane.infrastructure.pdf_text import read_pdf
-from coverlane.worker.handler import run_check
 from coverlane.worker.runner import Worker
 from tests.auth_server import AuthServer
 
-
-class Unused:
-    """Stands in for the LLM and for Storage, neither of which a sample may use."""
-
-    def complete(self, request: LlmRequest) -> LlmReply:
-        pytest.fail("a sample called the LLM")
-
-    def save(self, path: str, data: bytes) -> None:
-        pytest.fail("a sample was saved to Storage")
-
-    def read(self, path: str) -> bytes:
-        pytest.fail("a sample was read from Storage")
-
-    def delete(self, path: str) -> None:
-        pytest.fail("a sample was deleted from Storage")
-
-
 # So that every table is emptied after each test.
 pytestmark = pytest.mark.usefixtures("admin")
-
-UNUSED = Unused()
 
 
 @pytest.fixture
@@ -58,28 +35,7 @@ def vendor_id(client: TestClient) -> str:
 
 @pytest.fixture
 def worker(worker_pool: ConnectionPool) -> Worker:
-    # Reads PDFs without a separate process, which test_pdf_process.py covers.
-    reader = CertificateReader(UNUSED, read_pdf, UNUSED)
-    return Worker(worker_pool, partial(run_check, reader, UNUSED))
-
-
-def start(client: TestClient, vendor_id: str, sample: str) -> str:
-    response = client.post(f"/vendors/{vendor_id}/samples", json={"sample": sample})
-    assert response.status_code == 201, response.text
-    return response.json()["id"]
-
-
-def confirm(client: TestClient, check_id: str, answers: dict[str, str | None]) -> None:
-    fields = client.get(f"/checks/{check_id}").json()["fields"]
-    values = {field["name"]: field["value"] for field in fields} | answers
-    response = client.post(
-        f"/checks/{check_id}/confirmation",
-        json={
-            "values": values,
-            "not_on_certificate": [name for name, value in values.items() if value is None],
-        },
-    )
-    assert response.status_code == 204, response.text
+    return sample_worker(worker_pool)
 
 
 def check_sample(
@@ -107,11 +63,7 @@ def test_an_expired_sample_leads_to_a_saved_email(
     assert email["written_by"] == "saved"
     assert "2026-02-28" in email["body"]
 
-    decision = {name: email[name] for name in ("recipient", "subject", "body")}
-    client.post(
-        f"/checks/{check['id']}/decision",
-        json=decision | {"decision": "approved", "email_draft_id": email["id"]},
-    )
+    approve(client, check["id"])
     assert worker.run_next_job()
     run_id = UUID(str(check["id"]))
     assert run_status(admin, run_id) == "completed"

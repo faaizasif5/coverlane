@@ -62,6 +62,8 @@ class StepContext:
     certificate_reader: CertificateReader
     llm: Llm
     email_sender: EmailSender
+    # Runs once the fields are saved, which is where a run can be made to crash (ADR 20).
+    after_reading: Callable[[], None] = lambda: None
 
 
 class StepFailedError(Exception):
@@ -117,6 +119,8 @@ def _extract_fields(state: CheckState, runtime: Runtime[StepContext]) -> None:
         fields = context.certificate_reader.read(file)
     with _step(context) as connection:
         save_fields(connection, context.job, fields)
+    with _without_error_details():
+        context.after_reading()
 
 
 def _await_confirmation(state: CheckState, runtime: Runtime[StepContext]) -> None:

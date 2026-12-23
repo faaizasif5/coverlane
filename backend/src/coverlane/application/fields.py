@@ -2,7 +2,7 @@
 
 import hashlib
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from uuid import UUID
 
 import psycopg
@@ -49,10 +49,12 @@ class CertificateReader:
     storage: Storage
     read_pdf: Callable[[bytes], Document]
     llm: Llm
+    # For samples, which never use the LLM.
+    saved_replies: Llm = field(default_factory=SavedReplies)
 
     def read(self, file: CertificateFile) -> dict[FieldName, ExtractedField]:
         """Return every field, or raise CheckError."""
-        llm = SavedReplies() if file.sample else self.llm
+        llm = self.saved_replies if file.sample else self.llm
         return extract_fields(llm, self.read_pdf(read_file(self.storage, file)))
 
 
