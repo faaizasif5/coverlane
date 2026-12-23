@@ -10,7 +10,7 @@ Checks subcontractors' insurance certificates and drafts follow-up emails for a 
 
 | Command | Purpose |
 |---|---|
-| `pnpm dev` | Start Postgres, apply migrations, and run the API, worker and web app. Needs Docker. |
+| `pnpm dev` | Start Postgres and Supabase Auth, apply migrations, create the sample account, and run the API, worker and web app. Needs Docker. |
 | `pnpm check` | Every check CI runs except secret scanning and API type drift. Needs Postgres running. |
 | `pnpm api:types` | Regenerate the web app's API types. Run after any API change and commit the result. |
 | `pnpm eval` | Measure extraction per field and email drafts with live Groq calls. Never tune anything on the held-out results. |
@@ -44,7 +44,10 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - **`pnpm dev` starts the worker as `coverlane-worker`, not `python -m`.** Under `watchfiles` on Windows, `python` resolves to one without our packages.
 - **The backend is synchronous** (ADR 1). Do not add async database code.
 - **The API and worker connect as separate restricted roles,** never as `postgres` or the Supabase service role, which can bypass row-level security (ADR 4).
-- **There is no API endpoint for checks until Phase 3.** Without a login, it would have to trust an organization ID from the caller.
+- **Endpoints get the organization from `CurrentOrganization`,** never from the caller (ADR 14).
+- **The browser calls only the Next.js server,** which sends the access token to the API (ADR 14).
+- **New pages need a signed-in user** unless `proxy.ts` lists them as public.
+- **`logging.serverFunctions` stays off in `next.config.ts`.** `next dev` would otherwise print passwords.
 - **Every write made for a job calls `require_lease()` first,** in the same transaction. Otherwise a worker that lost its lease could overwrite newer work.
 - **A workflow node can run more than once.** Keep each side effect in its own node with an idempotency key (ADRs 3 and 5).
 - **Workflow nodes use the database only inside `_step()`.** LangGraph saves the text of a node's error, which could contain customer data.
@@ -54,7 +57,7 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 
 ## Gotchas
 
-- `supabase db start` applies migrations only to a new database. `pnpm dev` also runs `supabase db push --include-seed` for existing ones.
+- `supabase db start` applies migrations only to a new database. A change to `supabase/config.jsonc` needs `pnpm exec supabase stop` first. `pnpm dev` also runs `supabase db push --include-seed` for existing ones.
 - Backend tests build their own `coverlane_test` database from the migrations, so a running worker cannot take their jobs. Two runs at once clash unless one sets a different `TEST_DATABASE`.
 - Starlette's test client uses `httpx2`, not `httpx`.
 - The shadcn CLI fails under pnpm (seen with 4.24). Copy component source from its registry: `https://ui.shadcn.com/r/styles/new-york-v4/<name>.json`.

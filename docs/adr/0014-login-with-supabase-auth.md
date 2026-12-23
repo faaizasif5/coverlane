@@ -30,4 +30,5 @@ Every endpoint must know which organization the caller belongs to. If the caller
 
 - An access token works until it expires, even after its user signs out.
 - `organization_members` has no foreign key to Supabase's `auth.users`, because databases that we build only from our migrations do not have it. Deleting a user must also delete the membership.
+- Supabase limits sign-in attempts per IP address, and it sees only the address of the Next.js server. Before deployment, all users must not share one limit.
 - Files and live updates also have to pass through the Next.js server, or need a decision of their own.
