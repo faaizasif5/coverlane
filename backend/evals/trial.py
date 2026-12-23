@@ -25,10 +25,11 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any, NamedTuple
 
+import httpx2
 from pydantic import ValidationError
 
 from coverlane.application.extraction import extract_fields
-from coverlane.application.llm import Llm, LlmError, LlmReply, LlmRequest
+from coverlane.application.llm import Llm, LlmError, LlmProblem, LlmReply, LlmRequest
 from coverlane.domain.certificate import ExtractedField, FieldName, FieldStatus
 from coverlane.infrastructure.groq_llm import GroqLlm
 from coverlane.infrastructure.pdf_text import read_pdf
@@ -37,10 +38,11 @@ from evals.certificates import CASES, DATA, Case
 from evals.openrouter_llm import (
     Budget,
     BudgetError,
+    KeyLimitError,
     OpenRouterLlm,
     OpenRouterSettings,
     PaidModel,
-    key_usage,
+    spent_by_key,
 )
 
 type Summary = dict[str, Any]
@@ -57,6 +59,7 @@ MAX_DOLLARS = 1.0
 RESULTS = Path(__file__).parent / "results"
 MIN_CORRECT = 0.9
 MIN_POINTS_BETTER = 5
+RUNS_TO_COMPARE = 3
 
 
 class Result(StrEnum):
@@ -98,17 +101,30 @@ def passes(results: Sequence[Result]) -> bool:
     return results.count(Result.CORRECT) / len(results) >= MIN_CORRECT
 
 
-def worth_switching(runs: Sequence[Summary], baseline: Sequence[Summary]) -> bool:
-    """The rule in ADR 11, written before any paid model was called."""
-    if len(runs) != len(baseline) or any(run["totals"].get("wrong_value") for run in runs):
+def worth_switching(runs: Sequence[Summary], baseline: Sequence[Summary]) -> bool | None:
+    """The rule in ADR 11, written before any paid model was called.
+
+    None means the trial is incomplete, so the rule cannot be applied.
+    """
+    if not _is_complete(runs) or not _is_complete(baseline):
+        return None
+    if any(run["totals"].get("wrong_value") for run in runs):
         return False
     # Whole numbers, because rounding could tip a result of exactly 5 points.
     correct, fields = _unseen(runs)
     baseline_correct, baseline_fields = _unseen(baseline)
-    if not fields or not baseline_fields:
-        return False
     better = correct * baseline_fields - baseline_correct * fields
     return better * 100 >= MIN_POINTS_BETTER * fields * baseline_fields
+
+
+def _is_complete(runs: Sequence[Summary]) -> bool:
+    # An outage is not the model's mistake, but an unusable reply is.
+    acceptable = (None, LlmProblem.INVALID_REPLY)
+    return len(runs) == RUNS_TO_COMPARE and all(
+        [item["certificate"] for item in run["certificates"]] == [case.name for case in CASES]
+        and all(item["error"] in acceptable for item in run["certificates"])
+        for run in runs
+    )
 
 
 def _unseen(runs: Sequence[Summary]) -> tuple[int, int]:
@@ -185,7 +201,7 @@ def main() -> None:
     options = Options(args.label, args.models, args.openrouter, args.runs, CASES[: args.first])
     RESULTS.mkdir(exist_ok=True)
     if options.openrouter:
-        _run_openrouter(options)
+        run_openrouter(options)
     else:
         _run_groq(options)
 
@@ -209,18 +225,21 @@ def _run_groq(options: Options) -> None:
             _print(summary)
 
 
-def _run_openrouter(options: Options) -> None:
+def run_openrouter(options: Options, transport: httpx2.BaseTransport | None = None) -> None:
     try:
         settings = OpenRouterSettings()  # pyright: ignore[reportCallIssue]
     except ValidationError:
         sys.exit("OPENROUTER_API_KEY is not set. Add it to .env, as .env.example explains.")
     api_key = settings.openrouter_api_key.get_secret_value()
-    budget = Budget(MAX_DOLLARS, spent=key_usage(api_key))
+    try:
+        budget = Budget(MAX_DOLLARS, spent_by_key(api_key, MAX_DOLLARS, transport=transport))
+    except KeyLimitError:
+        sys.exit(f"The key needs a credit limit of at most ${MAX_DOLLARS} that never resets.")
     models = [model for model in PAID_MODELS if model.name in (options.models or [model.name])]
 
     def run(job: tuple[PaidModel, int]) -> Summary:
         model, number = job
-        with OpenRouterLlm(api_key, model, budget) as llm:
+        with OpenRouterLlm(api_key, model, budget, transport=transport) as llm:
             summary = run_model(llm, model.name, options.cases)
         summary |= {"run": number, "dollars": llm.cost, "served_by": sorted(llm.served_by)}
         return _save(f"{options.label}-run{number}", summary)
@@ -240,8 +259,12 @@ def _run_openrouter(options: Options) -> None:
     }
     if baseline := runs.pop(PAID_MODELS[0].name, None):
         for name, candidate in runs.items():
-            verdict = "meets" if worth_switching(candidate, baseline) else "does not meet"
-            print(f"{name} {verdict} the rule for switching")
+            verdicts = {
+                True: "meets the rule for switching",
+                False: "does not meet the rule for switching",
+                None: "cannot be judged, because the trial is incomplete",
+            }
+            print(f"{name}: {verdicts[worth_switching(candidate, baseline)]}")
 
 
 def _save(label: str, summary: Summary) -> Summary:

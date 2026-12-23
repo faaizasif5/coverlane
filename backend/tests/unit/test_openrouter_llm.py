@@ -9,7 +9,14 @@ import httpx2
 import pytest
 
 from coverlane.application.llm import LlmError, LlmProblem, LlmReply, LlmRequest
-from evals.openrouter_llm import Budget, BudgetError, OpenRouterLlm, PaidModel, key_usage
+from evals.openrouter_llm import (
+    Budget,
+    BudgetError,
+    KeyLimitError,
+    OpenRouterLlm,
+    PaidModel,
+    spent_by_key,
+)
 
 KEY = "sk-or-example-key"
 REQUEST = LlmRequest("Read it.", "1| Secret Name Roofing", "certificate", {"type": "object"})
@@ -194,6 +201,9 @@ def test_stops_before_a_request_that_could_pass_the_limit(connect: Connect) -> N
         pytest.param(ok(completion(cost=None)), 0.008, 0.01, id="not reported"),
         pytest.param(httpx2.ReadTimeout("late"), 0.008, 0.01, id="timeout"),
         pytest.param(ok({"error": {"code": 502}}), 0.008, 0.01, id="error in a 200"),
+        # The host may have finished a reply that never reached us.
+        pytest.param(httpx2.Response(504, json=ERROR), 0.008, 0.01, id="gateway timeout"),
+        pytest.param(httpx2.Response(408, json=ERROR), 0.008, 0.01, id="request timeout"),
         pytest.param(httpx2.Response(429, json=ERROR), 0, 0, id="refused"),
     ],
 )
@@ -210,8 +220,23 @@ def test_counts_what_each_request_cost(
 
 
 def test_reads_what_the_key_has_already_spent() -> None:
-    server = FakeOpenRouter(ok({"data": {"usage": 0.25, "limit": 1}}))
+    server = FakeOpenRouter(ok({"data": {"usage": 0.25, "limit": 1, "limit_reset": None}}))
 
-    assert key_usage(KEY, transport=httpx2.MockTransport(server)) == 0.25
+    assert spent_by_key(KEY, 1, transport=httpx2.MockTransport(server)) == 0.25
 
     assert str(server.requests[0].url) == "https://openrouter.ai/api/v1/key"
+
+
+@pytest.mark.parametrize(
+    ("limit", "reset"),
+    [
+        pytest.param(None, None, id="no limit"),
+        pytest.param(5, None, id="too high"),
+        pytest.param(1, "monthly", id="resets"),
+    ],
+)
+def test_refuses_a_key_that_could_spend_more(limit: int | None, reset: str | None) -> None:
+    server = FakeOpenRouter(ok({"data": {"usage": 0, "limit": limit, "limit_reset": reset}}))
+
+    with pytest.raises(KeyLimitError):
+        spent_by_key(KEY, 1, transport=httpx2.MockTransport(server))

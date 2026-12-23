@@ -76,6 +76,21 @@ class _Completion(BaseModel):
     error: _Error | None = None
 
 
+class _Key(BaseModel):
+    usage: float
+    limit: float | None
+    # How often the limit starts again, if it does.
+    limit_reset: str | None
+
+
+class _KeyReply(BaseModel):
+    data: _Key
+
+
+class KeyLimitError(Exception):
+    """The key has no limit, or one that would allow more than the trial may spend."""
+
+
 class Budget:
     """Keeps all requests together under one limit, in dollars."""
 
@@ -139,9 +154,12 @@ class OpenRouterLlm:
         try:
             response = self._client.post("chat/completions", content=body)
             if response.status_code != 200:
-                # Refused requests are not charged.
-                cost = 0
-                raise _RequestError(_problem(response.status_code), _retry_after(response))
+                problem = _problem(response.status_code)
+                if problem is not LlmProblem.UNAVAILABLE:
+                    # Refused requests are not charged. After an outage or a timeout, the host may
+                    # still have written a reply.
+                    cost = 0
+                raise _RequestError(problem, _retry_after(response))
             completion = _Completion.model_validate_json(response.content)
             if completion.usage.cost is not None:
                 cost = completion.usage.cost
@@ -199,10 +217,20 @@ class OpenRouterLlm:
         self._client.close()
 
 
-def key_usage(api_key: str, *, transport: httpx2.BaseTransport | None = None) -> float:
-    """Return the dollars this key has spent so far, including in earlier trials."""
+def spent_by_key(
+    api_key: str, limit: float, *, transport: httpx2.BaseTransport | None = None
+) -> float:
+    """Return the dollars this key has spent so far, including in earlier trials.
+
+    Refuses a key that could spend more than the limit. Two trials at once do not know of each
+    other's spending, so the key's own limit is what stops them.
+    """
     with _client(api_key, transport) as client:
-        return float(client.get("key").raise_for_status().json()["data"]["usage"])
+        response = client.get("key").raise_for_status()
+    key = _KeyReply.model_validate_json(response.content).data
+    if key.limit is None or key.limit > limit or key.limit_reset:
+        raise KeyLimitError
+    return key.usage
 
 
 def _client(api_key: str, transport: httpx2.BaseTransport | None) -> httpx2.Client:

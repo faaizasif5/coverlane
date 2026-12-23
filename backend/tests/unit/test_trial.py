@@ -1,9 +1,21 @@
 from datetime import date
+from pathlib import Path
 
+import httpx2
 import pytest
 
 from coverlane.domain.certificate import ExtractedField, FieldStatus
-from evals.trial import Result, Summary, passes, score, worth_switching
+from evals import trial
+from evals.certificates import CASES
+from evals.trial import (
+    Options,
+    Result,
+    Summary,
+    passes,
+    run_openrouter,
+    score,
+    worth_switching,
+)
 
 EXPIRY = ExtractedField(FieldStatus.FOUND, date(2027, 6, 30))
 FIVE = ExtractedField(FieldStatus.FOUND, 5)
@@ -55,10 +67,19 @@ def run(correct: int, wrong_seen: int = 0, wrong_unseen: int = 0) -> Summary:
     unseen["needs_person"] = 100 - sum(unseen.values())
     totals = {**unseen, "wrong_value": wrong_seen + wrong_unseen}
     totals["correct"] += 100 - wrong_seen
-    return {"totals": totals, "totals_unseen": unseen}
+    certificates = [{"certificate": case.name, "error": None} for case in CASES]
+    return {"totals": totals, "totals_unseen": unseen, "certificates": certificates}
+
+
+def failed(error: str) -> Summary:
+    summary = run(97)
+    summary["certificates"][-1]["error"] = error
+    return summary
 
 
 BASELINE = [run(80), run(82), run(84)]
+GOOD = [run(97)] * 3
+NOTHING_READ: Summary = run(97) | {"certificates": []}
 
 
 @pytest.mark.parametrize(
@@ -69,14 +90,57 @@ BASELINE = [run(80), run(82), run(84)]
         pytest.param([run(87), run(87), run(86)], False, id="less than 5 points better"),
         pytest.param([run(97), run(97), run(97, wrong_unseen=1)], False, id="a wrong value"),
         pytest.param([run(97, wrong_seen=1), run(97), run(97)], False, id="wrong on an old one"),
-        pytest.param([run(97), run(97)], False, id="a run is missing"),
+        pytest.param([*GOOD[:2], failed("invalid_reply")], True, id="the model's own mistake"),
     ],
 )
 def test_the_rule_for_switching(runs: list[Summary], worth_it: bool) -> None:
     assert worth_switching(runs, BASELINE) is worth_it
 
 
-def test_a_trial_without_new_certificates_decides_nothing() -> None:
-    empty: Summary = {"totals": {"correct": 24}, "totals_unseen": {}}
+@pytest.mark.parametrize(
+    ("runs", "baseline"),
+    [
+        pytest.param(GOOD[:1], BASELINE[:1], id="one run each"),
+        pytest.param(GOOD[:2], BASELINE, id="a run is missing"),
+        pytest.param([NOTHING_READ] * 3, BASELINE, id="not every certificate"),
+        # An outage is not the model's mistake, and could hide a wrong value.
+        pytest.param([*GOOD[:2], failed("unavailable")], BASELINE, id="outage"),
+        pytest.param([*GOOD[:2], failed("rejected")], BASELINE, id="refused"),
+        pytest.param(GOOD, [*BASELINE[:2], failed("rate_limited")], id="baseline over the limit"),
+    ],
+)
+def test_no_verdict_from_an_incomplete_trial(runs: list[Summary], baseline: list[Summary]) -> None:
+    assert worth_switching(runs, baseline) is None
 
-    assert not worth_switching([empty], [empty])
+
+@pytest.fixture
+def paid_requests(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[httpx2.Request]:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-example-key")
+    monkeypatch.setattr(trial, "RESULTS", tmp_path)
+    return []
+
+
+@pytest.mark.parametrize(
+    ("spent", "most_requests"),
+    [
+        pytest.param(0.999, 0, id="nothing left"),
+        # Enough for each model alone, but not for all four.
+        pytest.param(0.99, 3, id="shared by all models"),
+    ],
+)
+def test_a_trial_never_passes_the_limit(
+    paid_requests: list[httpx2.Request], spent: float, most_requests: int
+) -> None:
+    def server(request: httpx2.Request) -> httpx2.Response:
+        if request.method == "GET":
+            key = {"usage": spent, "limit": 1, "limit_reset": None}
+            return httpx2.Response(200, json={"data": key})
+        paid_requests.append(request)
+        # No cost is reported, so each counts as the most it could be.
+        return httpx2.Response(200, json={})
+
+    options = Options("test", [], openrouter=True, runs=1, cases=CASES[:1])
+    with pytest.raises(SystemExit, match="Stopped"):
+        run_openrouter(options, transport=httpx2.MockTransport(server))
+
+    assert len(paid_requests) <= most_requests
