@@ -1,5 +1,7 @@
 "use client";
 
+// Some firewalls never answer. The check itself has no limit, because a person may be solving it.
+const LOAD_TIMEOUT_MS = 15_000;
 const SCRIPT_URL =
   "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 // Cloudflare's wide layout does not fit into less.
@@ -61,11 +63,19 @@ function loadTurnstile(): Promise<Turnstile | undefined> {
   return new Promise((resolve) => {
     const script = document.createElement("script");
     script.src = SCRIPT_URL;
-    script.onload = () => resolve(window.turnstile);
-    script.onerror = () => {
+    const giveUp = () => {
       // Lets the next attempt load it again.
       script.remove();
       resolve(undefined);
+    };
+    const timer = setTimeout(giveUp, LOAD_TIMEOUT_MS);
+    script.onload = () => {
+      clearTimeout(timer);
+      resolve(window.turnstile);
+    };
+    script.onerror = () => {
+      clearTimeout(timer);
+      giveUp();
     };
     document.head.append(script);
   });

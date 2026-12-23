@@ -21,7 +21,7 @@ Anyone can open a demo without an account. A script could open all 200 at once, 
 - Cloudflare Turnstile checks visitors before a new guest account. It is free, and shows something only if the visitor has to act.
 - The browser gets a token from Cloudflare. Our server passes it on, and **Supabase checks it** with the secret key. Neither the web app nor the API has that key.
 - `TURNSTILE_SITE_KEY` turns the check on in the web app. Supabase has its own switch, and both must match.
-- Cloudflare's script loads only when someone opens a demo.
+- Cloudflare's script loads only when someone opens a new demo. Our server decides that, so a visitor who already has a session needs no check.
 
 ## Alternatives
 

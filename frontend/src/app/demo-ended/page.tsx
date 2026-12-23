@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { CardPage } from "@/components/card-page";
 import { DemoButton } from "@/components/demo-button";
 import { brand } from "@/lib/brand";
-import { botCheckSiteKey, isDemoEnabled } from "@/lib/demo";
+import { isDemoEnabled } from "@/lib/demo";
 
 import { openNewDemo } from "./actions";
 
@@ -20,9 +20,7 @@ export default async function DemoEndedPage() {
         A demo lasts 24 hours. After that, it is deleted with everything in it.
       </p>
       {isDemoEnabled() && (
-        <DemoButton open={openNewDemo} siteKey={botCheckSiteKey()}>
-          Start a new demo
-        </DemoButton>
+        <DemoButton open={openNewDemo}>Start a new demo</DemoButton>
       )}
       <p className="text-sm">
         <Link

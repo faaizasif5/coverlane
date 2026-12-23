@@ -3,33 +3,29 @@
 import { redirect } from "next/navigation";
 
 import { createDemo } from "@/lib/api/organization";
-import { botCheckSiteKey, isDemoEnabled } from "@/lib/demo";
-import {
-  type ActionResult,
-  BOT_CHECK_FAILED,
-  explain,
-} from "@/lib/explain-problem";
+import { botCheckSiteKey, type DemoResult, isDemoEnabled } from "@/lib/demo";
+import { BOT_CHECK_FAILED, explain } from "@/lib/explain-problem";
 import { AuthUnavailableError } from "@/lib/supabase/client";
 import { createServerAuthClient, forgetSession } from "@/lib/supabase/server";
 
 /** Opens the demo, or goes on with whatever session the visitor already has. */
 export async function openDemo(
   botCheckToken: string | null,
-): Promise<ActionResult> {
+): Promise<DemoResult> {
   return open(botCheckToken, { keepsDemo: true });
 }
 
 /** Opens another demo for a guest whose earlier one has ended. */
 export async function openNewDemo(
   botCheckToken: string | null,
-): Promise<ActionResult> {
+): Promise<DemoResult> {
   return open(botCheckToken, { keepsDemo: false });
 }
 
 async function open(
   botCheckToken: unknown,
   { keepsDemo }: { keepsDemo: boolean },
-): Promise<ActionResult> {
+): Promise<DemoResult> {
   if (!isDemoEnabled()) return { error: UNAVAILABLE };
 
   const { auth, withinTimeLimit } = await createServerAuthClient();
@@ -42,9 +38,8 @@ async function open(
       // Supabase checks the token itself. The browser could send anything.
       const captchaToken =
         typeof botCheckToken === "string" ? botCheckToken : "";
-      if (botCheckSiteKey() && !captchaToken) {
-        return { error: BOT_CHECK_FAILED };
-      }
+      const siteKey = botCheckSiteKey();
+      if (siteKey && !captchaToken) return { siteKey };
       const { error } = await withinTimeLimit(
         auth.signInAnonymously(
           captchaToken ? { options: { captchaToken } } : undefined,

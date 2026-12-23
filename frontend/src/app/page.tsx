@@ -10,7 +10,8 @@ import { BrandLink } from "@/components/brand-link";
 import { DemoButton } from "@/components/demo-button";
 import { Button } from "@/components/ui/button";
 import { brand } from "@/lib/brand";
-import { botCheckSiteKey, isDemoEnabled } from "@/lib/demo";
+import { isBreakItEnabled, isDemoEnabled } from "@/lib/demo";
+import { isEmailLinkEnabled, isGoogleEnabled } from "@/lib/sign-in-options";
 
 import { CoverageTimeline } from "./coverage-timeline";
 import reviewScreen from "./review-screen.png";
@@ -63,9 +64,7 @@ export default async function HomePage() {
             <div className="space-y-3">
               {hasDemo && (
                 <>
-                  <DemoButton open={openDemo} siteKey={botCheckSiteKey()}>
-                    Try the demo
-                  </DemoButton>
+                  <DemoButton open={openDemo}>Try the demo</DemoButton>
                   <p className="text-sm text-muted-foreground">
                     No account needed. The certificates and companies in it are
                     made up.
@@ -113,19 +112,24 @@ export default async function HomePage() {
             What to expect
           </h2>
           <dl className="space-y-6 sm:col-span-2">
-            <Fact title="The demo uses saved AI replies">
-              They were recorded once from the real model. The checks, the
-              approval and the recovery run live. You can also break a check on
-              purpose and watch it recover.
-            </Fact>
+            {hasDemo && (
+              <Fact title="The demo uses saved AI replies">
+                They were recorded once from the real model. Everything else
+                runs live.
+                {isBreakItEnabled() &&
+                  " You can also break a check on purpose and watch it recover."}
+              </Fact>
+            )}
             <Fact title="No email leaves the app">
               Approved emails go to a test inbox that you see on the page.
             </Fact>
-            <Fact title="PDFs that you upload are read live">
-              Sign in to upload up to 5 a day. Please use made-up certificates.
-              It cannot read scans, and it has been tested only on simple
-              layouts.
-            </Fact>
+            {(isGoogleEnabled() || isEmailLinkEnabled()) && (
+              <Fact title="PDFs that you upload are read live">
+                Sign in to upload up to 5 a day. Please use made-up
+                certificates. It cannot read scans, and it has been tested only
+                on simple layouts.
+              </Fact>
+            )}
             <Fact title="A person decides">
               It can be wrong, so you confirm every certificate. “No issues
               found” means that you should still review it.

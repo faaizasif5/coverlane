@@ -6,16 +6,15 @@ import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import { passBotCheck } from "@/lib/bot-check";
 import { type ActionResult, BOT_CHECK_FAILED } from "@/lib/explain-problem";
+import type { DemoResult } from "@/lib/demo";
 import { useApiStatus, wakeApi } from "@/lib/wake-api";
 
-/** Opens the demo after the API has woken up and, with a site key, after the bot check. */
+/** Opens the demo after the API has woken up and, if our server asks for it, after the bot check. */
 export function DemoButton({
   open,
-  siteKey,
   children,
 }: {
-  open: (botCheckToken: string | null) => Promise<ActionResult>;
-  siteKey: string | null;
+  open: (botCheckToken: string | null) => Promise<DemoResult>;
   children: string;
 }) {
   const botCheck = useRef<HTMLDivElement>(null);
@@ -24,10 +23,12 @@ export function DemoButton({
     if (!(await wakeApi())) {
       return { error: "The demo is not available right now." };
     }
-    if (!siteKey) return open(null);
-    if (!botCheck.current) return { error: BOT_CHECK_FAILED };
-    const token = await passBotCheck(siteKey, botCheck.current);
-    return token === null ? { error: BOT_CHECK_FAILED } : open(token);
+    const { siteKey, error } = await open(null);
+    if (!siteKey) return { error };
+    const token =
+      botCheck.current && (await passBotCheck(siteKey, botCheck.current));
+    const checked: DemoResult = token ? await open(token) : { siteKey };
+    return { error: checked.siteKey ? BOT_CHECK_FAILED : checked.error };
   }, {});
 
   return (

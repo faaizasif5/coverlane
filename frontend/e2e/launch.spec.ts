@@ -61,6 +61,12 @@ test("the demo opens after the bot check", async ({ page }) => {
   await page.getByRole("button", { name: "Try the demo" }).click();
   await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
   expect(scripts.loaded).toBe(1);
+
+  // Coming back needs no new account, so also no check.
+  await page.goto(`${WITH_BOT_CHECK}/`);
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await expect(page.getByRole("link", { name: VENDOR })).toBeVisible();
+  expect(scripts.loaded).toBe(1);
 });
 
 test("the demo stays closed without the bot check", async ({ page }) => {
@@ -76,6 +82,21 @@ test("the demo stays closed without the bot check", async ({ page }) => {
   await replaceBotCheck(page, "options.callback('')");
   await page.reload();
   await page.getByRole("button", { name: "Try the demo" }).click();
+  await expect(
+    page.getByText("We could not check that you are not a bot"),
+  ).toBeVisible();
+});
+
+test("the demo says so if the bot check never loads", async ({ page }) => {
+  await page.clock.install();
+  await page.route("https://challenges.cloudflare.com/**", () => {
+    // Never answers, like some firewalls.
+  });
+  await page.goto(`${WITH_BOT_CHECK}/`);
+  const asked = page.waitForRequest("https://challenges.cloudflare.com/**");
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await asked;
+  await page.clock.fastForward("00:20");
   await expect(
     page.getByText("We could not check that you are not a bot"),
   ).toBeVisible();

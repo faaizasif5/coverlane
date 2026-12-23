@@ -23,7 +23,8 @@ export default function PrivacyPage() {
         <p>
           We store a random guest ID and what you do in the demo, such as an
           email address that you type in. You lose access after 24 hours.
-          Everything in it is then deleted the next time the app runs.
+          Everything in it is deleted about an hour later, or when the app next
+          runs after that.
         </p>
       </Section>
 
@@ -50,7 +51,8 @@ export default function PrivacyPage() {
             address.
           </li>
           <li>
-            Cloudflare checks that you are not a bot, only when you open a demo.
+            Cloudflare checks that you are not a bot, only when you open a new
+            demo.
           </li>
           <li>Google confirms who you are, only if you sign in with Google.</li>
         </ul>
