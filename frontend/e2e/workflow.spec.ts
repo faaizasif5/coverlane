@@ -18,6 +18,11 @@ test("a new user has a certificate with an issue corrected", async ({
   await page.getByLabel("Company name").fill(COMPANY);
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("No vendors yet")).toBeVisible();
+  // Trying again, as after a lost answer, leads on to the app.
+  await page.goto("/welcome");
+  await page.getByLabel("Company name").fill(COMPANY);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("No vendors yet")).toBeVisible();
   await changeRequirements(page);
   await page.getByRole("link", { name: "Add vendor" }).click();
   await page.getByLabel("Company name").fill(VENDOR);

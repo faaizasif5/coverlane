@@ -34,7 +34,7 @@ export function CompanyForm({ name }: { name: string }) {
         />
         <p id="name-hint" className="text-sm text-muted-foreground">
           Certificates must name this company as the certificate holder. A new
-          name also applies to checks whose fields are not confirmed yet.
+          name also applies to checks that have no result yet.
         </p>
       </div>
       <FormError>{pending ? null : state.error}</FormError>

@@ -19,8 +19,8 @@ const REASONS: Record<string, string> = {
   refused: "We could not confirm your session. Please sign in again.",
   old_link:
     "This link has expired or was already used. Please ask for a new one.",
-  other_browser:
-    "This link did not work. It has to be opened in the browser where you asked for it. Please ask for a new one here.",
+  not_accepted:
+    "Signing in did not work. An emailed link has to be opened in the browser where you asked for it, and only the newest attempt counts. Please try again.",
   not_finished: "Signing in was not finished. Please try again.",
 };
 

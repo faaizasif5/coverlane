@@ -17,7 +17,10 @@ export async function nameCompany(
 ): Promise<WelcomeState> {
   const name = String(form.get("name") ?? "");
   const result = await createOrganization(name);
-  if (result.status !== "ok") {
+  // An earlier attempt may have worked although its answer never arrived.
+  const alreadyDone =
+    result.status === "refused" && result.code === "already_has_organization";
+  if (result.status !== "ok" && !alreadyDone) {
     return { name, error: explain(result, NAME_NEEDED) };
   }
   redirect("/dashboard");

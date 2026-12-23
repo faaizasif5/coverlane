@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
 
+import { isEmailLinkEnabled, isGoogleEnabled } from "@/lib/sign-in-options";
 import { AuthUnavailableError } from "@/lib/supabase/client";
 import { createServerAuthClient } from "@/lib/supabase/server";
 
@@ -9,6 +10,8 @@ import { createServerAuthClient } from "@/lib/supabase/server";
  * in the browser that asked for it. Where they go next never comes from the link (ADR 18).
  */
 export async function GET(request: NextRequest) {
+  if (!isGoogleEnabled() && !isEmailLinkEnabled()) redirect("/sign-in");
+
   const { searchParams } = request.nextUrl;
   const code = searchParams.get("code");
   if (!code) {
@@ -22,7 +25,7 @@ export async function GET(request: NextRequest) {
     const { error } = await withinTimeLimit(auth.exchangeCodeForSession(code));
     if (error) {
       console.warn("Finishing sign-in failed", error.code ?? "no error code");
-      reason = "other_browser";
+      reason = "not_accepted";
     }
   } catch (error) {
     if (!(error instanceof AuthUnavailableError)) throw error;

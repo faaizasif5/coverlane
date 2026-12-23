@@ -6,8 +6,6 @@ export interface ActionResult {
 
 const EXPLANATIONS: Record<string, string> = {
   not_found: "This no longer exists.",
-  already_has_organization:
-    "Your account already has a company. You can change its name in the settings.",
   no_requirements:
     "Your organization has no requirements to check a certificate against.",
   not_a_pdf: "This is not a PDF. Choose a certificate in PDF format.",

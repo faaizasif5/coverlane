@@ -8,7 +8,7 @@ Notable changes to Coverlane, one entry per release.
 
 - Sign-in with an emailed link or Google, which also creates an account. Both are off by default. Google sign-in is not yet proven with real credentials.
 - A page where a new user names their company, which creates their workspace
-- Settings for the company name and its requirements. A change applies to new checks only, and the vendor page says if two compared checks had different requirements.
+- Settings for the company name and its requirements. Changed requirements apply to new checks only, and the vendor page says if two compared checks had different requirements.
 
 ## v0.3.0 - 2026-12-23
 

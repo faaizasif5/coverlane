@@ -10,7 +10,7 @@ Until now there was one sample account. Anyone should be able to sign up, but th
 
 **Signing in**
 
-- People sign in with Google or with a link that we email them. Both create an account for someone new, so there is no separate sign-up page. Each is off unless its setting is on: `GOOGLE_SIGN_IN_ENABLED` and `EMAIL_SIGN_IN_ENABLED`. When off, the page and its action both refuse.
+- People sign in with Google or with a link that we email them. Both create an account for someone new, so there is no separate sign-up page. Each is off unless its setting is on: `GOOGLE_SIGN_IN_ENABLED` and `EMAIL_SIGN_IN_ENABLED`. When off, the page and its action both refuse. When both are off, so does the return route.
 - **Nobody chooses a password.** Only the local sample account has one, and `PASSWORD_SIGN_IN_ENABLED` turns that way in on for development.
 - Google and emailed links return to one route, `/auth/callback`. It swaps a one-time code for a session, on our server. The code works only in the browser that asked for it.
 - That route always continues to the dashboard. It takes no address from the link, so nobody can use it to send people to another site.
@@ -42,4 +42,5 @@ Until now there was one sample account. Anyone should be able to sign up, but th
 - Signing in by email needs a working mail service every time, not only once.
 - Our settings only control our own pages. A hosted Supabase project has its own switches for Google and email, and they must match.
 - Local Supabase cannot replace Google with a stand-in, so Google sign-in is proven only once it has real credentials, in Phase 5.
-- Changing the company's name also affects checks whose rules have not run yet (ADR 12).
+- Changing the company's name also affects checks whose rules have not run yet (ADR 12). The vendor page can then list the certificate holder as fixed, although only our own name changed. It has no note for this, unlike for changed requirements.
+- Only the newest attempt to sign in counts. Starting with Google makes an emailed link that is still waiting useless.
