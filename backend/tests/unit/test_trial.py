@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from coverlane.domain.certificate import ExtractedField, FieldStatus
-from evals.trial import Result, passes, score
+from evals.trial import Result, Summary, passes, score, worth_switching
 
 EXPIRY = ExtractedField(FieldStatus.FOUND, date(2027, 6, 30))
 FIVE = ExtractedField(FieldStatus.FOUND, 5)
@@ -47,3 +47,36 @@ def test_scores_one_field(
 )
 def test_one_wrong_value_fails_the_model(results: list[Result], passed: bool) -> None:
     assert passes(results) is passed
+
+
+def run(correct: int, wrong_seen: int = 0, wrong_unseen: int = 0) -> Summary:
+    """One run with 100 fields on certificates we tuned on, and 100 on new ones."""
+    unseen = {"correct": correct, "wrong_value": wrong_unseen}
+    unseen["needs_person"] = 100 - sum(unseen.values())
+    totals = {**unseen, "wrong_value": wrong_seen + wrong_unseen}
+    totals["correct"] += 100 - wrong_seen
+    return {"totals": totals, "totals_unseen": unseen}
+
+
+BASELINE = [run(80), run(82), run(84)]
+
+
+@pytest.mark.parametrize(
+    ("runs", "worth_it"),
+    [
+        pytest.param([run(87), run(87), run(87)], True, id="5 points better"),
+        pytest.param([run(99), run(86), run(76)], True, id="5 points better on average"),
+        pytest.param([run(87), run(87), run(86)], False, id="less than 5 points better"),
+        pytest.param([run(97), run(97), run(97, wrong_unseen=1)], False, id="a wrong value"),
+        pytest.param([run(97, wrong_seen=1), run(97), run(97)], False, id="wrong on an old one"),
+        pytest.param([run(97), run(97)], False, id="a run is missing"),
+    ],
+)
+def test_the_rule_for_switching(runs: list[Summary], worth_it: bool) -> None:
+    assert worth_switching(runs, BASELINE) is worth_it
+
+
+def test_a_trial_without_new_certificates_decides_nothing() -> None:
+    empty: Summary = {"totals": {"correct": 24}, "totals_unseen": {}}
+
+    assert not worth_switching([empty], [empty])
