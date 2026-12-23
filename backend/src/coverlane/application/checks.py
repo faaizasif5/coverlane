@@ -1,15 +1,13 @@
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from uuid import UUID, uuid4
 
 import psycopg
+from psycopg.rows import class_row
 
 from coverlane.application.audit import SYSTEM, record_event
 from coverlane.application.jobs import ClaimedJob, enqueue_job, require_lease
-
-
-class VendorNotFoundError(Exception):
-    """The vendor does not exist in this organization."""
+from coverlane.application.vendors import VendorNotFoundError
 
 
 class PreviousRunNotFoundError(Exception):
@@ -72,6 +70,56 @@ def start_check(connection: psycopg.Connection, organization_id: UUID, check: Ne
         connection, organization_id, check_run_id, actor=check.actor, action="check_started"
     )
     return check_run_id
+
+
+@dataclass(frozen=True)
+class Check:
+    id: UUID
+    vendor_id: UUID
+    status: str
+    failure_reason: str | None
+    as_of: date
+    created_at: datetime
+
+
+def vendor_checks(
+    connection: psycopg.Connection, organization_id: UUID, vendor_id: UUID
+) -> list[Check]:
+    """Return the vendor's checks, newest first."""
+    with connection.cursor(row_factory=class_row(Check)) as cursor:
+        return cursor.execute(
+            """
+            SELECT run.id, certificate.vendor_id, run.status, run.failure_reason, run.as_of,
+                   run.created_at
+            FROM app.check_runs AS run
+            JOIN app.certificates AS certificate
+              ON certificate.organization_id = run.organization_id
+              AND certificate.id = run.certificate_id
+            WHERE run.organization_id = %s AND certificate.vendor_id = %s
+            ORDER BY run.created_at DESC, run.id
+            """,
+            [organization_id, vendor_id],
+        ).fetchall()
+
+
+def latest_checks(connection: psycopg.Connection, organization_id: UUID) -> dict[UUID, Check]:
+    """Return the newest check of each vendor that has one."""
+    with connection.cursor(row_factory=class_row(Check)) as cursor:
+        checks = cursor.execute(
+            """
+            SELECT DISTINCT ON (certificate.vendor_id)
+                   run.id, certificate.vendor_id, run.status, run.failure_reason, run.as_of,
+                   run.created_at
+            FROM app.check_runs AS run
+            JOIN app.certificates AS certificate
+              ON certificate.organization_id = run.organization_id
+              AND certificate.id = run.certificate_id
+            WHERE run.organization_id = %s
+            ORDER BY certificate.vendor_id, run.created_at DESC, run.id
+            """,
+            [organization_id],
+        ).fetchall()
+    return {check.vendor_id: check for check in checks}
 
 
 def _earlier_certificate(

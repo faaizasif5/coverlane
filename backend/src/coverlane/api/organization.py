@@ -1,18 +1,12 @@
-from fastapi import APIRouter, status
+from fastapi import APIRouter
 from pydantic import BaseModel
 
 from coverlane.api.caller import CurrentOrganization, Pool
-from coverlane.api.errors import ErrorResponse
+from coverlane.api.errors import SIGNED_IN_ERRORS
 from coverlane.application.members import organization_name
 from coverlane.infrastructure.database import organization_transaction
 
-router = APIRouter(
-    responses={
-        status.HTTP_401_UNAUTHORIZED: {"model": ErrorResponse},
-        status.HTTP_403_FORBIDDEN: {"model": ErrorResponse},
-        status.HTTP_503_SERVICE_UNAVAILABLE: {"model": ErrorResponse},
-    }
-)
+router = APIRouter(responses=SIGNED_IN_ERRORS)
 
 
 class OrganizationResponse(BaseModel):
