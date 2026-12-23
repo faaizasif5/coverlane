@@ -10,6 +10,10 @@ const EXPLANATIONS: Record<string, string> = {
     "Your organization has no requirements to check a certificate against.",
   not_a_pdf: "This is not a PDF. Choose a certificate in PDF format.",
   file_too_large: "The file is larger than 4 MB.",
+  upload_limit:
+    "You have uploaded 5 certificates today. You can upload again tomorrow, or check a sample now.",
+  not_for_guests: "The demo works with samples only. Sign in to do this.",
+  demo_full: "Many people are trying the demo. Please try again later.",
   cannot_retry: "This check cannot be tried again.",
   not_waiting: "Someone has already done this.",
   email_changed: "The email has changed. Please reload the page.",

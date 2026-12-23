@@ -123,7 +123,7 @@ function Action({ run }: { run: Run }) {
   if (run.status === "failed") {
     return (
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <p>{explainFailure(run.failure_reason)}</p>
+        <p>{explainFailure(run)}</p>
         {run.can_retry && <RetryButton checkId={run.id} />}
       </div>
     );

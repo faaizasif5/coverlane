@@ -3,10 +3,13 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { openDemo } from "@/app/demo-ended/actions";
 import { ApiStatus } from "@/components/api-status";
+import { DemoButton } from "@/components/demo-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { brand } from "@/lib/brand";
+import { isDemoEnabled } from "@/lib/demo";
 
 export default async function HomePage() {
   // The status must be read on each visit, not once at build time.
@@ -28,9 +31,23 @@ export default async function HomePage() {
         <p className="text-lg text-muted-foreground">
           This app is in development.
         </p>
-        <Button asChild size="lg">
-          <Link href="/sign-in">Sign in</Link>
-        </Button>
+        <div className="flex flex-wrap items-start gap-3">
+          {isDemoEnabled() && (
+            <DemoButton open={openDemo}>Try the demo</DemoButton>
+          )}
+          <Button
+            asChild
+            size="lg"
+            variant={isDemoEnabled() ? "outline" : "default"}
+          >
+            <Link href="/sign-in">Sign in</Link>
+          </Button>
+        </div>
+        {isDemoEnabled() && (
+          <p className="text-sm text-muted-foreground">
+            The demo needs no account and uses made-up certificates.
+          </p>
+        )}
       </div>
 
       <section

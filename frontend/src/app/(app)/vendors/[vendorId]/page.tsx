@@ -4,10 +4,12 @@ import { Suspense } from "react";
 
 import { Loading, LoadProblem } from "@/components/notice";
 import { Button } from "@/components/ui/button";
+import { getOrganization } from "@/lib/api/organization";
 import { brand } from "@/lib/brand";
 
 import { History } from "./history";
 import { loadVendor } from "./load-vendor";
+import { SamplePicker } from "./sample-picker";
 import { SinceTheCheck } from "./since-the-check";
 import { UploadForm } from "./upload-form";
 
@@ -35,8 +37,15 @@ async function Vendor({
   params,
 }: Pick<PageProps<"/vendors/[vendorId]">, "params">) {
   const { vendorId } = await params;
-  const result = await loadVendor(vendorId);
-  if (result.status !== "ok") return <LoadProblem />;
+  const [result, organization] = await Promise.all([
+    loadVendor(vendorId),
+    getOrganization(),
+  ]);
+  if (result.status !== "ok" || organization.status !== "ok") {
+    return <LoadProblem />;
+  }
+  // Guests of the demo cannot upload.
+  const isGuest = organization.data.demo_ends_at !== null;
 
   const { name, contact_email, checks, latest_result } = result.data;
   return (
@@ -53,12 +62,15 @@ async function Vendor({
         </Button>
       </div>
       <div className="grid items-start gap-8 lg:grid-cols-[22rem_1fr]">
-        <UploadForm vendorId={vendorId} />
+        <div className="space-y-6">
+          {!isGuest && <UploadForm vendorId={vendorId} />}
+          <SamplePicker vendorId={vendorId} isGuest={isGuest} />
+        </div>
         <div className="space-y-6">
           {latest_result && (
             <SinceTheCheck result={latest_result} checks={checks} />
           )}
-          <History checks={checks} />
+          <History checks={checks} isGuest={isGuest} />
         </div>
       </div>
     </div>

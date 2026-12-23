@@ -1,6 +1,5 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import {
@@ -10,7 +9,7 @@ import {
   isPasswordEnabled,
 } from "@/lib/sign-in-options";
 import { AuthUnavailableError } from "@/lib/supabase/client";
-import { createServerAuthClient } from "@/lib/supabase/server";
+import { createServerAuthClient, forgetSession } from "@/lib/supabase/server";
 
 export interface SignInState {
   // Shown again after a failed attempt, so only the password must be retyped.
@@ -135,10 +134,6 @@ export async function signOut() {
     if (!(error instanceof AuthUnavailableError)) throw error;
     console.warn("Sign-out failed", "unavailable");
   }
-  // Even if Supabase could not be told, this browser must forget the session.
-  const cookieStore = await cookies();
-  for (const { name } of cookieStore.getAll()) {
-    if (name.startsWith("sb-")) cookieStore.delete(name);
-  }
+  await forgetSession();
   redirect("/sign-in");
 }

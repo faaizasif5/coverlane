@@ -7,6 +7,7 @@ import { LocalTime } from "@/components/local-time";
 import { Loading, Notice } from "@/components/notice";
 import { RefreshWhileChecking } from "@/components/refresh-while-checking";
 import { RetryButton } from "@/components/retry-button";
+import { SampleNote } from "@/components/sample-note";
 import { getCheck, type Review } from "@/lib/api/checks";
 import { brand } from "@/lib/brand";
 import { formatDate } from "@/lib/dates";
@@ -56,7 +57,11 @@ async function Check({
             <h1 className="text-2xl font-semibold tracking-tight">
               Coverage on {formatDate(review.as_of)}
             </h1>
-            <LocalTime label="Uploaded" value={review.created_at} />
+            <LocalTime
+              label={review.sample ? "Started" : "Uploaded"}
+              value={review.created_at}
+            />
+            {review.sample && <SampleNote />}
             <Link
               href={`/checks/${review.id}/run`}
               className="text-sm text-primary underline-offset-4 hover:underline"
@@ -97,7 +102,7 @@ function Work({ review }: { review: Review }) {
       )}
       {status === "failed" && (
         <Notice title="This check failed">
-          <p>{explainFailure(review.failure_reason)}</p>
+          <p>{explainFailure(review)}</p>
           {review.can_retry && (
             <div className="mt-3">
               <RetryButton checkId={id} />

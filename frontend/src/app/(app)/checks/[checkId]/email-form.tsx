@@ -14,6 +14,15 @@ import { useHydrated } from "@/lib/use-hydrated";
 
 import { decide } from "../actions";
 
+const DRAFTED_BY: Record<Email["written_by"], string> = {
+  llm: "An AI drafted this from the issues above. Read it and change anything you like.",
+  saved:
+    "An AI drafted this for the same issues earlier, and we saved it. Read it and change anything you like.",
+  standard:
+    "This uses our standard wording, because there was no usable AI draft. Change anything you like.",
+  person: "A person changed this draft. Read it and change anything you like.",
+};
+
 type Choice = "approved" | "rejected";
 
 export function EmailForm({
@@ -61,10 +70,8 @@ export function EmailForm({
           Email to the vendor
         </h2>
         <p className="text-sm text-muted-foreground">
-          {email.written_by === "llm"
-            ? "An AI drafted this from the issues above. Read it and change anything you like."
-            : "This uses our standard wording, because there was no usable AI draft. Change anything you like."}{" "}
-          This is a demo, so it goes to a test inbox and not to the vendor.
+          {DRAFTED_BY[email.written_by]} This is a demo, so it goes to a test
+          inbox and not to the vendor.
         </p>
       </div>
       <div className="space-y-2">
