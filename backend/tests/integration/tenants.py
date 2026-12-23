@@ -86,8 +86,9 @@ def create_tenant(admin: psycopg.Connection, name: str) -> Tenant:
     email_draft_id = insert(
         """
         INSERT INTO app.email_drafts
-          (organization_id, check_run_id, version, recipient, subject, body)
-        VALUES (%s, %s, 1, 'office@example.com', 'Example subject', 'Example body') RETURNING id
+          (organization_id, check_run_id, version, recipient, subject, body, written_by)
+        VALUES (%s, %s, 1, 'office@example.com', 'Example subject', 'Example body', 'llm')
+        RETURNING id
         """,
         organization_id,
         check_run_id,

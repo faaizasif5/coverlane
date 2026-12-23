@@ -117,8 +117,8 @@ def add_draft(
     row = admin.execute(
         """
         INSERT INTO app.email_drafts
-          (organization_id, check_run_id, version, recipient, subject, body)
-        VALUES (%s, %s, %s, %s, 'Subject', 'Body') RETURNING id
+          (organization_id, check_run_id, version, recipient, subject, body, written_by)
+        VALUES (%s, %s, %s, %s, 'Subject', 'Body', 'llm') RETURNING id
         """,
         [tenant.organization_id, run_id, version, recipient],
     ).fetchone()

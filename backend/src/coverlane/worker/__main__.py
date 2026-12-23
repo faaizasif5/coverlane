@@ -41,7 +41,7 @@ def main() -> None:
                 LocalStorage(settings.certificates_folder), read_pdf_safely, llm
             )
             logger.info("worker_started")
-            Worker(pool, partial(run_check, reader)).run(stop)
+            Worker(pool, partial(run_check, reader, llm)).run(stop)
     except Exception as error:  # noqa: BLE001 - logged, then the process exits
         # Not the message, which could contain customer data. The stack shows only code.
         stack = "".join(traceback.format_tb(error.__traceback__))

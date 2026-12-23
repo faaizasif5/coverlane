@@ -9,7 +9,8 @@ from psycopg_pool import ConnectionPool
 from runs import EXPIRED, IN_FORCE, add_job, add_run, drafts, events, outcomes, read
 from tenants import Tenant
 
-from coverlane.application.drafts import draft_email
+from coverlane.application.drafts import Writer, save_draft, undrafted_brief
+from coverlane.application.email_writer import Email
 from coverlane.application.evaluation import evaluate_certificate
 from coverlane.application.jobs import ClaimedJob, LeaseLostError, claim_job
 from coverlane.domain.certificate import FieldName
@@ -161,7 +162,7 @@ def test_new_requirements_do_not_change_a_check_that_has_started(
     assert outcomes(admin, run_id) == ["pass"] * 8
 
 
-def test_the_email_lists_every_issue_in_the_order_of_the_rules(
+def test_the_brief_lists_every_issue_in_the_order_of_the_rules(
     admin: psycopg.Connection, worker_pool: ConnectionPool, tenant: Tenant
 ) -> None:
     run_id = add_queued_run(admin, tenant, IN_FORCE)
@@ -187,22 +188,24 @@ def test_the_email_lists_every_issue_in_the_order_of_the_rules(
 
     with organization_transaction(worker_pool, job.organization_id) as connection:
         assert evaluate_certificate(connection, job) is True
-        draft_email(connection, job)
+        brief = undrafted_brief(connection, job)
 
-    (body,) = read(admin, "SELECT body FROM app.email_drafts WHERE check_run_id = %s", run_id)
-    assert [line for line in str(body).splitlines() if line.startswith("- ")] == [
-        "- General liability expired on 2026-12-31.",
-        "- General liability per occurrence is $500,000, below the $1,000,000 minimum.",
-        "- The limit for general liability aggregate is not stated.",
-        "- No workers' compensation policy is listed.",
-        "- Auto liability is $999,999, below the $1,000,000 minimum.",
-        '- The insured is "Another Company", not "Northwind Example Roofing LLC".',
-        '- The certificate holder is not stated. It should be "Sample General Contractors Inc.".',
-        "- The certificate says the holder is not an additional insured.",
+    assert brief is not None
+    assert brief.vendor_name == "Northwind Example Roofing LLC"
+    assert brief.organization_name == "Sample General Contractors Inc."
+    assert list(brief.issues) == [
+        "General liability expired on 2026-12-31.",
+        "General liability per occurrence is $500,000, below the $1,000,000 minimum.",
+        "The limit for general liability aggregate is not stated.",
+        "No workers' compensation policy is listed.",
+        "Auto liability is $999,999, below the $1,000,000 minimum.",
+        'The insured is "Another Company", not "Northwind Example Roofing LLC".',
+        'The certificate holder is not stated. It should be "Sample General Contractors Inc.".',
+        "The certificate says the holder is not an additional insured.",
     ]
 
 
-def test_drafting_twice_saves_one_draft_that_lists_the_issues(
+def test_only_the_first_draft_is_saved(
     admin: psycopg.Connection, worker_pool: ConnectionPool, tenant: Tenant
 ) -> None:
     run_id = add_queued_run(admin, tenant, EXPIRED)
@@ -210,20 +213,27 @@ def test_drafting_twice_saves_one_draft_that_lists_the_issues(
     with organization_transaction(worker_pool, job.organization_id) as connection:
         evaluate_certificate(connection, job)
 
-    for _ in range(2):
+    for text in ("First", "Second"):
         with organization_transaction(worker_pool, job.organization_id) as connection:
-            draft_email(connection, job)
+            save_draft(connection, job, Email("Subject", text), Writer.LLM)
 
-    assert len(drafts(admin, run_id)) == 1
-    (body,) = read(admin, "SELECT body FROM app.email_drafts WHERE check_run_id = %s", run_id)
-    assert "- General liability expired on 2027-06-30." in str(body)
+    with organization_transaction(worker_pool, job.organization_id) as connection:
+        assert undrafted_brief(connection, job) is None
+    saved = admin.execute(
+        "SELECT version, body, written_by FROM app.email_drafts WHERE check_run_id = %s", [run_id]
+    ).fetchall()
+    assert saved == [(1, "First", "llm")]
     assert read(
         admin, "SELECT recipient FROM app.email_drafts WHERE check_run_id = %s", run_id
     ) == ["office@example.com"]
     assert events(admin, run_id) == ["certificate_evaluated", "email_drafted"]
 
 
-@pytest.mark.parametrize("step", [evaluate_certificate, draft_email])
+def save_any_draft(connection: psycopg.Connection, job: ClaimedJob) -> None:
+    save_draft(connection, job, Email("Subject", "Body"), Writer.LLM)
+
+
+@pytest.mark.parametrize("step", [evaluate_certificate, undrafted_brief, save_any_draft])
 def test_a_worker_that_lost_its_job_saves_nothing(
     admin: psycopg.Connection,
     worker_pool: ConnectionPool,

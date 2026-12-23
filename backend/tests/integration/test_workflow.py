@@ -1,8 +1,10 @@
 """The graph pauses for approval, survives crashes and keeps customer data out of checkpoints."""
 
+import json
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import timedelta
+from functools import partial
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Event, Thread
 from uuid import UUID
@@ -19,7 +21,7 @@ from crashes import (
 )
 from processes import REAL_WORKER, TEST_WORKER, kill_worker_after, process, wait_until
 from psycopg_pool import ConnectionPool
-from recorded import reader, run_check
+from recorded import llm, reader, run_check
 from runs import (
     EXPIRED,
     IN_FORCE,
@@ -40,11 +42,13 @@ from tenants import Tenant
 from coverlane.application.approvals import Decision, decide
 from coverlane.application.email import OutgoingEmail
 from coverlane.application.jobs import ClaimedJob, LeaseLostError, claim_job
+from coverlane.application.llm import LlmError, LlmProblem, LlmReply, LlmRequest
 from coverlane.domain.rules import Rule
 from coverlane.infrastructure.checkpoints import create_checkpointer
 from coverlane.infrastructure.database import create_pool, organization_transaction
 from coverlane.infrastructure.fake_inbox import FakeInbox
 from coverlane.logging import configure_logging
+from coverlane.worker import handler
 from coverlane.worker.runner import Worker
 from coverlane.workflow import graph
 from coverlane.workflow.graph import StepContext, run_workflow
@@ -170,12 +174,12 @@ def test_a_step_that_failed_once_runs_again(
     run_id: UUID,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def fail(_connection: psycopg.Connection, _job: ClaimedJob) -> None:
+    def fail(*_arguments: object) -> None:
         raise ValueError
 
     worker = Worker(worker_pool, run_check)
     with monkeypatch.context() as patch:
-        patch.setattr(graph, "draft_email", fail)
+        patch.setattr(graph, "save_draft", fail)
         worker.run_next_job()
     assert job_statuses(admin, run_id) == ["queued"]
     admin.execute("UPDATE app.jobs SET available_at = now() WHERE status = 'queued'")
@@ -186,13 +190,14 @@ def test_a_step_that_failed_once_runs_again(
     assert events(admin, run_id) == UNTIL_PAUSED
 
 
-@pytest.mark.parametrize("saves", [1, 2])
+# The saves are: findings, look for a draft, save the draft.
+@pytest.mark.parametrize(("saves", "done"), [(1, 1), (2, 1), (3, 2)])
 def test_a_worker_killed_before_approval_is_replaced(
-    admin: psycopg.Connection, worker_url: str, run_id: UUID, saves: int
+    admin: psycopg.Connection, worker_url: str, run_id: UUID, saves: int, done: int
 ) -> None:
     kill_worker_after(SAVES_BEFORE_RULES + saves, worker_url)
     assert run_status(admin, run_id) == "queued"
-    assert events(admin, run_id) == UNTIL_PAUSED[:saves]
+    assert events(admin, run_id) == UNTIL_PAUSED[:done]
 
     with process([*TEST_WORKER, worker_url]):
         wait_until(lambda: run_status(admin, run_id) == "awaiting_approval")
@@ -379,6 +384,7 @@ def test_a_stale_worker_that_saves_progress_late_only_repeats_work(
                     job,
                     freeze_after_saving,
                     reader,
+                    llm,
                     FakeInbox(worker_pool, tenant.organization_id),
                 ),
             )
@@ -442,6 +448,7 @@ def test_a_stale_worker_that_sends_late_adds_no_email(
         job,
         lambda: transaction(worker_pool, tenant.organization_id),
         reader,
+        llm,
         FakeInbox(worker_pool, tenant.organization_id),
     )
     with pytest.raises(LeaseLostError):
@@ -450,6 +457,97 @@ def test_a_stale_worker_that_sends_late_adds_no_email(
     assert run_status(admin, run_id) == "completed"
     assert inbox(admin, run_id) == ["office@example.com"]
     assert events(admin, run_id) == [*UNTIL_PAUSED, *AFTER_APPROVAL]
+
+
+class AnsweringLlm:
+    """Gives one answer, whatever it is asked."""
+
+    def __init__(self, answer: str | LlmProblem) -> None:
+        self._answer = answer
+
+    def complete(self, request: LlmRequest) -> LlmReply:
+        if isinstance(self._answer, LlmProblem):
+            raise LlmError(self._answer)
+        return LlmReply(self._answer, input_tokens=0, output_tokens=0)
+
+
+def saved_drafts(admin: psycopg.Connection, run_id: UUID) -> list[tuple[str, str, str]]:
+    return admin.execute(
+        "SELECT written_by, recipient, body FROM app.email_drafts WHERE check_run_id = %s", [run_id]
+    ).fetchall()
+
+
+def test_the_llm_writes_the_email_a_person_approves(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID
+) -> None:
+    Worker(worker_pool, run_check).run_next_job()
+
+    ((written_by, recipient, body),) = saved_drafts(admin, run_id)
+    assert (written_by, recipient) == ("llm", "office@example.com")
+    assert "2027-06-30" in body
+    assert body.endswith("Sample General Contractors Inc.\n")
+
+
+WRONG_DATE = json.dumps(
+    {
+        "subject": "Update needed",
+        "opening": "Acme Roofing needs a change.",
+        "requests": [{"issue": 1, "text": "It expired on 2027-06-29."}],
+        "closing": "Please reply.",
+    }
+)
+
+
+@pytest.mark.parametrize(
+    ("answer", "reason"),
+    [
+        *[pytest.param(problem, problem.value, id=problem.value) for problem in LlmProblem],
+        pytest.param("Acme Roofing", "invalid_reply", id="not JSON"),
+        pytest.param(WRONG_DATE, "missing_fact", id="wrong date"),
+    ],
+)
+def test_without_a_usable_draft_the_email_has_fixed_wording(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    run_id: UUID,
+    capsys: pytest.CaptureFixture[str],
+    answer: str | LlmProblem,
+    reason: str,
+) -> None:
+    configure_logging("INFO")
+
+    Worker(worker_pool, partial(handler.run_check, reader, AnsweringLlm(answer))).run_next_job()
+
+    assert run_status(admin, run_id) == "awaiting_approval"
+    assert events(admin, run_id) == UNTIL_PAUSED
+    ((written_by, recipient, body),) = saved_drafts(admin, run_id)
+    assert (written_by, recipient) == ("standard", "office@example.com")
+    assert "- General liability expired on 2027-06-30." in body
+    logs = capsys.readouterr().out
+    assert f'"reason": "{reason}"' in logs
+    for text in ("Acme", "2027-06-29"):
+        assert text not in logs
+        assert text.encode() not in saved_progress(admin)
+
+
+def test_an_unexpected_error_while_writing_leaks_nothing(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    run_id: UUID,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    class BrokenLlm:
+        def complete(self, request: LlmRequest) -> LlmReply:
+            raise ValueError("Acme Roofing policy GL-1")
+
+    configure_logging("INFO")
+
+    Worker(worker_pool, partial(handler.run_check, reader, BrokenLlm())).run_next_job()
+
+    assert job_statuses(admin, run_id) == ["queued"]
+    assert drafts(admin, run_id) == []
+    assert "Acme" not in capsys.readouterr().out
+    assert b"Acme" not in saved_progress(admin)
 
 
 def test_checkpoints_hold_no_error_text_or_lease_token(
@@ -461,11 +559,11 @@ def test_checkpoints_hold_no_error_text_or_lease_token(
 ) -> None:
     tokens: list[UUID] = []
 
-    def fail(_connection: psycopg.Connection, job: ClaimedJob) -> None:
+    def fail(_connection: psycopg.Connection, job: ClaimedJob, *_draft: object) -> None:
         tokens.append(job.lease_token)
         raise ValueError("Acme Roofing policy GL-1")
 
-    monkeypatch.setattr(graph, "draft_email", fail)
+    monkeypatch.setattr(graph, "save_draft", fail)
     configure_logging("INFO")
 
     Worker(worker_pool, run_check).run_next_job()

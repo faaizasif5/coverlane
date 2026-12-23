@@ -1,28 +1,36 @@
 """Real Groq replies, recorded once, so tests never call a live LLM.
 
-If the prompt or the PDF text changes, tests fail with NoRecordingError. Then run the trial
-(see evals/trial.py) and save its replies again with:
+If a prompt or the PDF text changes, tests fail with NoRecordingError. Then record the replies
+again from the backend folder, which calls Groq once for each:
 
-uv run python tests/integration/recorded.py evals/results/<file>.json
+uv run --env-file ../.env python tests/integration/recorded.py
 """
 
 import hashlib
 import json
-import sys
 from dataclasses import asdict
 from functools import partial
 from pathlib import Path
 
+from coverlane.application.email_writer import Brief, write_email
 from coverlane.application.extraction import extract_fields
 from coverlane.application.fields import CertificateReader
-from coverlane.application.llm import LlmReply, LlmRequest
+from coverlane.application.llm import Llm, LlmReply, LlmRequest
+from coverlane.infrastructure.groq_llm import GroqLlm
 from coverlane.infrastructure.local_storage import LocalStorage
 from coverlane.infrastructure.pdf_text import read_pdf
+from coverlane.settings import load_llm_settings
 from coverlane.worker import handler
 
 CERTIFICATES = Path(__file__).parents[2] / "evals" / "data"
 _REPLIES = Path(__file__).with_name("recorded_replies.json")
-_RECORDED = ("complete_table", "expired")
+_CERTIFICATES_READ = ("complete_table", "expired")
+VENDOR = "Northwind Example Roofing LLC"
+ORGANIZATION = "Sample General Contractors Inc."
+_ISSUES_DRAFTED = (
+    "General liability expired on 2027-06-30.",
+    "General liability expired on 2026-12-31.",
+)
 
 
 class NoRecordingError(Exception):
@@ -47,29 +55,38 @@ def _key(request: LlmRequest) -> str:
 
 
 # Reads PDFs without a separate process, which test_pdf_process.py covers.
-reader = CertificateReader(LocalStorage(CERTIFICATES), read_pdf, RecordedLlm())
-run_check = partial(handler.run_check, reader)
+llm = RecordedLlm()
+reader = CertificateReader(LocalStorage(CERTIFICATES), read_pdf, llm)
+run_check = partial(handler.run_check, reader, llm)
 
 
-def _save_recordings(results: Path) -> None:
-    trial = json.loads(results.read_text(encoding="utf-8"))
-    replies: dict[str, str] = {}
+class _Recorder:
+    """Asks the real LLM, except for requests that already have a reply."""
 
-    class Recorder:
-        def __init__(self, reply: str) -> None:
-            self._reply = reply
+    def __init__(self, real: Llm) -> None:
+        self._real = real
+        self._known: dict[str, str] = json.loads(_REPLIES.read_text(encoding="utf-8"))
+        self.replies: dict[str, str] = {}
 
-        def complete(self, request: LlmRequest) -> LlmReply:
-            replies[_key(request)] = self._reply
-            return LlmReply(self._reply, input_tokens=0, output_tokens=0)
+    def complete(self, request: LlmRequest) -> LlmReply:
+        key = _key(request)
+        text = self._known.get(key) or self._real.complete(request).text
+        self.replies[key] = text
+        return LlmReply(text, input_tokens=0, output_tokens=0)
 
-    for certificate in trial["certificates"]:
-        name = certificate["certificate"]
-        if name in _RECORDED:
-            document = read_pdf((CERTIFICATES / f"{name}.pdf").read_bytes())
-            extract_fields(Recorder(certificate["reply"]), document)
-    _REPLIES.write_text(json.dumps(replies, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+def _record() -> None:
+    settings = load_llm_settings()
+    with GroqLlm(settings.groq_api_key.get_secret_value(), settings.groq_model) as real:
+        recorder = _Recorder(real)
+        for name in _CERTIFICATES_READ:
+            extract_fields(recorder, read_pdf((CERTIFICATES / f"{name}.pdf").read_bytes()))
+        for issue in _ISSUES_DRAFTED:
+            # Fails if the reply does not pass the checks, so nothing is saved.
+            write_email(recorder, Brief(VENDOR, ORGANIZATION, (issue,)))
+    text = json.dumps(recorder.replies, indent=2)
+    _REPLIES.write_text(text + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":
-    _save_recordings(Path(sys.argv[1]))
+    _record()
