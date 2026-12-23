@@ -6,8 +6,9 @@ import type { components } from "./schema";
 export type Check = components["schemas"]["CheckResponse"];
 export type VendorDetails = components["schemas"]["VendorDetails"];
 
-// The API waits up to 15 seconds for the file to be stored.
-const UPLOAD_TIMEOUT_MS = 30_000;
+// The API waits up to 15 seconds each to reach Storage, send the file and get an answer. Giving up
+// before it does would show an error for a check that may still start.
+const UPLOAD_TIMEOUT_MS = 60_000;
 
 export function listVendors() {
   return callApi("Loading vendors", (client) => client.GET("/vendors"));

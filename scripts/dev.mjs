@@ -104,6 +104,8 @@ console.log(`Sign in with ${SAMPLE_ACCOUNT.email} and ${SAMPLE_ACCOUNT.password}
 
 // It can read every file, so the web app does not get it (ADR 15).
 const storageKey = { SUPABASE_SECRET_KEY: localSupabase.SECRET_KEY };
+// One from .env would otherwise reach every app.
+delete process.env.SUPABASE_SECRET_KEY;
 
 // Uvicorn's own --reload sends Ctrl+C on Windows, which also stops the web app.
 const reloading = (command) => `uv run watchfiles --filter python "${command}" src`;

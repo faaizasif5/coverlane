@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useRef } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
 
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,9 @@ const MAX_FILE_BYTES = 4 * 1024 * 1024;
 
 export function UploadForm({ vendorId }: { vendorId: string }) {
   const formRef = useRef<HTMLFormElement>(null);
-  const today = useHydrated() ? localDate(new Date()) : "";
+  // Kept, so that a page left open past midnight does not replace the chosen date.
+  const [today] = useState(() => localDate(new Date()));
+  const defaultDate = useHydrated() ? today : "";
   const [result, submit, pending] = useActionState(
     async (_previous: ActionResult, form: FormData): Promise<ActionResult> => {
       const file = form.get("certificate");
@@ -60,11 +62,11 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
         <Label htmlFor="as_of">Check coverage on</Label>
         <Input
           // Only a new input takes a new default value.
-          key={today}
+          key={defaultDate}
           id="as_of"
           name="as_of"
           type="date"
-          defaultValue={today}
+          defaultValue={defaultDate}
           min="2000-01-01"
           max="2099-12-31"
           aria-describedby="as-of-hint"

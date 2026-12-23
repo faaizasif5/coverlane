@@ -103,10 +103,7 @@ function Checks({ checks }: { checks: Check[] }) {
 function Failure({ check }: { check: Check }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-sm">
-      <p>
-        {explainFailure(check.failure_reason)}{" "}
-        {!check.can_retry && "Please upload a different file."}
-      </p>
+      <p>{explainFailure(check.failure_reason)}</p>
       {check.can_retry && <RetryButton checkId={check.id} />}
     </div>
   );
