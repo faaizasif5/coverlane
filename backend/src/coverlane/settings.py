@@ -1,5 +1,6 @@
 from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
 from pydantic import AfterValidator, Field, PostgresDsn, SecretStr, TypeAdapter
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -14,6 +15,16 @@ def _require_postgres_url(value: SecretStr) -> SecretStr:
     return value
 
 
+def _require_safe_url(value: str) -> str:
+    """Refuse http, because anyone on the way could then replace the keys that check tokens."""
+    url = urlsplit(value)
+    is_local = url.hostname in ("127.0.0.1", "localhost")
+    if not url.hostname or not (url.scheme == "https" or (url.scheme == "http" and is_local)):
+        raise ValueError("must start with https://, or be a local http:// address")
+    return value.rstrip("/")
+
+
+SafeUrl = Annotated[str, AfterValidator(_require_safe_url)]
 PostgresUrl = Annotated[SecretStr, AfterValidator(_require_postgres_url)]
 
 
@@ -26,6 +37,7 @@ class _Settings(BaseSettings):
 
 class ApiSettings(_Settings):
     api_database_url: PostgresUrl
+    supabase_url: SafeUrl
 
 
 class LlmSettings(_Settings):

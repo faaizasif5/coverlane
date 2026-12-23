@@ -12,7 +12,10 @@ UNREACHABLE_DATABASE_URL = "postgresql://user:hidden-password@192.0.2.1:5432/app
 
 
 def client_for(database_url: str) -> TestClient:
-    return TestClient(build_app(ApiSettings(api_database_url=SecretStr(database_url))))
+    settings = ApiSettings(
+        api_database_url=SecretStr(database_url), supabase_url="http://127.0.0.1:9"
+    )
+    return TestClient(build_app(settings))
 
 
 def test_health_is_ok_when_the_database_answers(api_url: str) -> None:
