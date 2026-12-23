@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { CheckStatus } from "@/components/check-status";
 import { LocalTime } from "@/components/local-time";
-import { Loading, LoadProblem, Notice } from "@/components/notice";
+import { Loading, Notice } from "@/components/notice";
 import { RefreshWhileChecking } from "@/components/refresh-while-checking";
 import { RetryButton } from "@/components/retry-button";
 import { getCheck, type Review } from "@/lib/api/checks";
@@ -13,6 +12,7 @@ import { brand } from "@/lib/brand";
 import { formatDate } from "@/lib/dates";
 import { explainFailure } from "@/lib/failure-reasons";
 
+import { CheckProblem } from "./check-problem";
 import { CertificatePanel } from "./certificate-panel";
 import { ConfirmedFields } from "./confirmed-fields";
 import { DecidedEmail } from "./decided-email";
@@ -39,15 +39,7 @@ async function Check({
 }: Pick<PageProps<"/checks/[checkId]">, "params">) {
   const { checkId } = await params;
   const result = await getCheck(checkId);
-  if (result.status !== "ok") {
-    if (
-      result.status === "refused" &&
-      ["not_found", "invalid_request"].includes(result.code)
-    ) {
-      notFound();
-    }
-    return <LoadProblem problem={result} />;
-  }
+  if (result.status !== "ok") return <CheckProblem problem={result} />;
 
   const review = result.data;
   return (
@@ -65,6 +57,12 @@ async function Check({
               Coverage on {formatDate(review.as_of)}
             </h1>
             <LocalTime label="Uploaded" value={review.created_at} />
+            <Link
+              href={`/checks/${review.id}/run`}
+              className="text-sm text-primary underline-offset-4 hover:underline"
+            >
+              See each step
+            </Link>
           </div>
           <div role="status">
             <CheckStatus status={review.status} />

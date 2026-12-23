@@ -23,7 +23,7 @@ It is a portfolio project showing production-grade agent engineering. Constraint
 5. If there are issues, an LLM drafts an email asking the vendor for a fix. Code checks its facts, and fixed wording is used if there is no usable draft (ADR 13).
 6. Pause for a person to approve, edit or reject the draft.
 7. On approval, send it to a fake in-app inbox.
-8. When a corrected certificate arrives, start a new check linked to the earlier one.
+8. When a corrected certificate arrives, start a new check linked to the vendor's newest check that has a result.
 9. After a crash at any point, resume without repeating a completed side effect.
 
 ```
@@ -171,10 +171,10 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 | Screen | Content |
 |---|---|
 | Landing page | "Try the demo" and "Sign up" |
-| Dashboard | Vendors with issues, expiring, or no issues found |
-| Vendor page | Certificates, issues and history |
+| Dashboard | Vendors grouped by their newest result: issues found, expiring within 30 days, or no issues found. A newer certificate that has no result yet is shown as a note, so known issues stay visible. |
+| Vendor page | Policies that have expired since the newest result or will within 30 days. Each check with its issues, and what a corrected certificate fixed, left open or added. |
 | Review screen | Document with highlighted evidence on the left (ADR 16). On the right, the fields to confirm or correct, then the findings and the email to approve. Every unclear field needs a value or a "Not on the certificate" tick, and so does every policy with missing fields. The email's address, subject and text can be edited while approving it. |
-| Agent run page | Live steps and a "Break it" panel |
+| Agent run page | Live steps (ADR 17) and a "Break it" panel |
 | Settings | Editable requirements |
 
 **Accounts.** The browser talks only to the Next.js server, which calls the API with the user's access token (ADR 14). Google sign-in and guest mode at launch. Email signup is built but switched off until SMTP is configured, because Supabase's built-in email reaches only the project team.

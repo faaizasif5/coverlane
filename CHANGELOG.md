@@ -2,6 +2,26 @@
 
 Notable changes to Coverlane, one entry per release.
 
+## v0.3.0 - 2026-12-23
+
+The whole workflow in the browser, from uploading a certificate to an approved email. It runs locally with one sample account.
+
+### Added
+
+- Sign-in with Supabase Auth. The browser never holds a token that a script can read.
+- Vendors, and certificate uploads to a private bucket in Supabase Storage
+- A review screen that shows the PDF next to its fields and highlights where each value was found
+- Confirming, correcting or ticking off every field that is missing or unclear
+- Editing and approving an email in one step, or rejecting it
+- A dashboard that groups vendors by issues found, expiring within 30 days, and no issues found
+- Vendor history that shows what a corrected certificate fixed, left open or added
+- A live page with each step of a check, when it happened and who did it
+- `pnpm e2e`, one browser test of the whole workflow, which CI also runs
+
+### Changed
+
+- Text outside the visible part of a PDF page, and characters that nobody can see, are no longer read
+
 ## v0.2.0 - 2026-12-23
 
 Certificate checks with a real LLM. There is still no user interface for them, and no result is final until a person confirms it.

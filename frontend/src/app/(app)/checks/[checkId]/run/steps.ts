@@ -1,0 +1,90 @@
+import type { Run } from "@/lib/api/checks";
+
+interface Stage {
+  /** Any of these finishes it. */
+  doneBy: string[];
+  label: string;
+  isAboutEmail?: true;
+}
+
+const STAGES: Stage[] = [
+  { doneBy: ["fields_extracted"], label: "Reading the certificate" },
+  {
+    doneBy: ["fields_confirmed", "fields_corrected"],
+    label: "A person confirms the fields",
+  },
+  {
+    doneBy: ["certificate_evaluated"],
+    label: "Comparing with your requirements",
+  },
+  {
+    doneBy: ["email_drafted"],
+    label: "Writing an email to the vendor",
+    isAboutEmail: true,
+  },
+  {
+    doneBy: ["email_approved", "email_rejected"],
+    label: "A person decides on the email",
+    isAboutEmail: true,
+  },
+  { doneBy: ["email_sent"], label: "Sending the email", isAboutEmail: true },
+];
+
+export function isFinished({ status }: Run): boolean {
+  return status === "completed" || status === "failed";
+}
+
+/** What was done, or null for an event that only says what the run waits for. */
+export function describe(action: string, run: Run): string | null {
+  switch (action) {
+    case "check_started":
+      return "Certificate uploaded";
+    case "fields_extracted":
+      return "Certificate read";
+    case "fields_confirmed":
+      return "Fields confirmed";
+    case "fields_corrected":
+      return `Fields confirmed, ${run.corrected_fields} corrected`;
+    case "certificate_evaluated":
+      return run.has_issues
+        ? "Compared with your requirements, issues found"
+        : "Compared with your requirements, no issues found, please review";
+    case "email_drafted":
+      return "Email written";
+    case "email_edited":
+      return "Email edited";
+    case "email_approved":
+      return "Email approved";
+    case "email_rejected":
+      return "Email rejected";
+    case "email_sent":
+      return "Email sent to the test inbox";
+    case "check_failed":
+      return "Check failed";
+    case "check_retried":
+      return "Tried again";
+    case "check_completed":
+      return "Check finished";
+    default:
+      return null;
+  }
+}
+
+/** What is left, starting with what happens now. Empty once the check has finished. */
+export function remaining(run: Run): string[] {
+  if (run.status === "completed") return [];
+  const done = new Set(run.steps.map(({ action }) => action));
+  const left = STAGES.filter(
+    ({ doneBy }) => !doneBy.some((action) => done.has(action)),
+  );
+  if (run.has_issues === null) {
+    return [
+      ...left.filter((stage) => !stage.isAboutEmail).map(({ label }) => label),
+      "An email to the vendor, if issues are found",
+    ];
+  }
+  // Without issues or an approval, nothing is written or sent.
+  const nothingToSend = !run.has_issues || done.has("email_rejected");
+  const labels = nothingToSend ? [] : left.map(({ label }) => label);
+  return labels.length > 0 ? labels : ["Finishing the check"];
+}

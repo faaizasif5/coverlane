@@ -1,0 +1,78 @@
+"""The API and worker for the browser test, which `pnpm e2e` runs.
+
+Usage: python e2e_stack.py prepare | api | worker | clean
+
+They differ from the real ones in three ways: their own database, recorded LLM replies, and a
+fixed date, because the policies on the sample certificates expire.
+"""
+
+import sys
+from datetime import date
+from functools import partial
+from threading import Event
+
+import psycopg
+import uvicorn
+from databases import create_database, drop_database, log_in_as, url_of
+from pydantic import SecretStr
+from recorded import RecordedLlm
+
+from coverlane.api.app import build_app
+from coverlane.api.caller import current_date
+from coverlane.application.fields import CertificateReader
+from coverlane.infrastructure.database import create_pool
+from coverlane.infrastructure.pdf_process import read_pdf_safely
+from coverlane.infrastructure.supabase_storage import SupabaseStorage
+from coverlane.settings import ApiSettings, StorageSettings
+from coverlane.worker.handler import run_check
+from coverlane.worker.runner import Worker
+
+DATABASE = "coverlane_e2e"
+TODAY = date(2027, 1, 15)
+PORT = 8100
+
+
+def prepare() -> None:
+    create_database(DATABASE, samples=True)
+
+
+def serve_api() -> None:
+    settings = _storage_settings()
+    app = build_app(
+        ApiSettings(
+            api_database_url=SecretStr(log_in_as(url_of(DATABASE), "coverlane_api:local-api")),
+            supabase_url=settings.supabase_url,
+            supabase_secret_key=settings.supabase_secret_key,
+        )
+    )
+    app.dependency_overrides[current_date] = lambda: TODAY
+    uvicorn.run(app, port=PORT, log_config=None)
+
+
+def work() -> None:
+    llm = RecordedLlm()
+    url = log_in_as(url_of(DATABASE), "coverlane_worker:local-worker")
+    with _storage() as storage, create_pool(url, max_size=3) as pool:
+        reader = CertificateReader(storage, read_pdf_safely, llm)
+        Worker(pool, partial(run_check, reader, llm), poll_interval_seconds=0.2).run(Event())
+
+
+def clean() -> None:
+    """Remove the files this database knows of, then the database."""
+    with psycopg.connect(url_of(DATABASE)) as connection, _storage() as storage:
+        for (path,) in connection.execute("SELECT storage_path FROM app.certificates").fetchall():
+            storage.delete(path)
+    drop_database(DATABASE)
+
+
+def _storage_settings() -> StorageSettings:
+    return StorageSettings()  # pyright: ignore[reportCallIssue]
+
+
+def _storage() -> SupabaseStorage:
+    settings = _storage_settings()
+    return SupabaseStorage(settings.supabase_url, settings.supabase_secret_key.get_secret_value())
+
+
+if __name__ == "__main__":
+    {"prepare": prepare, "api": serve_api, "worker": work, "clean": clean}[sys.argv[1]]()

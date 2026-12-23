@@ -1,18 +1,22 @@
 """Calls the API the way the web server does."""
 
+from datetime import date
 from uuid import UUID
 
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from coverlane.api.app import build_app
+from coverlane.api.caller import current_date
 from coverlane.application.storage import Storage
 from coverlane.settings import ApiSettings
 from tests.auth_server import AuthServer
 from tests.storage_server import SECRET_KEY
 
 
-def client_for(database_url: str, auth_url: str, storage: Storage | None = None) -> TestClient:
+def client_for(
+    database_url: str, auth_url: str, storage: Storage | None = None, *, today: date | None = None
+) -> TestClient:
     """Tests that read the logs call this themselves, because pytest gives each fixture's setup
     another output than the test."""
     settings = ApiSettings(
@@ -23,6 +27,8 @@ def client_for(database_url: str, auth_url: str, storage: Storage | None = None)
     app = build_app(settings)
     if storage:
         app.state.storage = storage
+    if today:
+        app.dependency_overrides[current_date] = lambda: today
     return TestClient(app)
 
 

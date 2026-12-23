@@ -1,32 +1,16 @@
 // Starts local Supabase, the API, the worker and the web app. Usage: pnpm dev
-import { spawnSync } from "node:child_process";
 import { constants, copyFileSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 
 import concurrently from "concurrently";
 
+import {
+  readLocalSupabase,
+  requireTools,
+  runSupabase,
+  startSupabase,
+} from "./local-supabase.mjs";
 import { createSampleAccount, SAMPLE_ACCOUNT } from "./sample-account.mjs";
-
-// Everything that `supabase start` offers except Postgres, Auth, Storage and the gateway in front of them.
-const UNUSED_SERVICES = [
-  "realtime",
-  "imgproxy",
-  "mailpit",
-  "postgrest",
-  "postgres-meta",
-  "studio",
-  "edge-runtime",
-  "logflare",
-  "vector",
-  "supavisor",
-];
-
-function requireTool(name, helpUrl) {
-  if (spawnSync(name, ["--version"], { stdio: "ignore" }).error) {
-    console.error(`${name} is required but was not found. See ${helpUrl}`);
-    process.exit(1);
-  }
-}
 
 function createEnvFileIfMissing() {
   try {
@@ -46,56 +30,14 @@ function requireSettings() {
   }
 }
 
-function runSupabase(command, failureMessage) {
-  const { status } = spawnSync(`pnpm exec supabase ${command}`, { stdio: "inherit", shell: true });
-  if (status !== 0) {
-    console.error(failureMessage);
-    process.exit(1);
-  }
-}
-
-/** Reads the address and keys of local Supabase, which are different from any hosted project's. */
-function readLocalSupabase() {
-  const { stdout } = spawnSync("pnpm exec supabase status -o env", {
-    encoding: "utf8",
-    shell: true,
-  });
-  return parseEnv(stdout);
-}
-
-async function areServicesRunning() {
-  try {
-    const paths = ["auth/v1/health", "storage/v1/status"];
-    const replies = await Promise.all(
-      paths.map((path) => fetch(`${process.env.SUPABASE_URL}/${path}`)),
-    );
-    return replies.every(({ ok }) => ok);
-  } catch {
-    return false;
-  }
-}
-
-async function startSupabase() {
-  const start = `start --exclude ${UNUSED_SERVICES.join(",")}`;
-  const failure = "Could not start local Supabase. Is Docker running?";
-  runSupabase(start, failure);
-  if (await areServicesRunning()) return;
-  // "start" does nothing if only some of them are running. Stopping keeps the data.
-  runSupabase("stop", "Could not restart local Supabase.");
-  runSupabase(start, failure);
-}
-
-requireTool("uv", "https://docs.astral.sh/uv/getting-started/installation/");
-requireTool("docker", "https://docs.docker.com/get-started/get-docker/");
+requireTools();
 createEnvFileIfMissing();
 process.loadEnvFile(".env");
 requireSettings();
 process.env.SUPABASE_TELEMETRY_DISABLED = "1";
-await startSupabase();
+await startSupabase(process.env.SUPABASE_URL);
 // "start" applies migrations only to a new database, so apply any that were added since.
 runSupabase("db push --include-seed --yes", "Could not apply the database migrations.");
-// "start" creates buckets only with a new database, too.
-runSupabase("seed buckets --yes", "Could not create the storage bucket.");
 
 const localSupabase = readLocalSupabase();
 process.env.SUPABASE_PUBLISHABLE_KEY = localSupabase.PUBLISHABLE_KEY;

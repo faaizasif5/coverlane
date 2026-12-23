@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from coverlane.api.checks import router as checks_router
 from coverlane.api.errors import add_error_handlers
 from coverlane.api.organization import router as organization_router
+from coverlane.api.run_streams import RunStreams
 from coverlane.api.vendors import router as vendors_router
 from coverlane.infrastructure.access_tokens import AccessTokens
 from coverlane.infrastructure.database import create_pool, is_database_reachable
@@ -44,6 +45,7 @@ def build_app(settings: ApiSettings) -> FastAPI:
     app = FastAPI(title="Coverlane API", lifespan=lifespan)
     app.state.pool = pool
     app.state.storage = storage
+    app.state.run_streams = RunStreams()
     app.state.access_tokens = AccessTokens(settings.supabase_url)
     add_error_handlers(app)
     app.include_router(organization_router)

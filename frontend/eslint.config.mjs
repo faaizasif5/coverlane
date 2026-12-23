@@ -10,6 +10,8 @@ export default defineConfig([
   globalIgnores([
     ".next/**",
     "public/pdfjs/**",
+    "playwright-report/**",
+    "test-results/**",
     "next-env.d.ts",
     "src/lib/api/schema.d.ts",
   ]),

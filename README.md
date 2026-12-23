@@ -4,7 +4,7 @@
 
 Coverlane checks subcontractors' insurance certificates against an organization's requirements, flags issues, and drafts a follow-up email for a person to approve. Built with LangGraph, FastAPI and Next.js.
 
-**Status:** in development. The whole workflow runs in the web app. You sign in, add a vendor and upload its certificate, and a worker reads it with an LLM. You confirm or correct the fields next to the PDF, which highlights where each value was found. Eight rules then compare them with the organization's requirements. If there is an issue, the LLM drafts an email, which you edit and approve or reject. An approved email goes to a fake inbox. [What we measured](docs/evals.md)
+**Status:** in development. The whole workflow runs in the web app. You sign in, add a vendor and upload its certificate, and a worker reads it with an LLM. You confirm or correct the fields next to the PDF, which highlights where each value was found. Eight rules then compare them with the organization's requirements. If there is an issue, the LLM drafts an email, which you edit and approve or reject. An approved email goes to a fake inbox. You can follow each step live. The dashboard shows which vendors have issues or a policy that expires soon, and a corrected certificate shows what it fixed. [What we measured](docs/evals.md)
 
 ## Run it locally
 
@@ -28,6 +28,7 @@ Press Ctrl+C to stop the apps. Supabase keeps running until you run `pnpm exec s
 | Command | Purpose |
 |---|---|
 | `pnpm check` | Run every format, lint, type, test, build and license check. Needs Postgres running. |
+| `pnpm e2e` | Complete the whole workflow in a real browser, with recorded LLM replies. Needs Docker, and `pnpm --filter frontend exec playwright install --only-shell chromium` once. |
 | `pnpm eval` | Measure extraction and email drafts on synthetic certificates with live Groq calls. Takes several minutes and uses at least half of the free daily limit. |
 | `pnpm api:types` | Regenerate the web app's API types after changing the API |
 

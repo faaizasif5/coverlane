@@ -94,6 +94,8 @@ class Check:
     failure_reason: str | None
     as_of: date
     created_at: datetime
+    # The check whose certificate this one corrects.
+    previous_run_id: UUID | None
 
     @property
     def can_retry(self) -> bool:
@@ -105,7 +107,7 @@ def get_check(connection: psycopg.Connection, organization_id: UUID, check_run_i
         check = cursor.execute(
             """
             SELECT run.id, certificate.vendor_id, run.status, run.failure_reason, run.as_of,
-                   run.created_at
+                   run.created_at, run.previous_run_id
             FROM app.check_runs AS run
             JOIN app.certificates AS certificate
               ON certificate.organization_id = run.organization_id
@@ -127,7 +129,7 @@ def vendor_checks(
         return cursor.execute(
             """
             SELECT run.id, certificate.vendor_id, run.status, run.failure_reason, run.as_of,
-                   run.created_at
+                   run.created_at, run.previous_run_id
             FROM app.check_runs AS run
             JOIN app.certificates AS certificate
               ON certificate.organization_id = run.organization_id
@@ -146,7 +148,7 @@ def latest_checks(connection: psycopg.Connection, organization_id: UUID) -> dict
             """
             SELECT DISTINCT ON (certificate.vendor_id)
                    run.id, certificate.vendor_id, run.status, run.failure_reason, run.as_of,
-                   run.created_at
+                   run.created_at, run.previous_run_id
             FROM app.check_runs AS run
             JOIN app.certificates AS certificate
               ON certificate.organization_id = run.organization_id
@@ -177,18 +179,6 @@ def _earlier_certificate(
     if certificate is None:
         raise PreviousRunNotFoundError
     return certificate[0]
-
-
-def latest_completed_check(
-    connection: psycopg.Connection, organization_id: UUID, vendor_id: UUID
-) -> UUID | None:
-    """Return the check that a new certificate from this vendor follows, if there is one."""
-    completed = (
-        check.id
-        for check in vendor_checks(connection, organization_id, vendor_id)
-        if check.status == "completed"
-    )
-    return next(completed, None)
 
 
 def retry_check(

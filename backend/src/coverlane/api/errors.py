@@ -9,6 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from coverlane.api.run_streams import TooManyStreamsError
 from coverlane.api.uploads import NotAPdfError, UploadTooLargeError
 from coverlane.application.approvals import DraftNotFoundError, NotAwaitingApprovalError
 from coverlane.application.checks import (
@@ -85,6 +86,11 @@ _ANSWERS: dict[type[Exception], tuple[int, str, str]] = {
         status.HTTP_409_CONFLICT,
         "no_requirements",
         "Your organization has no requirements to check a certificate against.",
+    ),
+    TooManyStreamsError: (
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+        "too_many_streams",
+        "Too many live views are open.",
     ),
     UploadTooLargeError: (
         status.HTTP_413_CONTENT_TOO_LARGE,

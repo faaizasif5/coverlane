@@ -1,14 +1,20 @@
+from collections.abc import Generator, Iterable
 from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Response, status
+import psycopg
+import structlog
+from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, ConfigDict, Field
 
 from coverlane.api.caller import CertificateStorage, CurrentOrganization, CurrentUser, Pool
 from coverlane.api.errors import SIGNED_IN_ERRORS, error_responses
+from coverlane.api.run_streams import RunStreams
 from coverlane.api.texts import EmailAddress, EmailBody, Subject
 from coverlane.application.approvals import Decision, FinalEmail, decide
+from coverlane.application.audit import SYSTEM
 from coverlane.application.checks import get_check, retry_check
 from coverlane.application.fields import (
     InvalidFieldsError,
@@ -17,9 +23,12 @@ from coverlane.application.fields import (
     read_file,
 )
 from coverlane.application.review import get_review
+from coverlane.application.runs import Run, get_run
 from coverlane.domain.certificate import FieldName, FieldStatus, FieldValue, read_typed_value
 from coverlane.domain.rules import Outcome, Rule
 from coverlane.infrastructure.database import organization_transaction
+
+_logger = structlog.get_logger(__name__)
 
 router = APIRouter(prefix="/checks", tags=["checks"], responses=SIGNED_IN_ERRORS)
 
@@ -97,6 +106,24 @@ class ReviewResponse(CheckResponse):
     email: EmailResponse | None
 
 
+class StepResponse(BaseModel):
+    """Never says which user acted, or anything from the certificate."""
+
+    # A fixed code, such as fields_confirmed. New ones can be added.
+    action: str
+    by: Literal["coverlane", "you", "another_person"]
+    at: datetime
+
+
+class RunResponse(CheckResponse):
+    vendor: CheckedVendor
+    # Oldest first.
+    steps: list[StepResponse]
+    corrected_fields: int
+    # Null until the rules have run.
+    has_issues: bool | None
+
+
 class Confirmation(BaseModel):
     # Every field, written as in FieldResponse. Without a value, it must be in the list below.
     values: dict[FieldName, str | None]
@@ -156,6 +183,86 @@ def get_certificate(
         read_file(storage, file),
         media_type="application/pdf",
         headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.get(
+    "/{check_id}/run", operation_id="getRun", responses=error_responses(status.HTTP_404_NOT_FOUND)
+)
+def get_check_run(
+    organization_id: CurrentOrganization, user_id: CurrentUser, pool: Pool, check_id: UUID
+) -> RunResponse:
+    with organization_transaction(pool, organization_id, is_snapshot=True) as connection:
+        run = get_run(connection, organization_id, check_id)
+    return _run_response(run, user_id)
+
+
+def _run_streams(request: Request) -> RunStreams:
+    return request.app.state.run_streams
+
+
+def _require_check(organization_id: CurrentOrganization, pool: Pool, check_id: UUID) -> None:
+    """Refuse before the stream starts, because its status can no longer change after that."""
+    with organization_transaction(pool, organization_id) as connection:
+        get_check(connection, organization_id, check_id)
+
+
+def _reserved_stream(
+    streams: Annotated[RunStreams, Depends(_run_streams)],
+    # Only for its order: a refused request takes no stream.
+    _check: Annotated[None, Depends(_require_check)],
+) -> Generator[RunStreams]:
+    for _ in streams.reserve():
+        yield streams
+
+
+@router.get(
+    "/{check_id}/run/events",
+    operation_id="watchRun",
+    response_class=EventSourceResponse,
+    responses=error_responses(status.HTTP_404_NOT_FOUND),
+)
+def watch_run(
+    organization_id: CurrentOrganization,
+    user_id: CurrentUser,
+    pool: Pool,
+    check_id: UUID,
+    streams: Annotated[RunStreams, Depends(_reserved_stream)],
+) -> Iterable[ServerSentEvent]:
+    """Send the whole run, as in getRun, now and whenever it changes, until it has finished."""
+    last = None
+    for _ in streams.ticks():
+        try:
+            with organization_transaction(pool, organization_id, is_snapshot=True) as connection:
+                run = get_run(connection, organization_id, check_id)
+        except psycopg.Error as error:
+            # The driver's message can include customer data. The browser connects again.
+            _logger.warning("run_stream_lost", error_type=type(error).__name__)
+            return
+        if run == last:
+            # Without anything to send, a closed browser would not be noticed.
+            yield ServerSentEvent(comment="no change")
+            continue
+        last = run
+        yield ServerSentEvent(data=_run_response(run, user_id))
+        if run.check.status in ("completed", "failed"):
+            return
+
+
+def _run_response(run: Run, user_id: UUID) -> RunResponse:
+    def by(actor: str) -> Literal["coverlane", "you", "another_person"]:
+        if actor == SYSTEM:
+            return "coverlane"
+        return "you" if actor == str(user_id) else "another_person"
+
+    return RunResponse(
+        **CheckResponse.model_validate(run.check).model_dump(),
+        vendor=CheckedVendor.model_validate(run.vendor),
+        steps=[
+            StepResponse(action=step.action, by=by(step.actor), at=step.at) for step in run.steps
+        ],
+        corrected_fields=run.corrected_fields,
+        has_issues=run.has_issues,
     )
 
 
