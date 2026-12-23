@@ -20,7 +20,7 @@ def test_each_user_sees_their_own_organization(
         response = client.get("/organization", headers=signed_in(auth, tenant.user_id))
 
         assert response.status_code == 200
-        assert response.json() == {"name": name}
+        assert response.json() == {"name": name, "demo_ends_at": None}
 
 
 def test_the_caller_cannot_choose_an_organization(
@@ -35,7 +35,7 @@ def test_the_caller_cannot_choose_an_organization(
         headers=signed_in(auth, ours.user_id) | {"X-Organization-Id": other},
     )
 
-    assert response.json() == {"name": "Ours"}
+    assert response.json() == {"name": "Ours", "demo_ends_at": None}
 
 
 @pytest.mark.parametrize("header", [None, "", "Bearer", "Bearer abc", "Basic abc"])

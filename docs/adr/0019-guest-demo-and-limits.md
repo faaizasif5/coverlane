@@ -19,7 +19,7 @@ A visitor should see the whole workflow within two minutes, without an account. 
 
 - The sample certificates are part of the app. A certificate is either an uploaded file or a sample, never both.
 - The worker reads the PDF and checks the LLM's reply against it as usual. Only the reply is a saved one, recorded from Groq earlier. The check and its email say so.
-- **A sample never calls Groq.** If someone corrected a value so that no saved email fits, the email uses the fixed wording (ADR 13).
+- **A sample never calls Groq.** If no saved email fits, for example because someone changed a value, the email uses the fixed wording (ADR 13). The sample with hidden instructions always does: our checks refused what Groq wrote for it.
 - Samples are always checked for 1 December 2026, so their results do not change over time.
 
 **Deleting demos**

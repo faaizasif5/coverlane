@@ -33,7 +33,7 @@ def test_a_new_user_gets_an_organization_with_sample_requirements(
 
     assert response.status_code == 201
     assert response.json() == {"name": NAME}
-    assert client.get("/organization", headers=signed_in(auth, user_id)).json() == {"name": NAME}
+    assert client.get("/organization", headers=signed_in(auth, user_id)).json()["name"] == NAME
     assert admin.execute(
         """
         SELECT member.user_id, version, general_liability_each_occurrence,

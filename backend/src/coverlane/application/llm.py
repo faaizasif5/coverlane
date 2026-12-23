@@ -1,4 +1,6 @@
-from dataclasses import dataclass
+import hashlib
+import json
+from dataclasses import asdict, dataclass
 from enum import StrEnum
 from typing import Any, Protocol
 
@@ -12,6 +14,11 @@ class LlmRequest:
     content: str
     schema_name: str
     schema: dict[str, Any]
+
+
+def request_key(request: LlmRequest) -> str:
+    """Identify a request among saved replies. Any change to it gives another key."""
+    return hashlib.sha256(json.dumps(asdict(request), sort_keys=True).encode()).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -31,9 +38,11 @@ class LlmProblem(StrEnum):
     INVALID_REPLY = "invalid_reply"
     # The provider refused the request itself, for example because of a wrong key.
     REJECTED = "rejected"
+    # A sample was changed in a way that no saved reply fits.
+    NOT_SAVED = "not_saved"
 
 
-_PERMANENT = (LlmProblem.TOO_LONG, LlmProblem.REJECTED)
+_PERMANENT = (LlmProblem.TOO_LONG, LlmProblem.REJECTED, LlmProblem.NOT_SAVED)
 
 
 class LlmError(CheckError):

@@ -48,10 +48,13 @@ def organization_transaction(
         if is_snapshot:
             # Postgres accepts this only before the transaction's first query.
             connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-        connection.execute(
-            "SELECT set_config('app.organization_id', %s, true)", [str(organization_id)]
-        )
+        set_organization(connection, organization_id)
         yield connection
+
+
+def set_organization(connection: psycopg.Connection, organization_id: UUID) -> None:
+    """Let the rest of the transaction see and change this organization's rows."""
+    connection.execute("SELECT set_config('app.organization_id', %s, true)", [str(organization_id)])
 
 
 @contextmanager

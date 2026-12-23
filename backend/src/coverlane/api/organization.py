@@ -1,12 +1,14 @@
+from datetime import datetime
+
 from fastapi import APIRouter, status
 from pydantic import BaseModel
 
-from coverlane.api.caller import CurrentOrganization, CurrentUser, Pool
+from coverlane.api.caller import CurrentOrganization, Pool, UserWithAccount
 from coverlane.api.errors import SIGNED_IN_ERRORS, error_responses
 from coverlane.api.texts import Name
 from coverlane.application.members import (
     create_organization,
-    organization_name,
+    get_organization,
     rename_organization,
 )
 from coverlane.infrastructure.database import organization_transaction, user_transaction
@@ -22,11 +24,19 @@ class OrganizationResponse(BaseModel):
     name: str
 
 
+class CurrentOrganizationResponse(OrganizationResponse):
+    # Only for a demo. Nobody can use it after that.
+    demo_ends_at: datetime | None
+
+
 @router.get("", operation_id="getOrganization")
-def get_organization(organization_id: CurrentOrganization, pool: Pool) -> OrganizationResponse:
+def get_current_organization(
+    organization_id: CurrentOrganization, pool: Pool
+) -> CurrentOrganizationResponse:
     """Return the caller's organization."""
     with organization_transaction(pool, organization_id) as connection:
-        return OrganizationResponse(name=organization_name(connection, organization_id))
+        organization = get_organization(connection, organization_id)
+    return CurrentOrganizationResponse(name=organization.name, demo_ends_at=organization.ends_at)
 
 
 @router.post(
@@ -36,7 +46,7 @@ def get_organization(organization_id: CurrentOrganization, pool: Pool) -> Organi
     responses=error_responses(status.HTTP_409_CONFLICT),
 )
 def post_organization(
-    details: OrganizationDetails, user_id: CurrentUser, pool: Pool
+    details: OrganizationDetails, user_id: UserWithAccount, pool: Pool
 ) -> OrganizationResponse:
     """Create an organization for a caller who has none."""
     with user_transaction(pool, user_id) as connection:

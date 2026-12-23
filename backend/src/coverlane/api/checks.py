@@ -24,6 +24,7 @@ from coverlane.application.fields import (
 )
 from coverlane.application.review import get_review
 from coverlane.application.runs import Run, get_run
+from coverlane.application.samples import Sample
 from coverlane.domain.certificate import FieldName, FieldStatus, FieldValue, read_typed_value
 from coverlane.domain.rules import Outcome, Rule
 from coverlane.infrastructure.database import organization_transaction
@@ -47,6 +48,8 @@ class CheckResponse(_Response):
     can_retry: bool
     as_of: date
     created_at: datetime
+    # Set if this checks a sample, for which the LLM's replies were saved earlier.
+    sample: Sample | None
 
 
 class CheckedVendor(_Response):
@@ -91,7 +94,7 @@ class EmailResponse(_Response):
     recipient: str
     subject: str
     body: str
-    written_by: Literal["llm", "standard", "person"]
+    written_by: Literal["llm", "saved", "standard", "person"]
     decision: Decision | None
     decided_at: datetime | None
     sent_at: datetime | None

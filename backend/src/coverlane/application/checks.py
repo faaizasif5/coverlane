@@ -9,6 +9,7 @@ from coverlane.application.audit import SYSTEM, record_event
 from coverlane.application.jobs import ClaimedJob, enqueue_job, require_lease
 from coverlane.application.pdf import PdfProblem
 from coverlane.application.requirements import RequirementsNotFoundError
+from coverlane.application.samples import Sample
 from coverlane.application.storage import FileProblem
 from coverlane.application.vendors import VendorNotFoundError
 
@@ -32,12 +33,14 @@ _NEEDS_ANOTHER_FILE = frozenset[str]({*PdfProblem, FileProblem.MISSING, FileProb
 @dataclass(frozen=True)
 class NewCheck:
     vendor_id: UUID
-    storage_path: str
+    # None for a sample.
+    storage_path: str | None
     sha256: str
     as_of: date
     actor: str
     # The run whose certificate this one corrects.
     previous_run_id: UUID | None = None
+    sample: Sample | None = None
 
 
 def start_check(connection: psycopg.Connection, organization_id: UUID, check: NewCheck) -> UUID:
@@ -47,13 +50,14 @@ def start_check(connection: psycopg.Connection, organization_id: UUID, check: Ne
     certificate = connection.execute(
         """
         INSERT INTO app.certificates
-          (id, organization_id, vendor_id, storage_path, sha256, supersedes_id)
-        SELECT %s, organization_id, id, %s, %s, %s FROM app.vendors
+          (id, organization_id, vendor_id, storage_path, sample, sha256, supersedes_id)
+        SELECT %s, organization_id, id, %s, %s, %s, %s FROM app.vendors
         WHERE organization_id = %s AND id = %s
         """,
         [
             certificate_id,
             check.storage_path,
+            check.sample,
             check.sha256,
             supersedes_id,
             organization_id,
@@ -94,6 +98,7 @@ class Check:
     # The check whose certificate this one corrects.
     previous_run_id: UUID | None
     requirement_set_id: UUID
+    sample: Sample | None
 
     @property
     def can_retry(self) -> bool:
@@ -105,7 +110,7 @@ def get_check(connection: psycopg.Connection, organization_id: UUID, check_run_i
         check = cursor.execute(
             """
             SELECT run.id, certificate.vendor_id, run.status, run.failure_reason, run.as_of,
-                   run.created_at, run.previous_run_id, run.requirement_set_id
+                   run.created_at, run.previous_run_id, run.requirement_set_id, certificate.sample
             FROM app.check_runs AS run
             JOIN app.certificates AS certificate
               ON certificate.organization_id = run.organization_id
@@ -127,7 +132,7 @@ def vendor_checks(
         return cursor.execute(
             """
             SELECT run.id, certificate.vendor_id, run.status, run.failure_reason, run.as_of,
-                   run.created_at, run.previous_run_id, run.requirement_set_id
+                   run.created_at, run.previous_run_id, run.requirement_set_id, certificate.sample
             FROM app.check_runs AS run
             JOIN app.certificates AS certificate
               ON certificate.organization_id = run.organization_id
@@ -146,7 +151,7 @@ def latest_checks(connection: psycopg.Connection, organization_id: UUID) -> dict
             """
             SELECT DISTINCT ON (certificate.vendor_id)
                    run.id, certificate.vendor_id, run.status, run.failure_reason, run.as_of,
-                   run.created_at, run.previous_run_id, run.requirement_set_id
+                   run.created_at, run.previous_run_id, run.requirement_set_id, certificate.sample
             FROM app.check_runs AS run
             JOIN app.certificates AS certificate
               ON certificate.organization_id = run.organization_id
