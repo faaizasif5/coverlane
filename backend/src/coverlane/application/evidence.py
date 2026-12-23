@@ -24,6 +24,14 @@ _LABELS = {
     ),
     FieldName.WAIVER_OF_SUBROGATION: re.compile(r"\b(?:waiver of )?subr(?:ogation)?\b", re.I),
 }
+# How a line can name a policy, by the start of its field names. "Excess" is left out, because it
+# has other meanings, and a line that names no policy counts for all of them.
+_POLICIES = {
+    "general_liability_": re.compile(r"\b(?:general liability|c?gl|gen(?:eral)? agg\w*)\b", re.I),
+    "auto_liability_": re.compile(r"\bauto(?:mobile)?\b", re.I),
+    "workers_compensation_": re.compile(r"\b(?:workers?\W{0,2} comp(?:ensation)?|wc)\b", re.I),
+    "umbrella_": re.compile(r"\bumb(?:rella)?\b", re.I),
+}
 
 _PUNCTUATION = "$.,;:()?"
 # These look for a date or an amount anywhere in a word, because several can be joined, as in
@@ -67,7 +75,7 @@ def check_claims(
     """Accept a value only if all claims about it are confirmed and agree, and none was left out.
 
     The LLM sometimes ignores a remark that contradicts a policy. So a date, an amount or a yes/no
-    label that no claim explains makes every field of that kind unclear.
+    label that no claim explains makes the fields it could belong to unclear.
     """
     matches = {
         name: [_confirm(name, claim, document) for claim in claims[name]] for name in FieldName
@@ -159,9 +167,9 @@ def _fields_left_out(
     for line in document.lines:
         for index, word in enumerate(line.words):
             if (line.number, word) not in dates and _looks_like_date(line.words, index):
-                left_out |= _DATES
+                left_out |= _could_belong_to(line, _DATES, confirmed)
             if (line.number, word) not in amounts and _looks_like_amount(line.words, index):
-                left_out |= _LIMITS
+                left_out |= _could_belong_to(line, _LIMITS, confirmed)
         for name, label in _LABELS.items():
             explained = _words_of(confirmed, {name})
             for mention in label.finditer(line.text):
@@ -169,6 +177,17 @@ def _fields_left_out(
                 if (line.number, last_word) not in explained:
                     left_out.add(name)
     return left_out
+
+
+def _could_belong_to(
+    line: Line, kind: Set[FieldName], confirmed: Mapping[FieldName, Sequence[_Match]]
+) -> set[FieldName]:
+    """Return the fields of the policies the line names, or of all policies if it names none.
+
+    A field without a value is always included, because the LLM may have skipped its policy.
+    """
+    named = tuple(prefix for prefix, name in _POLICIES.items() if name.search(line.text))
+    return {name for name in kind if not named or name.startswith(named) or not confirmed[name]}
 
 
 def _words_of(
