@@ -8,6 +8,7 @@ from psycopg.rows import class_row
 from coverlane.application.audit import SYSTEM, record_event
 from coverlane.application.jobs import ClaimedJob, enqueue_job, require_lease
 from coverlane.application.pdf import PdfProblem
+from coverlane.application.requirements import RequirementsNotFoundError
 from coverlane.application.storage import FileProblem
 from coverlane.application.vendors import VendorNotFoundError
 
@@ -22,10 +23,6 @@ class CannotRetryError(Exception):
 
 class PreviousRunNotFoundError(Exception):
     """This vendor has no such run in this organization."""
-
-
-class RequirementsNotFoundError(Exception):
-    """This organization has no requirements to check a certificate against."""
 
 
 # Trying again cannot help, because the same file would be read.

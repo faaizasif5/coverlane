@@ -12,12 +12,13 @@ from pydantic import BaseModel
 from coverlane.api.run_streams import TooManyStreamsError
 from coverlane.api.uploads import NotAPdfError, UploadTooLargeError
 from coverlane.application.approvals import DraftNotFoundError, NotAwaitingApprovalError
-from coverlane.application.checks import (
-    CannotRetryError,
-    CheckNotFoundError,
+from coverlane.application.checks import CannotRetryError, CheckNotFoundError
+from coverlane.application.fields import InvalidFieldsError, NotAwaitingConfirmationError
+from coverlane.application.members import AlreadyHasOrganizationError
+from coverlane.application.requirements import (
+    RequirementsChangedError,
     RequirementsNotFoundError,
 )
-from coverlane.application.fields import InvalidFieldsError, NotAwaitingConfirmationError
 from coverlane.application.storage import MAX_FILE_BYTES, FileError, FileProblem
 from coverlane.application.vendors import VendorNotFoundError
 from coverlane.infrastructure.access_tokens import InvalidTokenError, KeysUnavailableError
@@ -63,6 +64,11 @@ _ANSWERS: dict[type[Exception], tuple[int, str, str]] = {
         "no_organization",
         "Your account does not belong to an organization.",
     ),
+    AlreadyHasOrganizationError: (
+        status.HTTP_409_CONFLICT,
+        "already_has_organization",
+        "Your account already belongs to an organization.",
+    ),
     VendorNotFoundError: _NOT_FOUND,
     CheckNotFoundError: _NOT_FOUND,
     CannotRetryError: (
@@ -86,6 +92,11 @@ _ANSWERS: dict[type[Exception], tuple[int, str, str]] = {
         status.HTTP_409_CONFLICT,
         "no_requirements",
         "Your organization has no requirements to check a certificate against.",
+    ),
+    RequirementsChangedError: (
+        status.HTTP_409_CONFLICT,
+        "requirements_changed",
+        "The requirements have changed since you opened them.",
     ),
     TooManyStreamsError: (
         status.HTTP_503_SERVICE_UNAVAILABLE,

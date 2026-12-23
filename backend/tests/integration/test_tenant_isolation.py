@@ -125,8 +125,9 @@ def test_another_organizations_rows_cannot_be_changed(
     table: str,
     column: str,
 ) -> None:
-    update = sql.SQL("UPDATE {0} SET {1} = {1} WHERE organization_id = %s").format(
-        sql.Identifier("app", table), sql.Identifier(column)
+    owner = "id" if table == "organizations" else "organization_id"
+    update = sql.SQL("UPDATE {0} SET {1} = {1} WHERE {2} = %s").format(
+        sql.Identifier("app", table), sql.Identifier(column), sql.Identifier(owner)
     )
 
     with organization_transaction(pools[role], ours.organization_id) as connection:
