@@ -1,7 +1,5 @@
 import type { ReactNode } from "react";
 
-import type { ApiProblem } from "@/lib/api/client";
-
 export function Notice({
   title,
   children,
@@ -17,15 +15,8 @@ export function Notice({
   );
 }
 
-/** Says why a page's data could not be loaded. */
-export function LoadProblem({ problem }: { problem: ApiProblem }) {
-  if (problem.status === "refused" && problem.code === "no_organization") {
-    return (
-      <Notice title="Your account has no organization">
-        Ask the person who invited you to add you to theirs.
-      </Notice>
-    );
-  }
+/** Says that a page's data could not be loaded. */
+export function LoadProblem() {
   return (
     <Notice title="This could not be loaded">
       Please reload the page in a moment.

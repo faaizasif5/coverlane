@@ -28,7 +28,7 @@ async function EditForm({
 }: Pick<PageProps<"/vendors/[vendorId]/edit">, "params">) {
   const { vendorId } = await params;
   const result = await loadVendor(vendorId);
-  if (result.status !== "ok") return <LoadProblem problem={result} />;
+  if (result.status !== "ok") return <LoadProblem />;
 
   const { name, contact_email } = result.data;
   return (

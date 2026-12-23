@@ -37,7 +37,7 @@ const GROUPS = [
 
 async function Vendors() {
   const result = await listVendors();
-  if (result.status !== "ok") return <LoadProblem problem={result} />;
+  if (result.status !== "ok") return <LoadProblem />;
 
   const { vendors } = result.data;
   if (vendors.length === 0) {
