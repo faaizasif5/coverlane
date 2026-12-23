@@ -31,6 +31,8 @@ ORGANIZATION = "Sample General Contractors Inc."
 _ISSUES_DRAFTED = (
     "General liability expired on 2027-06-30.",
     "General liability expired on 2026-12-31.",
+    # Of the "expired" certificate, for the browser test.
+    "General liability expired on 2026-02-28.",
 )
 
 
