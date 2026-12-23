@@ -64,6 +64,11 @@ def auth_server() -> Generator[AuthServer]:
             self.end_headers()
             self.wfile.write(auth.body.encode())
 
+        def do_POST(self) -> None:
+            # Refusing before the body is read would sometimes reset the connection instead.
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_error(501)
+
         def log_message(self, format: str, *args: object) -> None:
             pass
 
