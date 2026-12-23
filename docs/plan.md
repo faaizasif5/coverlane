@@ -59,7 +59,7 @@ Login comes first, because every screen needs to know the user's organization. E
 | Done | `feat/login` | Sign in with a sample account, token checks in the API, organization lookup, signed-in layout (ADR 14) |
 | Done | `feat/vendors-and-uploads` | Vendors, uploads to Supabase Storage, status of each check, a retry for failed ones (ADR 15) |
 | Done | `feat/review-screen` | The PDF with highlighted evidence (ADR 16), confirming and correcting fields, findings, editing and approving the email |
-| Planned | `feat/runs-and-dashboard` | Live run page, vendor history, dashboard, and one Playwright test of the full workflow in CI |
+| In progress | `feat/runs-and-dashboard` | Live run page (ADR 17), vendor history, dashboard, and one Playwright test of the full workflow in CI |
 
 ## Phase 4: Accounts and demo
 
