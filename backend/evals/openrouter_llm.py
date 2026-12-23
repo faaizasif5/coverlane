@@ -2,6 +2,7 @@
 
 import json
 import time
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from threading import Lock
@@ -130,6 +131,8 @@ class OpenRouterLlm:
         self._client = _client(api_key, transport)
         self.cost = 0.0
         self.served_by: set[str] = set()
+        # How often each HTTP error came back, to explain an incomplete trial.
+        self.http_errors = Counter[int]()
 
     def complete(self, request: LlmRequest) -> LlmReply:
         body = self._body(request)
@@ -154,6 +157,7 @@ class OpenRouterLlm:
         try:
             response = self._client.post("chat/completions", content=body)
             if response.status_code != 200:
+                self.http_errors[response.status_code] += 1
                 problem = _problem(response.status_code)
                 if problem is not LlmProblem.UNAVAILABLE:
                     # Refused requests are not charged. After an outage or a timeout, the host may

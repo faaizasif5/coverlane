@@ -243,7 +243,12 @@ def run_openrouter(options: Options, transport: httpx2.BaseTransport | None = No
         model, number = job
         with OpenRouterLlm(api_key, model, budget, transport=transport) as llm:
             summary = run_model(llm, model.name, options.cases)
-        summary |= {"run": number, "dollars": llm.cost, "served_by": sorted(llm.served_by)}
+        summary |= {
+            "run": number,
+            "dollars": llm.cost,
+            "served_by": sorted(llm.served_by),
+            "http_errors": dict(llm.http_errors),
+        }
         return _save(f"{options.label}-run{number}", summary)
 
     jobs = [(model, number) for model in models for number in range(1, options.runs + 1)]
@@ -283,6 +288,7 @@ def _print(summary: Summary) -> None:
     print(f"  tokens: {summary['input_tokens']} in, {summary['output_tokens']} out")
     if "dollars" in summary:
         print(f"  ${summary['dollars']:.4f}, {', '.join(summary['served_by'])}")
+        print(f"  HTTP errors, including retried ones: {summary['http_errors'] or 'none'}")
     for item in summary["certificates"]:
         mistakes = {name: result for name, result in item["fields"].items() if result != "correct"}
         if item["error"] or mistakes:

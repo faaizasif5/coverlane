@@ -171,6 +171,7 @@ def test_a_passing_problem_is_retried(connect: Connect, waits: list[float]) -> N
         assert llm.complete(REQUEST).text == "{}"
 
     assert waits == [7, 4]
+    assert llm.http_errors == {429: 1, 503: 1}
 
 
 def test_a_refused_request_is_not_retried(connect: Connect) -> None:
