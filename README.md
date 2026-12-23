@@ -16,7 +16,7 @@ You also need a free [Groq API key](https://console.groq.com). Turn on Zero Data
 pnpm dev
 ```
 
-This installs dependencies, starts Postgres and Supabase Auth, applies database migrations, and starts the API, the worker and the web app. The first run also downloads Python, Node and the Supabase images, so it takes several minutes.
+This installs dependencies, starts Postgres, Supabase Auth and Supabase Storage, applies database migrations, and starts the API, the worker and the web app. The first run also downloads Python, Node and the Supabase images, so it takes several minutes.
 
 - Web app: <http://localhost:3000>. Sign in with `sam@example.com` and `sample-password`, an account that exists only on your computer.
 - API docs: <http://localhost:8000/docs>

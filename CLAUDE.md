@@ -10,7 +10,7 @@ Checks subcontractors' insurance certificates and drafts follow-up emails for a 
 
 | Command | Purpose |
 |---|---|
-| `pnpm dev` | Start Postgres and Supabase Auth, apply migrations, create the sample account, and run the API, worker and web app. Needs Docker. |
+| `pnpm dev` | Start Postgres, Supabase Auth and Storage, apply migrations, create the sample account, and run the API, worker and web app. Needs Docker. |
 | `pnpm check` | Every check CI runs except secret scanning and API type drift. Needs Postgres running. |
 | `pnpm api:types` | Regenerate the web app's API types. Run after any API change and commit the result. |
 | `pnpm eval` | Measure extraction per field and email drafts with live Groq calls. Never tune anything on the held-out results. |
@@ -53,11 +53,13 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - **Workflow nodes use the database only inside `_step()`.** LangGraph saves the text of a node's error, which could contain customer data.
 - **A person confirms every certificate before the rules run** (ADR 9). One eval run met our pass mark, but only on simple synthetic layouts, so never skip this when all fields look certain.
 - **The worker reads PDFs only through `read_pdf_safely`** (ADR 10). `read_pdf` has no time or memory limit.
+- **A storage path is made by our server or read from a row of the current organization,** never taken from the caller. The storage key can read every file (ADR 15).
+- **Storage answers a missing file with status 400.** Read the `code` in its reply, never only the status.
 - **Decisions are read from `approvals`, not passed to LangGraph** with `Command(resume=...)` (ADR 3).
 
 ## Gotchas
 
-- `supabase db start` applies migrations only to a new database. A change to `supabase/config.jsonc` needs `pnpm exec supabase stop` first. `pnpm dev` also runs `supabase db push --include-seed` for existing ones.
+- `supabase db start` applies migrations only to a new database. A change to `supabase/config.jsonc` needs `pnpm exec supabase stop` first. `pnpm dev` also runs `supabase db push --include-seed` for existing ones. That runs new seed files but never changed ones, so add a file instead of editing one.
 - Backend tests build their own `coverlane_test` database from the migrations, so a running worker cannot take their jobs. Two runs at once clash unless one sets a different `TEST_DATABASE`.
 - Starlette's test client uses `httpx2`, not `httpx`.
 - The shadcn CLI fails under pnpm (seen with 4.24). Copy component source from its registry: `https://ui.shadcn.com/r/styles/new-york-v4/<name>.json`.
