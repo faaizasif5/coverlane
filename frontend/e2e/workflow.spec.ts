@@ -23,7 +23,15 @@ test("a certificate with an issue is corrected", async ({ page, context }) => {
 
   // Stays open in its own tab and is never reloaded, so every step has to arrive live.
   const steps = await context.newPage();
+  const stream = steps.waitForResponse(/\/run\/events$/);
+  // The page would refresh itself without a stream, which must not hide that it is broken.
+  let refreshes = 0;
+  steps.on("request", (request) => {
+    if (request.url().includes("/run?_rsc=")) refreshes += 1;
+  });
   await steps.goto(`${page.url()}/run`);
+  expect((await stream).status()).toBe(200);
+  expect((await stream).headers()["content-type"]).toBe("text/event-stream");
   const now = steps.getByRole("status");
   await expect(now).toHaveText("A person confirms the fields");
 
@@ -63,6 +71,7 @@ test("a certificate with an issue is corrected", async ({ page, context }) => {
   ]) {
     await expect(steps.getByText(step, { exact: true })).toBeVisible();
   }
+  expect(refreshes).toBe(0);
 
   await page.goto("/dashboard");
   await expect(group(page, "Issues found")).toContainText(VENDOR);
