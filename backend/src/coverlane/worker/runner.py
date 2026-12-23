@@ -104,8 +104,6 @@ class Worker:
                 self._work_on(job)
             except LeaseLostError:
                 _logger.warning("job_lease_lost")
-            except SimulatedCrashError:
-                self._abandon(job)
         return True
 
     def _work_on(self, job: ClaimedJob) -> None:
@@ -121,6 +119,8 @@ class Worker:
                 outcome = self._handler(self._pool, job)
         except LeaseLostError:
             raise
+        except SimulatedCrashError:
+            self._abandon(job)
         except Exception as error:  # noqa: BLE001 - most failures are retried, then given up
             # Only the type: the message could contain customer data.
             known = isinstance(error, CheckError | StepFailedError)

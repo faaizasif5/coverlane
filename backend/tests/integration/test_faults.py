@@ -15,8 +15,10 @@ from sample_checks import UNUSED, approve, confirm, sample_worker, start
 from tenants import Tenant
 
 from coverlane.application import fields as fields_module
+from coverlane.application.jobs import MAX_ATTEMPTS, ClaimedJob
 from coverlane.application.samples import Sample
-from coverlane.worker.runner import Worker
+from coverlane.worker.faults import SimulatedCrashError
+from coverlane.worker.runner import JobOutcome, Worker
 from tests.auth_server import AuthServer
 
 WHILE_READING = ["pdf_timeout", "damaged_reply", "worker_crash"]
@@ -213,3 +215,39 @@ def test_an_uploaded_certificate_cannot_be_broken(
         run = client.get(f"/checks/{run_id}/run").json()
 
     assert run["can_break"] is False
+
+
+def test_a_crashed_run_that_someone_else_took_over_does_not_stop_the_worker(
+    admin: psycopg.Connection, client: TestClient, worker_pool: ConnectionPool, vendor_id: str
+) -> None:
+    check_id = start(client, vendor_id, "expired", "worker_crash")
+
+    def lose_the_lease_and_crash(_pool: ConnectionPool, _job: ClaimedJob) -> JobOutcome:
+        admin.execute(
+            "UPDATE app.jobs SET lease_token = gen_random_uuid(), lease_owner = 'another worker'"
+        )
+        raise SimulatedCrashError
+
+    assert Worker(worker_pool, lose_the_lease_and_crash).run_next_job()
+
+    job = admin.execute(
+        """
+        SELECT lease_owner, lease_expires_at > now() + interval '30 seconds'
+        FROM app.jobs WHERE check_run_id = %s
+        """,
+        [check_id],
+    ).fetchone()
+    assert job == ("another worker", True)
+
+
+@pytest.mark.parametrize("fault", WHILE_READING)
+def test_a_fault_never_uses_up_the_last_attempt(
+    admin: psycopg.Connection, client: TestClient, worker: Worker, vendor_id: str, fault: str
+) -> None:
+    check_id = start(client, vendor_id, "expired", fault)
+    admin.execute("UPDATE app.jobs SET attempts = %s", [MAX_ATTEMPTS - 1])
+
+    worker.run_next_job()
+
+    assert run_status(admin, UUID(check_id)) == "awaiting_confirmation"
+    assert "fault_happened" not in steps(client, check_id)

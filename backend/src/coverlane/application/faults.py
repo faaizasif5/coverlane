@@ -8,7 +8,7 @@ from enum import StrEnum
 import psycopg
 
 from coverlane.application.audit import SYSTEM, record_event
-from coverlane.application.jobs import ClaimedJob, require_lease
+from coverlane.application.jobs import MAX_ATTEMPTS, ClaimedJob, require_lease
 
 
 class Fault(StrEnum):
@@ -21,6 +21,9 @@ class Fault(StrEnum):
 def take_fault(connection: psycopg.Connection, job: ClaimedJob, fault: Fault) -> bool:
     """Say whether this fault should happen to the run now. It is true only once."""
     require_lease(connection, job)
+    # Then the run could not recover.
+    if job.attempt >= MAX_ATTEMPTS:
+        return False
     run = connection.execute(
         """
         UPDATE app.check_runs SET fault_happened_at = now()
