@@ -104,8 +104,8 @@ def test_harmless_forms_and_images_are_read(draw: Callable[[Canvas], object]) ->
     assert read_pdf(pdf(draw)).lines
 
 
-def test_nul_characters_are_removed() -> None:
-    """Postgres cannot store them, and a font can produce them."""
+def test_control_characters_are_removed() -> None:
+    """A font can produce them. Nobody can see them, and a confirmed value may not hold any."""
     word = {"x0": 1, "x1": 9, "top": 1, "bottom": 9}
     page = SimpleNamespace(
         annots=[],
@@ -113,7 +113,7 @@ def test_nul_characters_are_removed() -> None:
         mediabox=(0, 0, 100, 100),
         rotation=0,
         page_obj=SimpleNamespace(mediabox=(0, 0, 100, 100), cropbox=(0, 0, 100, 100)),
-        extract_words=lambda: [{**word, "text": "Ro\0ofing"}, {**word, "text": "\0"}],
+        extract_words=lambda: [{**word, "text": "Ro\0of\x01ing\x7f"}, {**word, "text": "\0"}],
     )
 
     (line,) = pdf_text._lines_of_words(cast(Page, page))  # pyright: ignore[reportPrivateUsage]

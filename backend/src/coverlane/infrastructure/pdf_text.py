@@ -1,3 +1,4 @@
+import re
 from collections.abc import Generator
 from contextlib import contextmanager
 from io import BytesIO
@@ -28,6 +29,7 @@ _LINE_TOLERANCE = 3
 # A scan can have a little real text, such as a fax header.
 _MIN_WORDS_OVER_IMAGE = 20
 _LARGE_IMAGE = 0.5
+_CONTROL_CHARACTER = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def read_pdf(data: bytes) -> Document:
@@ -59,10 +61,10 @@ def _lines_of_words(page: Page) -> list[tuple[Word, ...]]:
         raise UnsupportedPdfError(PdfProblem.FILLED_FORM)
     visible = _visible_part(page)
     words = [
-        # Fonts can produce NUL characters, which Postgres cannot store.
+        # Fonts can produce control characters. Nobody could see them to confirm them.
         word | {"text": text}
         for word in page.extract_words()
-        if (text := word["text"].replace("\0", ""))
+        if (text := _CONTROL_CHARACTER.sub("", word["text"]))
         # Nobody could see text outside the visible part to confirm it.
         and word["x1"] > visible.left
         and word["x0"] < visible.right
