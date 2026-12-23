@@ -30,10 +30,10 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
 
 async function OrganizationName() {
   const result = await getOrganization();
-  if (result.status !== "found") return null;
+  if (result.status !== "ok") return null;
   return (
     <span className="truncate text-sm text-muted-foreground">
-      {result.organization.name}
+      {result.data.name}
     </span>
   );
 }

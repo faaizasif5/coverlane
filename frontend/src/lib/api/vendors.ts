@@ -1,0 +1,60 @@
+import "server-only";
+
+import { callApi } from "./client";
+import type { components } from "./schema";
+
+export type Check = components["schemas"]["CheckResponse"];
+export type VendorDetails = components["schemas"]["VendorDetails"];
+
+// The API waits up to 15 seconds for the file to be stored.
+const UPLOAD_TIMEOUT_MS = 30_000;
+
+export function listVendors() {
+  return callApi("Loading vendors", (client) => client.GET("/vendors"));
+}
+
+export function getVendor(vendorId: string) {
+  return callApi("Loading a vendor", (client) =>
+    client.GET("/vendors/{vendor_id}", {
+      params: { path: { vendor_id: vendorId } },
+    }),
+  );
+}
+
+export function addVendor(details: VendorDetails) {
+  return callApi("Adding a vendor", (client) =>
+    client.POST("/vendors", { body: details }),
+  );
+}
+
+export function updateVendor(vendorId: string, details: VendorDetails) {
+  return callApi("Changing a vendor", (client) =>
+    client.PUT("/vendors/{vendor_id}", {
+      params: { path: { vendor_id: vendorId } },
+      body: details,
+    }),
+  );
+}
+
+export function uploadCertificate(vendorId: string, asOf: string, file: Blob) {
+  return callApi(
+    "Uploading a certificate",
+    (client) =>
+      client.POST("/vendors/{vendor_id}/certificates", {
+        params: { path: { vendor_id: vendorId }, query: { as_of: asOf } },
+        headers: { "Content-Type": "application/pdf" },
+        // The generated types describe binary content as a string.
+        body: file as unknown as string,
+        bodySerializer: (body) => body,
+      }),
+    UPLOAD_TIMEOUT_MS,
+  );
+}
+
+export function retryCheck(checkId: string) {
+  return callApi("Trying a check again", (client) =>
+    client.POST("/checks/{check_id}/retry", {
+      params: { path: { check_id: checkId } },
+    }),
+  );
+}

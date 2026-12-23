@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 
+import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,12 +35,7 @@ export function SignInForm() {
           required
         />
       </div>
-      <p
-        role="alert"
-        className="text-sm font-medium text-destructive empty:hidden"
-      >
-        {pending ? null : state.error}
-      </p>
+      <FormError>{pending ? null : state.error}</FormError>
       <Button type="submit" size="lg" className="w-full" disabled={pending}>
         {pending ? "Signing in…" : "Sign in"}
       </Button>
