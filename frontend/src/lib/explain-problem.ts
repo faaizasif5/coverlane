@@ -12,6 +12,8 @@ const EXPLANATIONS: Record<string, string> = {
   file_too_large: "The file is larger than 4 MB.",
   upload_limit:
     "You have uploaded 5 certificates today. You can upload again tomorrow, or check a sample now.",
+  sample_limit:
+    "You have checked 20 samples today. You can check more tomorrow.",
   not_for_guests: "The demo works with samples only. Sign in to do this.",
   demo_full: "Many people are trying the demo. Please try again later.",
   cannot_retry: "This check cannot be tried again.",

@@ -186,6 +186,16 @@ def test_a_sample_of_another_vendor_does_not_exist(client: TestClient, vendor_id
     assert (response.status_code, response.json()["code"]) == (404, "not_found")
 
 
+def test_a_guest_can_check_twenty_samples_a_day(client: TestClient, vendor_id: str) -> None:
+    """Everyone shares one worker, which would be busy with them."""
+    for _ in range(20):
+        start(client, vendor_id, "expired")
+
+    response = client.post(f"/vendors/{vendor_id}/samples", json={"sample": "expired"})
+
+    assert (response.status_code, response.json()["code"]) == (429, "sample_limit")
+
+
 def test_saved_replies_are_not_mixed_up_with_uploads(
     admin: psycopg.Connection, client: TestClient, vendor_id: str
 ) -> None:

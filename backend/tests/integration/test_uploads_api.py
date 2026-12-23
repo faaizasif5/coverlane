@@ -9,39 +9,18 @@ from uuid import UUID, uuid4
 
 import psycopg
 import pytest
-from api_client import client_for, signed_in
+from api_client import MemoryStorage, client_for, signed_in
 from fastapi import Request
 from fastapi.testclient import TestClient
 from tenants import Tenant, create_tenant
 
 from coverlane.api import vendors
 from coverlane.api.uploads import UploadTooLargeError, read_upload
-from coverlane.application.storage import MAX_FILE_BYTES, FileError, FileProblem
+from coverlane.application.storage import MAX_FILE_BYTES
 from tests.auth_server import AuthServer
 
 PDF = b"%PDF-1.7\nexample"
 AS_OF = "2027-03-01"
-
-
-class MemoryStorage:
-    def __init__(self) -> None:
-        self.files: dict[str, bytes] = {}
-        self.broken: set[str] = set()
-
-    def save(self, path: str, data: bytes) -> None:
-        self._fail_if_broken("save")
-        self.files[path] = data
-
-    def read(self, path: str) -> bytes:
-        return self.files[path]
-
-    def delete(self, path: str) -> None:
-        self._fail_if_broken("delete")
-        del self.files[path]
-
-    def _fail_if_broken(self, operation: str) -> None:
-        if operation in self.broken:
-            raise FileError(FileProblem.UNAVAILABLE)
 
 
 @pytest.fixture

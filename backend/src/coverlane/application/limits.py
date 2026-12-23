@@ -1,26 +1,49 @@
-"""How many certificates a user can upload, because everyone shares one free LLM quota (ADR 19)."""
+"""How many checks a user can start in a day (ADR 19)."""
 
 from uuid import UUID
 
 import psycopg
 
+# Everyone shares one free LLM quota.
 UPLOADS_PER_DAY = 5
+# These do not use the LLM, but everyone shares one worker and one small database.
+SAMPLES_PER_DAY = 20
 
 
 class UploadLimitError(Exception):
     """The user has uploaded as many certificates today as they can."""
 
 
+class SampleLimitError(Exception):
+    """The user has checked as many samples today as they can."""
+
+
 def require_upload_left(
     connection: psycopg.Connection, organization_id: UUID, user_id: UUID
 ) -> None:
-    """Refuse the user's next upload of this UTC day if it would be one too many.
+    """Refuse the user's next upload of this UTC day if it would be one too many."""
+    if _started_today(connection, organization_id, user_id, samples=False) >= UPLOADS_PER_DAY:
+        raise UploadLimitError
 
-    Later uploads of the same user wait here until the transaction ends, so two at once cannot both
-    be the last one.
+
+def require_sample_left(
+    connection: psycopg.Connection, organization_id: UUID, user_id: UUID
+) -> None:
+    """Refuse the user's next sample of this UTC day if it would be one too many."""
+    if _started_today(connection, organization_id, user_id, samples=True) >= SAMPLES_PER_DAY:
+        raise SampleLimitError
+
+
+def _started_today(
+    connection: psycopg.Connection, organization_id: UUID, user_id: UUID, *, samples: bool
+) -> int:
+    """Count the user's checks of one kind.
+
+    Another count for the same user waits here until the transaction ends, so two checks at once
+    cannot both be the last one.
     """
     connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [str(user_id)])
-    [(uploads,)] = connection.execute(
+    [(started,)] = connection.execute(
         """
         SELECT count(*) FROM app.audit_events AS event
         JOIN app.check_runs AS run
@@ -29,9 +52,9 @@ def require_upload_left(
           ON certificate.organization_id = run.organization_id
           AND certificate.id = run.certificate_id
         WHERE event.organization_id = %s AND event.actor = %s AND event.action = 'check_started'
-          AND event.created_at >= date_trunc('day', now(), 'UTC') AND certificate.sample IS NULL
+          AND event.created_at >= date_trunc('day', now(), 'UTC')
+          AND (certificate.sample IS NOT NULL) = %s
         """,
-        [organization_id, str(user_id)],
+        [organization_id, str(user_id), samples],
     ).fetchall()
-    if uploads >= UPLOADS_PER_DAY:
-        raise UploadLimitError
+    return started

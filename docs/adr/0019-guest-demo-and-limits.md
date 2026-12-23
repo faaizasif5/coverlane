@@ -19,6 +19,7 @@ A visitor should see the whole workflow within two minutes, without an account. 
 
 - The sample certificates are part of the app. A certificate is either an uploaded file or a sample, never both.
 - The worker reads the PDF and checks the LLM's reply against it as usual. Only the reply is a saved one, recorded from Groq earlier. The check and its email say so.
+- **A sample never stands for a real certificate.** Once a vendor has an uploaded certificate, the dashboard ignores its samples. Samples and uploads are never compared with each other.
 - **A sample never calls Groq.** If no saved email fits, for example because someone changed a value, the email uses the fixed wording (ADR 13). The sample with hidden instructions always does: our checks refused what Groq wrote for it.
 - Samples are always checked for 1 December 2026, so their results do not change over time.
 
@@ -30,6 +31,7 @@ A visitor should see the whole workflow within two minutes, without an account. 
 **Limits**
 
 - A user can upload 5 certificates per UTC day. Samples do not count.
+- A user can check 20 samples per UTC day. They do not use Groq, but everyone shares one worker and one small database.
 - A failed check can be tried again 3 times. Otherwise retries would get around the limit on uploads.
 - There can be 200 demos at once.
 - If Groq asks us to wait longer than 10 minutes, its daily limit is used up. The check then fails at once and says so, instead of trying again.

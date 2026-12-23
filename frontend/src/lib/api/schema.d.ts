@@ -615,6 +615,7 @@ export interface components {
             standing: components["schemas"]["Standing"];
             /** Reasons */
             reasons: string[];
+            sample: components["schemas"]["Sample"] | null;
         };
         /** ReviewResponse */
         ReviewResponse: {
@@ -1575,6 +1576,15 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

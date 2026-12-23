@@ -163,7 +163,10 @@ def vendor_checks(
 
 
 def latest_checks(connection: psycopg.Connection, organization_id: UUID) -> dict[UUID, Check]:
-    """Return the newest check of each vendor that has one."""
+    """Return the newest check of each vendor that has one.
+
+    A sample counts only for a vendor without uploaded certificates.
+    """
     with connection.cursor(row_factory=class_row(Check)) as cursor:
         checks = cursor.execute(
             """
@@ -180,7 +183,8 @@ def latest_checks(connection: psycopg.Connection, organization_id: UUID) -> dict
               ON certificate.organization_id = run.organization_id
               AND certificate.id = run.certificate_id
             WHERE run.organization_id = %s
-            ORDER BY certificate.vendor_id, run.created_at DESC, run.id
+            ORDER BY certificate.vendor_id, certificate.sample IS NOT NULL, run.created_at DESC,
+                     run.id
             """,
             [organization_id],
         ).fetchall()

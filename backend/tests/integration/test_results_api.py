@@ -7,8 +7,9 @@ from uuid import UUID
 
 import psycopg
 import pytest
-from api_client import client_for, signed_in
+from api_client import MemoryStorage, client_for, signed_in
 from fastapi.testclient import TestClient
+from httpx2 import Response
 from runs import EXPIRED, IN_FORCE, add_run
 from tenants import Tenant, create_tenant
 
@@ -104,6 +105,7 @@ def test_a_vendor_stands_as_its_newest_result(
         "as_of": "2027-01-15",
         "standing": "issues_found",
         "reasons": ["About insured_name.", "About additional_insured."],
+        "sample": None,
     }
 
 
@@ -263,3 +265,72 @@ def test_another_organizations_results_are_not_mixed_in(
 
     assert listed_vendor(client, headers)["latest_result"]["standing"] == "no_issues_found"
     assert len(history(client, headers, tenant)) == 1
+
+
+def make_sample(admin: psycopg.Connection, tenant: Tenant, run_id: UUID) -> None:
+    """Let the run check a sample instead of an uploaded file."""
+    admin.execute(
+        """
+        WITH certificate AS (
+          INSERT INTO app.certificates (organization_id, vendor_id, sample, sha256)
+          VALUES (%s, %s, 'expired', repeat('a', 64)) RETURNING id
+        )
+        UPDATE app.check_runs SET certificate_id = certificate.id FROM certificate
+        WHERE check_runs.id = %s
+        """,
+        [tenant.organization_id, tenant.vendor_id, run_id],
+    )
+
+
+def test_a_sample_never_hides_the_result_of_an_upload(
+    admin: psycopg.Connection, client: TestClient, headers: dict[str, str], tenant: Tenant
+) -> None:
+    upload = add_check(admin, tenant, Rule.GENERAL_LIABILITY_IN_FORCE)
+    make_sample(admin, tenant, add_check(admin, tenant))
+
+    vendor = listed_vendor(client, headers)
+
+    assert vendor["latest_result"]["check_id"] == str(upload)
+    assert vendor["latest_result"]["sample"] is None
+    assert vendor["latest_check"]["id"] == str(upload)
+
+
+def test_a_result_says_that_it_comes_from_a_sample(
+    admin: psycopg.Connection, client: TestClient, headers: dict[str, str], tenant: Tenant
+) -> None:
+    run_id = add_check(admin, tenant)
+    make_sample(admin, tenant, run_id)
+
+    result = listed_vendor(client, headers)["latest_result"]
+
+    assert (result["check_id"], result["sample"]) == (str(run_id), "expired")
+
+
+def test_uploads_and_samples_are_not_compared_with_each_other(
+    admin: psycopg.Connection,
+    api_url: str,
+    auth: AuthServer,
+    headers: dict[str, str],
+    tenant: Tenant,
+) -> None:
+    upload = add_check(admin, tenant)
+    sample = add_check(admin, tenant)
+    make_sample(admin, tenant, sample)
+
+    with client_for(api_url, auth.url, MemoryStorage(), today=TODAY) as client:
+        uploaded = client.post(
+            f"/vendors/{tenant.vendor_id}/certificates?as_of=2027-02-01",
+            content=b"%PDF-1.7",
+            headers=headers | {"Content-Type": "application/pdf"},
+        )
+        sampled = client.post(
+            f"/vendors/{tenant.vendor_id}/samples", json={"sample": "corrected"}, headers=headers
+        )
+
+    def followed_by(response: Response) -> object:
+        query = "SELECT previous_run_id FROM app.check_runs WHERE id = %s"
+        row = admin.execute(query, [response.json()["id"]]).fetchone()
+        assert row is not None
+        return row[0]
+
+    assert (followed_by(uploaded), followed_by(sampled)) == (upload, sample)

@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { CheckStatus } from "@/components/check-status";
 import { Loading, LoadProblem, Notice } from "@/components/notice";
 import { RefreshWhileChecking } from "@/components/refresh-while-checking";
+import { SampleNote } from "@/components/sample-note";
 import { Button } from "@/components/ui/button";
 import { type ListedVendor, listVendors } from "@/lib/api/vendors";
 import { brand } from "@/lib/brand";
@@ -95,6 +96,7 @@ function VendorGroup({
                 {vendor.name}
               </Link>
               <Reasons reasons={vendor.latest_result?.reasons ?? []} />
+              {vendor.latest_result?.sample && <SampleNote />}
             </div>
             <Progress vendor={vendor} />
           </li>
