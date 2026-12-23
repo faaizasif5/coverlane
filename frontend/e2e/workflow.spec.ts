@@ -134,6 +134,38 @@ test("a new user has a certificate with an issue corrected", async ({
   await expect(page.getByText("expired or was already used")).toBeVisible();
 });
 
+test("a guest corrects a sample without an account", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
+  await expect(page.getByText("Deleted after 24 hours.")).toBeVisible();
+  await expect(page.getByLabel("PDF file")).toHaveCount(0);
+  const vendorUrl = page.url();
+
+  await checkSample(page, "Expired policy");
+  await insurerOf(page, "Auto liability").fill("Placeholder Casualty Group");
+  await confirmFields(page);
+  await expect(page.getByText("we saved it")).toBeVisible();
+  await page.getByRole("button", { name: "Approve and send" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Email sent to the test inbox" }),
+  ).toBeVisible();
+
+  await page.goto(vendorUrl);
+  await checkSample(page, "Corrected certificate");
+  await confirmFields(page);
+  await expect(
+    page.getByRole("heading", { name: "No issues found, please review" }),
+  ).toBeVisible();
+  await page.goto(vendorUrl);
+  await expect(page.getByText("1 fixed")).toBeVisible();
+
+  // Coming back leads to the same demo.
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await expect(page.getByRole("link", { name: VENDOR })).toBeVisible();
+});
+
 test("a forged return link signs nobody in and leads nowhere else", async ({
   page,
 }) => {
@@ -203,6 +235,15 @@ async function upload(page: Page, certificate: string) {
   await page.getByLabel("Check coverage on").fill(COVERAGE_DATE);
   await page.getByRole("button", { name: "Upload and check" }).click();
   await expect(page.getByText("Ready to review").first()).toBeVisible();
+}
+
+async function checkSample(page: Page, name: string) {
+  await page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name }) })
+    .getByRole("button")
+    .click();
+  await expect(page.getByText("Sample. The AI’s replies")).toBeVisible();
 }
 
 async function confirmFields(page: Page) {

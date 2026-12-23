@@ -44,6 +44,7 @@ def serve_api() -> None:
             api_database_url=SecretStr(log_in_as(url_of(DATABASE), "coverlane_api:local-api")),
             supabase_url=settings.supabase_url,
             supabase_secret_key=settings.supabase_secret_key,
+            demo_enabled=True,
         )
     )
     app.dependency_overrides[current_date] = lambda: TODAY
@@ -59,13 +60,20 @@ def work() -> None:
 
 
 def clean() -> None:
-    """Remove the files this database knows of, the database, and the account of the test."""
+    """Remove the files this database knows of, the database, and the accounts of the test."""
     with psycopg.connect(url_of(DATABASE)) as connection, _storage() as storage:
-        for (path,) in connection.execute("SELECT storage_path FROM app.certificates").fetchall():
+        paths = connection.execute(
+            "SELECT storage_path FROM app.certificates WHERE storage_path IS NOT NULL"
+        ).fetchall()
+        for (path,) in paths:
             storage.delete(path)
+        users = connection.execute("SELECT user_id FROM app.organization_members").fetchall()
     drop_database(DATABASE)
     with psycopg.connect(ADMIN_URL) as connection:
-        connection.execute("DELETE FROM auth.users WHERE email = %s", [os.environ["E2E_EMAIL"]])
+        connection.execute(
+            "DELETE FROM auth.users WHERE email = %s OR id = ANY(%s)",
+            [os.environ["E2E_EMAIL"], [user_id for (user_id,) in users]],
+        )
 
 
 def _storage_settings() -> StorageSettings:

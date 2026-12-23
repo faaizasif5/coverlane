@@ -20,6 +20,7 @@ const E2E_EMAIL = `e2e-${Date.now()}@example.com`;
 // Never read .env: nothing here may reach a hosted project or call an LLM.
 const web = {
   ...process.env,
+  DEMO_ENABLED: "true",
   SUPABASE_URL,
   SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
   EMAIL_SIGN_IN_ENABLED: "true",
