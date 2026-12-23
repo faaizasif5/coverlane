@@ -3,8 +3,12 @@ import "server-only";
 import { callApi } from "./client";
 import type { components } from "./schema";
 
-export type Check = components["schemas"]["CheckResponse"];
-export type VendorDetails = components["schemas"]["VendorDetails"];
+type Schemas = components["schemas"];
+export type Check = Schemas["CheckResponse"];
+export type CheckInHistory = Schemas["CheckInHistoryResponse"];
+export type ListedVendor = Schemas["ListedVendor"];
+export type Rule = Schemas["Rule"];
+export type VendorDetails = Schemas["VendorDetails"];
 
 // The API waits up to 15 seconds each to reach Storage, send the file and get an answer. Giving up
 // before it does would show an error for a check that may still start.
