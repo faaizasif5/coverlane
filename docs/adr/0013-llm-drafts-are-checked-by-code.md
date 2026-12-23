@@ -9,9 +9,9 @@ An LLM can explain an issue better than a list of rule results. It can also chan
 ## Decision
 
 - **The LLM gets only the two company names and the issues,** never the PDF or the contact address. It writes a subject, an opening, one request per issue and a closing.
-- **Code refuses a draft** unless each issue has exactly one request that repeats its amounts, dates and names as the rules wrote them, and the draft has no other number. It also refuses links, email addresses, very long text and words that promise coverage.
-- **If there is no usable draft, the email uses fixed wording** and the check continues. Each draft records who wrote it.
-- **A person still approves every email.** The checks cannot judge tone or meaning.
+- **Code refuses a draft** unless each issue has exactly one request that repeats its amounts, dates and names as the rules wrote them and names the same policies. The draft may have no other number, date or deadline, in digits or in words. Links, email addresses, invisible characters, very long text and words that promise coverage are refused too.
+- **If there is no usable draft, the email uses fixed wording** and the check continues. If the insured or the certificate holder has a name that holds a link, the fixed wording leaves that name out. Each draft records who wrote it.
+- **A person still approves every email.** The checks cannot judge tone or meaning. For example, they cannot tell that two amounts were swapped.
 
 ## Alternatives
 

@@ -138,7 +138,7 @@ Fields: insured name, certificate holder, insurers, policy numbers, effective an
 
 - Each field has a value, evidence location and status: `found`, `missing` or `unclear`.
 - The LLM lists every place that states a field, each with a value, a quote and a line number, never coordinates. Our code finds the value at that line, computes the box, and parses the value from the document's own words. For dates, amounts and yes/no answers, the value on that line is enough if the quote is worded differently.
-- A field is `unclear` if any place cannot be confirmed, if places disagree, or if the document has a date, amount or yes/no label of that kind that the LLM did not list. If the line with that date or amount names a policy, this affects only that policy's fields and any the LLM reported missing.
+- A field is `unclear` if any place cannot be confirmed, if places disagree, or if the document has a date, amount or yes/no label of that kind that the LLM did not list. If the line with that date or amount names a policy, this affects only that policy's fields and any the LLM reported missing. A line about all policies, or about excess cover, still affects every policy.
 - A person confirms or corrects every field before any rule runs. A missing value is never guessed, and the reviewer sees that `missing` is the LLM's unverified claim.
 - PDFs need a text layer. Scans and filled-in PDF forms get a clear "not supported yet" message.
 - PDFs are read in a separate process with time and memory limits. A 2 KB file can need 500 MB.

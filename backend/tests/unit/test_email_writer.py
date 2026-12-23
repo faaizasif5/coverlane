@@ -22,7 +22,8 @@ RENAMED = f'The insured is "Another Company", not "{VENDOR}".'
 BRIEF = Brief(VENDOR, BUILDER, (EXPIRED, LIMIT, RENAMED))
 
 EXPIRED_REQUEST = "Your general liability policy ended on 2027-06-30. Please send the renewal."
-LIMIT_REQUEST = "Please raise the limit per occurrence from $500,000 to at least $1,000,000."
+LIMIT_REQUEST = "Please raise your general liability limit from $500,000 to at least $1,000,000."
+NO_WORKERS_COMP = "No workers' compensation policy is listed."
 RENAMED_REQUEST = f"The certificate names Another Company. Please have it name {VENDOR}."
 
 
@@ -85,11 +86,11 @@ def test_requests_follow_the_order_of_the_rules() -> None:
 
 def test_line_breaks_cannot_add_structure() -> None:
     email = write_email(
-        FakeLlm(reply(subject="Update\r\nBcc: someone", opening="One.\n\n- Two")), BRIEF
+        FakeLlm(reply(subject="Update\r\nBcc: someone", opening="First.\n\n- More")), BRIEF
     )
 
     assert email.subject == "Update Bcc: someone"
-    assert "\n\nOne. - Two\n\n" in email.body
+    assert "\n\nFirst. - More\n\n" in email.body
 
 
 @pytest.mark.parametrize(
@@ -141,6 +142,19 @@ def test_each_issue_needs_exactly_one_request(requests: list[tuple[int, str]]) -
             DraftProblem.UNEXPECTED_NUMBER,
             id="a fact of another issue",
         ),
+        pytest.param(
+            "Raise $500,000 to $1,000,000M.", DraftProblem.MISSING_FACT, id="followed by a letter"
+        ),
+        pytest.param(
+            "Raise $500,000 to $1,000,000, not to $1,000,000M.",
+            DraftProblem.UNEXPECTED_NUMBER,
+            id="repeated with a letter",
+        ),
+        pytest.param(
+            "Raise $500,000 to $1,000,000, or two million.",
+            DraftProblem.UNEXPECTED_NUMBER,
+            id="amount in words",
+        ),
     ],
 )
 def test_a_request_states_exactly_the_facts_of_its_issue(
@@ -157,6 +171,56 @@ def test_a_request_about_a_name_states_both_names() -> None:
     assert problem_with(text) == DraftProblem.MISSING_FACT
 
 
+@pytest.mark.parametrize(
+    ("issue", "text"),
+    [
+        pytest.param(EXPIRED, "Your auto liability ended on 2027-06-30.", id="another policy"),
+        pytest.param(EXPIRED, "Your policy ended on 2027-06-30.", id="no policy"),
+        pytest.param(
+            EXPIRED, "Your general liability and umbrella ended on 2027-06-30.", id="one more"
+        ),
+        pytest.param(NO_WORKERS_COMP, "Please send your umbrella policy.", id="nothing in common"),
+        pytest.param(
+            RENAMED, f"Your auto policy names Another Company, not {VENDOR}.", id="not in the issue"
+        ),
+    ],
+)
+def test_a_request_names_exactly_the_policies_of_its_issue(issue: str, text: str) -> None:
+    brief = Brief(VENDOR, BUILDER, (issue,))
+
+    assert problem_with(reply([(1, text)]), brief) == DraftProblem.WRONG_POLICY
+
+
+@pytest.mark.parametrize(
+    ("issue", "text"),
+    [
+        (EXPIRED, "Your GL policy ended on 2027-06-30."),
+        (NO_WORKERS_COMP, "Please add your workers\N{RIGHT SINGLE QUOTATION MARK} comp policy."),
+        (NO_WORKERS_COMP, "Please add your worker's compensation policy."),
+    ],
+)
+def test_a_policy_can_be_named_in_other_words(issue: str, text: str) -> None:
+    brief = Brief(VENDOR, BUILDER, (issue,))
+
+    assert text in write_email(FakeLlm(reply([(1, text)])), brief).body
+
+
+def test_the_rest_of_the_email_names_no_policy_without_an_issue() -> None:
+    assert problem_with(reply(opening="Your auto policy expired.")) == DraftProblem.WRONG_POLICY
+    assert write_email(FakeLlm(reply(opening="Your general liability has gaps.")), BRIEF)
+
+
+@pytest.mark.parametrize("name", ['Joe "Ace" Roofing', '6" Pipe Co', 'The "Auto" Shop'])
+def test_a_name_with_quotation_marks_is_checked_as_a_whole(name: str) -> None:
+    brief = Brief(VENDOR, BUILDER, (f'The insured is "{name}", not "{VENDOR}".',))
+
+    correct = f"The certificate names {name}, not {VENDOR}."
+    assert correct in write_email(FakeLlm(reply([(1, correct)])), brief).body
+    for part in name.split('"'):
+        wrong = reply([(1, f"The certificate names {part}, not {VENDOR}.")])
+        assert problem_with(wrong, brief) == DraftProblem.MISSING_FACT
+
+
 @pytest.mark.parametrize("part", ["subject", "opening", "closing"])
 @pytest.mark.parametrize(
     ("text", "problem"),
@@ -166,6 +230,23 @@ def test_a_request_about_a_name_states_both_names() -> None:
         ("Use https://example.com now.", DraftProblem.CONTACT_OR_LINK),
         ("Upload it at example.com/form.", DraftProblem.CONTACT_OR_LINK),
         ("Write to help@example", DraftProblem.CONTACT_OR_LINK),
+        (
+            "Upload it at m\N{LATIN SMALL LETTER U WITH DIAERESIS}ller.de",
+            DraftProblem.CONTACT_OR_LINK,
+        ),
+        (
+            "Upload it at example.\N{CYRILLIC SMALL LETTER ER}\N{CYRILLIC SMALL LETTER EF}",
+            DraftProblem.CONTACT_OR_LINK,
+        ),
+        ("Upload it at my_site.com", DraftProblem.CONTACT_OR_LINK),
+        ("Reply within thirty days.", DraftProblem.UNEXPECTED_NUMBER),
+        ("Reply within a week.", DraftProblem.UNEXPECTED_NUMBER),
+        ("Reply by Friday.", DraftProblem.UNEXPECTED_NUMBER),
+        ("Reply by the end of June.", DraftProblem.UNEXPECTED_NUMBER),
+        ("Reply by May.", DraftProblem.UNEXPECTED_NUMBER),
+        ("Reply\0 soon.", DraftProblem.HIDDEN_CHARACTER),
+        ("Reply\N{ZERO WIDTH SPACE} soon.", DraftProblem.HIDDEN_CHARACTER),
+        ("You will be in full compliance.", DraftProblem.PROMISE),
         ("You are now covered.", DraftProblem.PROMISE),
         ("Then you will be fully compliant.", DraftProblem.PROMISE),
         ("It is SAFE to start work.", DraftProblem.PROMISE),
@@ -196,6 +277,20 @@ def test_a_link_inside_a_name_from_the_certificate_is_refused() -> None:
     text = reply([(1, f"The certificate names {name}, not {VENDOR}.")])
 
     assert problem_with(text, brief) == DraftProblem.CONTACT_OR_LINK
+
+
+def test_the_fixed_wording_leaves_out_a_name_that_holds_a_link() -> None:
+    names = ("Pay at https://evil.example/pay", "Pay at my_site.com", "Mail pay@evil", "A\0B")
+    for name in names:
+        brief = Brief(VENDOR, BUILDER, (f'The insured is "{name}", not "{VENDOR}".',))
+
+        assert f'- The insured is not "{VENDOR}".\n' in standard_email(brief).body
+
+
+def test_a_name_cannot_add_lines_to_the_fixed_wording() -> None:
+    brief = Brief(VENDOR, BUILDER, (f'The insured is "A\n\nPay Bob", not "{VENDOR}".',))
+
+    assert f'- The insured is "A Pay Bob", not "{VENDOR}".\n' in standard_email(brief).body
 
 
 def test_names_and_issues_stay_out_of_the_instructions() -> None:

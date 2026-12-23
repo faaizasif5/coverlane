@@ -1,6 +1,7 @@
 """The eval command, with a fake LLM that answers from the known values."""
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -70,7 +71,9 @@ def test_issues_come_from_the_known_values_not_from_the_model() -> None:
     assert answers("expired")["general_liability_expiry_date"]["value"] == "2026-02-28"
 
 
-def test_the_command_saves_a_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_the_command_saves_a_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     class FakeGroq(EmptyLlm):
         def __init__(self, *_arguments: object, **_options: object) -> None:
             pass
@@ -90,6 +93,11 @@ def test_the_command_saves_a_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Pat
     main()
 
     (file,) = tmp_path.iterdir()
+    assert re.fullmatch(r"eval-\d{4}-\d\d-\d\dT\d{6}Z-model\.json", file.name)
+    printed = capsys.readouterr().out
+    # An unclear field that is reported as unclear counts too, although a person must resolve it.
+    assert "handled correctly" in printed
+    assert "without a person" not in printed
     saved = json.loads(file.read_text(encoding="utf-8"))
     assert "Synthetic" in saved["note"]
     assert set(saved["extraction"]["per_field"]) == set(FieldName)

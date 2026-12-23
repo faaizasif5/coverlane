@@ -4,6 +4,7 @@ import re
 from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
 
+from coverlane.application.policies import policies_named
 from coverlane.domain.certificate import (
     YES_OR_NO,
     Evidence,
@@ -24,14 +25,16 @@ _LABELS = {
     ),
     FieldName.WAIVER_OF_SUBROGATION: re.compile(r"\b(?:waiver of )?subr(?:ogation)?\b", re.I),
 }
-# How a line can name a policy, by the start of its field names. "Excess" is left out, because it
-# has other meanings, and a line that names no policy counts for all of them.
-_POLICIES = {
-    "general_liability_": re.compile(r"\b(?:general liability|c?gl|gen(?:eral)? agg\w*)\b", re.I),
-    "auto_liability_": re.compile(r"\bauto(?:mobile)?\b", re.I),
-    "workers_compensation_": re.compile(r"\b(?:workers?\W{0,2} comp(?:ensation)?|wc)\b", re.I),
-    "umbrella_": re.compile(r"\bumb(?:rella)?\b", re.I),
-}
+_COMPANIES = frozenset(
+    name
+    for name in FieldName
+    if name.endswith("_insurer") or name in (FieldName.INSURED_NAME, FieldName.CERTIFICATE_HOLDER)
+)
+# Words that can mean policies the line does not name. "Excess" can also mean the umbrella.
+_OTHER_POLICIES = re.compile(
+    r"\bexcess\b|\b(?:all|any|both|each|every|other)\b(?: \w+)? (?:polic(?:y|ies)|coverages?)\b",
+    re.I,
+)
 
 _PUNCTUATION = "$.,;:()?"
 # These look for a date or an amount anywhere in a word, because several can be joined, as in
@@ -186,8 +189,14 @@ def _could_belong_to(
 
     A field without a value is always included, because the LLM may have skipped its policy.
     """
-    named = tuple(prefix for prefix, name in _POLICIES.items() if name.search(line.text))
-    return {name for name in kind if not named or name.startswith(named) or not confirmed[name]}
+    text = line.text
+    for company in {str(match.value) for name in _COMPANIES for match in confirmed[name]}:
+        # A company called "Harbor Auto Glass" does not name an auto policy.
+        text = re.sub(re.escape(company), " ", text, flags=re.I)
+    named = tuple(policies_named(text))
+    if not named or _OTHER_POLICIES.search(text):
+        return set(kind)
+    return {name for name in kind if name.startswith(named) or not confirmed[name]}
 
 
 def _words_of(

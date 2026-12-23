@@ -282,6 +282,8 @@ def test_a_missing_field_is_unclear_if_a_value_of_its_kind_was_left_out() -> Non
 
 AUTO_EXPIRY = FieldName.AUTO_LIABILITY_EXPIRY_DATE
 UMBRELLA_EXPIRY = FieldName.UMBRELLA_EXPIRY_DATE
+WORKERS_EXPIRY = FieldName.WORKERS_COMPENSATION_EXPIRY_DATE
+ALL_EXPIRIES = {EXPIRY, AUTO_EXPIRY, UMBRELLA_EXPIRY, WORKERS_EXPIRY}
 
 
 @pytest.mark.parametrize(
@@ -294,17 +296,35 @@ UMBRELLA_EXPIRY = FieldName.UMBRELLA_EXPIRY_DATE
         ("Automobile cover ends 03/31/2027", {AUTO_EXPIRY}),
         ("UMB coverage ends 03/31/2027", {UMBRELLA_EXPIRY}),
         ("GL and umbrella end 03/31/2027", {EXPIRY, UMBRELLA_EXPIRY}),
+        ("Gen. liab. ends 03/31/2027", {EXPIRY}),
+        ("Workers' compensation ends 03/31/2027", {WORKERS_EXPIRY}),
+        ("GL and worker's comp end 03/31/2027", {EXPIRY, WORKERS_EXPIRY}),
+        ("GL and workers-comp end 03/31/2027", {EXPIRY, WORKERS_EXPIRY}),
+        ("GL and W/C end 03/31/2027", {EXPIRY, WORKERS_EXPIRY}),
         # Nothing says which policy is meant, so it could be any of them.
-        ("Everything ends 03/31/2027", {EXPIRY, AUTO_EXPIRY, UMBRELLA_EXPIRY}),
-        ("Automatic renewal on 03/31/2027", {EXPIRY, AUTO_EXPIRY, UMBRELLA_EXPIRY}),
+        ("Everything ends 03/31/2027", ALL_EXPIRIES),
+        ("Automatic renewal on 03/31/2027", ALL_EXPIRIES),
+        ("All policies, including GL, end 03/31/2027", ALL_EXPIRIES),
+        ("Excess over GL ends 03/31/2027", ALL_EXPIRIES),
+        # "Auto" is part of a company's name here.
+        ("Harbor Auto Glass LLC cover ends 03/31/2027", ALL_EXPIRIES),
+        ("HARBOR AUTO GLASS LLC GL ends 03/31/2027", {EXPIRY}),
         # A policy named on another line does not narrow it.
-        ("Excess cover ends 03/31/2027", {EXPIRY, AUTO_EXPIRY, UMBRELLA_EXPIRY}),
+        ("Excess cover ends 03/31/2027", ALL_EXPIRIES),
     ],
 )
 def test_a_date_left_out_affects_only_the_policies_its_line_names(
     remark: str, unclear: set[FieldName]
 ) -> None:
-    source = document("01/01/2027", "02/02/2027", "03/03/2027", "Workers' comp", remark)
+    source = document(
+        "01/01/2027",
+        "02/02/2027",
+        "03/03/2027",
+        "04/04/2027",
+        "Umbrella",
+        "Harbor Auto Glass LLC",
+        remark,
+    )
 
     fields = extract(
         source,
@@ -312,14 +332,21 @@ def test_a_date_left_out_affects_only_the_policies_its_line_names(
             EXPIRY: [place("2027-01-01", "01/01/2027", 1)],
             AUTO_EXPIRY: [place("2027-02-02", "02/02/2027", 2)],
             UMBRELLA_EXPIRY: [place("2027-03-03", "03/03/2027", 3)],
-            FieldName.WORKERS_COMPENSATION_EXPIRY_DATE: [],
+            WORKERS_EXPIRY: [place("2027-04-04", "04/04/2027", 4)],
+            NAME: [place("Harbor Auto Glass LLC", "Harbor Auto Glass LLC", 6)],
         },
     )
 
-    found = {EXPIRY, AUTO_EXPIRY, UMBRELLA_EXPIRY}
-    assert {name for name in found if fields[name].status is FieldStatus.UNCLEAR} == unclear
-    # The LLM may have skipped this policy, so the date could still be its own.
-    assert fields[FieldName.WORKERS_COMPENSATION_EXPIRY_DATE].status is FieldStatus.UNCLEAR
+    assert {name for name in ALL_EXPIRIES if fields[name].status is FieldStatus.UNCLEAR} == unclear
+
+
+def test_a_date_left_out_could_belong_to_a_policy_the_llm_skipped() -> None:
+    source = document("01/01/2027", "GL ends 03/31/2027")
+
+    fields = extract(source, {AUTO_EXPIRY: [place("2027-01-01", "01/01/2027", 1)]})
+
+    assert fields[AUTO_EXPIRY].status is FieldStatus.FOUND
+    assert fields[WORKERS_EXPIRY].status is FieldStatus.UNCLEAR
 
 
 def test_an_amount_left_out_affects_only_the_policy_its_line_names() -> None:

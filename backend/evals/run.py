@@ -54,8 +54,9 @@ def main() -> None:
         max_retries=8,
     ) as llm:
         summary = evaluate(llm, settings.groq_model, CASES)
-    day = datetime.now(UTC).date()
-    path = RESULTS / f"eval-{day}-{settings.groq_model.split('/')[-1]}.json"
+    # With the time, so a second run never replaces the first.
+    time = datetime.now(UTC).strftime("%Y-%m-%dT%H%M%SZ")
+    path = RESULTS / f"eval-{time}-{settings.groq_model.split('/')[-1]}.json"
     save(path, summary)
     _print(summary)
     print(f"\nSaved in {path}")
@@ -117,10 +118,11 @@ def _print(summary: Summary) -> None:
     held_out = extraction["per_field_unseen"]
     if not summary["complete"]:
         print("\nINCOMPLETE: Groq was unavailable or over its limit, so do not use these numbers.")
-    print(f"\n{'correct without a person':<42}{'all':>6}{'held out':>10}")
+    print(f"\n{'handled correctly':<42}{'all':>6}{'held out':>10}")
     for name, counts in extraction["per_field"].items():
         rest = f"{held_out[name]['accuracy']:>10.0%}" if held_out else ""
         print(f"{name:<42}{counts['accuracy']:>6.0%}{rest}")
+    print("This includes contradictions that were correctly left to a person.")
     print(f"\nall fields: {extraction['totals']}")
     print(f"held out: {extraction['totals_unseen']}")
     print(f"emails: {summary['drafts']['totals']}")
