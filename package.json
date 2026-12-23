@@ -14,7 +14,7 @@
     "prepare": "git config core.hooksPath .githooks",
     "dev": "node scripts/dev.mjs",
     "check": "concurrently --group --timings \"pnpm:check:*\"",
-    "check:api-static": "cd backend && uv run ruff format --check && uv run ruff check && uv run pyright && uv run lint-imports",
+    "check:api-static": "cd backend && uv run ruff format --check && uv run ruff check --no-cache && uv run pyright && uv run lint-imports",
     "check:api-tests": "cd backend && uv run pytest",
     "check:web-lint": "pnpm --filter frontend run lint && pnpm --filter frontend run format:check",
     "check:web-build": "pnpm --filter frontend run typecheck && pnpm --filter frontend run build",

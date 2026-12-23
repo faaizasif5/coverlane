@@ -9,12 +9,12 @@ from uuid import UUID, uuid4
 import psycopg
 import pytest
 from api_client import client_for, signed_in
-from coverlane.api.uploads import UploadTooLargeError, read_upload
 from fastapi import Request
 from fastapi.testclient import TestClient
 from tenants import Tenant, create_tenant
 
 from coverlane.api import vendors
+from coverlane.api.uploads import UploadTooLargeError, read_upload
 from coverlane.application.storage import MAX_FILE_BYTES, FileError, FileProblem
 from tests.auth_server import AuthServer
 
