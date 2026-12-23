@@ -3,8 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 
-import { readLocalSupabase, requireTools, startSupabase } from "./local-supabase.mjs";
-import { createSampleAccount, SAMPLE_ACCOUNT } from "./sample-account.mjs";
+import { MAIL_URL, readLocalSupabase, requireTools, startSupabase } from "./local-supabase.mjs";
 
 function run(command, cwd, env) {
   return spawnSync(command, { cwd, env, stdio: "inherit", shell: true }).status === 0;
@@ -15,18 +14,22 @@ process.env.SUPABASE_TELEMETRY_DISABLED = "1";
 const { SUPABASE_URL } = parseEnv(readFileSync(".env.example", "utf8"));
 await startSupabase(SUPABASE_URL);
 const { PUBLISHABLE_KEY, SECRET_KEY } = readLocalSupabase();
-await createSampleAccount(SUPABASE_URL, SECRET_KEY);
+// The test signs up with it, and cleaning up deletes the account.
+const E2E_EMAIL = `e2e-${Date.now()}@example.com`;
 
 // Never read .env: nothing here may reach a hosted project or call an LLM.
 const web = {
   ...process.env,
   SUPABASE_URL,
   SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
-  E2E_EMAIL: SAMPLE_ACCOUNT.email,
-  E2E_PASSWORD: SAMPLE_ACCOUNT.password,
+  EMAIL_SIGN_UP_ENABLED: "true",
+  GOOGLE_SIGN_IN_ENABLED: "false",
+  SITE_URL: "http://localhost:3100",
+  E2E_EMAIL,
+  E2E_MAIL_URL: MAIL_URL,
 };
 // The web app does not get this one, which can read every file (ADR 15).
-const backend = { ...process.env, SUPABASE_URL, SUPABASE_SECRET_KEY: SECRET_KEY };
+const backend = { ...process.env, SUPABASE_URL, SUPABASE_SECRET_KEY: SECRET_KEY, E2E_EMAIL };
 const stack = (command) =>
   run(`uv run python tests/integration/e2e_stack.py ${command}`, "backend", backend);
 
