@@ -1,9 +1,15 @@
 {
   "$schema": "https://supabase.com/schemas/config/v1.json",
-  // Only Postgres is used so far. Later phases add settings for Auth and Storage.
+  // Only Postgres and Auth are used so far. A later branch adds Storage.
   "project_id": "coverlane",
   "db": {
     "port": 54322,
-    "major_version": 17
+    "major_version": 17,
+    "seed": { "sql_paths": ["./seed.sql", "./sample.sql"] }
+  },
+  "auth": {
+    "site_url": "http://127.0.0.1:3000",
+    // Nobody can create their own account until Phase 4 (ADR 14).
+    "enable_signup": false
   }
 }
