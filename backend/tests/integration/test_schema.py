@@ -58,6 +58,7 @@ UPDATABLE_COLUMNS = {
     (API, "check_runs", "failure_reason"),
     (WORKER, "check_runs", "status"),
     (WORKER, "check_runs", "failure_reason"),
+    (WORKER, "check_runs", "fault_happened_at"),
     (WORKER, "outbox_emails", "status"),
     (WORKER, "outbox_emails", "provider_message_id"),
     (WORKER, "outbox_emails", "sent_at"),
