@@ -40,7 +40,7 @@ export function isFinished({ status }: Run): boolean {
 export function describe(action: string, run: Run): string | null {
   switch (action) {
     case "check_started":
-      return "Certificate uploaded";
+      return run.sample ? "Sample check started" : "Certificate uploaded";
     case "fields_extracted":
       return "Certificate read";
     case "fields_confirmed":
