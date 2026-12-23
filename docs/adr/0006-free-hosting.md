@@ -41,4 +41,12 @@ The API and worker ran together in a `python:3.13-slim` container limited to 512
 | Time to start at 0.1 CPU, compiled files | API 37 s, worker 45 s |
 | Time to start at 0.1 CPU, no compiled files | API 56 s, worker not started when the test stopped |
 
-Start times are from one run each. They exclude the time Render takes to start a container. Extraction and PDF handling do not exist yet, so memory must be measured again in Phase 2.
+Start times are from one run each. They exclude the time Render takes to start a container.
+
+Measured again on the same day after the worker began reading PDFs, with recorded LLM replies:
+
+| Measurement | Result |
+|---|---|
+| Peak container memory, 25 certificates | 243 MB |
+| Peak container memory, stopping a hostile 2 KB PDF (ADR 10) | 377 MB |
+| Time to read one PDF at 0.1 CPU | 7 s |

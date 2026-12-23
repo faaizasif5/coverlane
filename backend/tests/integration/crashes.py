@@ -16,6 +16,8 @@ Transaction = Callable[[ConnectionPool, UUID], AbstractContextManager[psycopg.Co
 # Everything the workflow saves goes through these. The email provider has its own.
 MODULES = (handler, fake_inbox)
 
+# Before the rules run, the saves are: look for saved fields, look for the confirmation.
+SAVES_BEFORE_RULES = 2
 # After approval, the saves are: read the decision, queue, read the email, send, mark as sent.
 SAVES_AFTER_APPROVAL = 5
 SENT_BUT_NOT_MARKED = 4

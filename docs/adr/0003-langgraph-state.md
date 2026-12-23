@@ -11,7 +11,7 @@ LangGraph saves a checkpoint after each step and supports pauses for human input
 - Domain tables are the source of truth. Graph state holds only IDs and routing outcomes.
 - Nodes are thin, call one use case, and are safe to run again.
 - The run ID is the thread ID. Checkpoints use `sync` durability, so each is saved before the next step starts.
-- The worker either starts the graph or continues it from its last saved step. The waiting step reads the person's decision from our `approvals` table and pauses only while there is none. LangGraph is never given the decision, so continuing is always safe to repeat.
+- The worker either starts the graph or continues it from its last saved step. The waiting step reads the person's decision from our `approvals` table and pauses only while there is none. Confirmed fields work the same way, through `field_confirmations`. LangGraph is never given the decision, so continuing is always safe to repeat.
 - The run's new status and the completed job are saved in one transaction. A person can decide only once the run is `awaiting_approval`, so a decision cannot arrive while the job is still active.
 - A step's error is replaced by one that holds only its type, because LangGraph saves the error text.
 - LangSmith tracing is turned off in code. Environment variables alone would otherwise start uploading runs.

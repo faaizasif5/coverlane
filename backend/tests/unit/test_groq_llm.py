@@ -111,7 +111,7 @@ ERROR = {"error": {"message": "failed on Secret Name Roofing", "type": "x"}}
     ("status", "reply", "problem"),
     [
         pytest.param(429, ERROR, LlmProblem.RATE_LIMITED, id="over the limit"),
-        pytest.param(413, ERROR, LlmProblem.RATE_LIMITED, id="too large for the limit"),
+        pytest.param(413, ERROR, LlmProblem.TOO_LONG, id="too large for the limit"),
         pytest.param(503, ERROR, LlmProblem.UNAVAILABLE, id="overloaded"),
         pytest.param(401, ERROR, LlmProblem.REJECTED, id="wrong key"),
         pytest.param(404, ERROR, LlmProblem.REJECTED, id="model shut down"),

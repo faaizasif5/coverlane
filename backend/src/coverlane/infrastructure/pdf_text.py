@@ -13,12 +13,14 @@ from pdfplumber.page import Page
 from pdfplumber.utils.clustering import cluster_objects
 from pdfplumber.utils.exceptions import PdfminerException
 
+from coverlane.application.errors import CheckError
 from coverlane.domain.document import Box, Document, Line, Word
 
 MAX_BYTES = 5_000_000
 MAX_PAGES = 5
-# Keeps one request well inside the LLM's limit of 8,000 tokens a minute.
-MAX_CHARACTERS = 12_000
+# Keeps one request inside the LLM's limit of 8,000 tokens a minute. In our trial, a request used
+# about 1,400 tokens plus 0.36 for each character, and we reserve 4,000 for the reply.
+MAX_CHARACTERS = 7_000
 # With the spaces that keep columns apart, which use few tokens.
 _MAX_ALIGNED_CHARACTERS = 30_000
 
@@ -37,14 +39,16 @@ class PdfProblem(StrEnum):
     # We can read the labels of a PDF form, but not what was typed into it.
     FILLED_FORM = "filled_form"
     NO_TEXT = "no_text"
+    # Reading it would take too much time or memory.
+    TOO_COMPLEX = "too_complex"
     UNREADABLE = "unreadable"
 
 
-class UnsupportedPdfError(Exception):
-    """We cannot read this file. Holds only the kind of problem, never the document's text."""
+class UnsupportedPdfError(CheckError):
+    """We cannot read this file."""
 
     def __init__(self, problem: PdfProblem) -> None:
-        super().__init__(problem.value)
+        super().__init__(problem, can_retry=False)
         self.problem = problem
 
 
@@ -78,9 +82,11 @@ def _lines_of_words(page: Page) -> list[tuple[Word, ...]]:
     # Nobody could see text outside the page to confirm it.
     left, top, right, bottom = page.bbox
     words = [
-        word
+        # Fonts can produce NUL characters, which Postgres cannot store.
+        word | {"text": text}
         for word in page.extract_words()
-        if word["x1"] > left
+        if (text := word["text"].replace("\0", ""))
+        and word["x1"] > left
         and word["x0"] < right
         and word["bottom"] > top
         and word["top"] < bottom
@@ -125,6 +131,11 @@ def _parser_errors_hidden() -> Generator[None]:
         raise
     except Exception as error:  # noqa: BLE001 - a broken file can fail anywhere in the parser
         cause = error.args[0] if isinstance(error, PdfminerException) and error.args else error
-        encrypted = isinstance(cause, PDFPasswordIncorrect)
-        problem = PdfProblem.ENCRYPTED if encrypted else PdfProblem.UNREADABLE
+        if isinstance(cause, PDFPasswordIncorrect):
+            problem = PdfProblem.ENCRYPTED
+        elif isinstance(cause, (MemoryError, SystemError)):
+            # Out of memory, Python can lose the MemoryError and raise SystemError instead.
+            problem = PdfProblem.TOO_COMPLEX
+        else:
+            problem = PdfProblem.UNREADABLE
         raise UnsupportedPdfError(problem) from None

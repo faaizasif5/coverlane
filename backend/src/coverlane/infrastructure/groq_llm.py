@@ -90,7 +90,9 @@ def _read(completion: object) -> LlmReply:
 def _problem(error: groq.GroqError) -> LlmProblem:
     if not isinstance(error, groq.APIStatusError):
         return LlmProblem.UNAVAILABLE
-    if error.status_code in (429, _TOO_LARGE_FOR_LIMIT):
+    if error.status_code == _TOO_LARGE_FOR_LIMIT:
+        return LlmProblem.TOO_LONG
+    if error.status_code == 429:
         return LlmProblem.RATE_LIMITED
     if error.status_code >= 500:
         return LlmProblem.UNAVAILABLE

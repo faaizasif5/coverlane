@@ -47,6 +47,25 @@ def create_tenant(admin: psycopg.Connection, name: str) -> Tenant:
     )
     insert(
         """
+        INSERT INTO app.extracted_fields
+          (organization_id, check_run_id, name, status, value, quote, page,
+           box_left, box_top, box_right, box_bottom)
+        VALUES (%s, %s, 'insured_name', 'found', 'Example', 'Example', 1, 0, 0, 1, 1) RETURNING id
+        """,
+        organization_id,
+        check_run_id,
+    )
+    insert(
+        """
+        INSERT INTO app.field_confirmations
+          (organization_id, check_run_id, field_values, confirmed_by)
+        VALUES (%s, %s, '{"insured_name": "Example"}', 'test') RETURNING id
+        """,
+        organization_id,
+        check_run_id,
+    )
+    insert(
+        """
         INSERT INTO app.findings (organization_id, check_run_id, rule, outcome, reason)
         VALUES (%s, %s, 'example_rule', 'issue', 'Example reason') RETURNING id
         """,

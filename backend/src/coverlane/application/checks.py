@@ -90,6 +90,11 @@ def finish_check(connection: psycopg.Connection, job: ClaimedJob) -> None:
     _leave_queue(connection, job, status="completed", action="check_completed")
 
 
+def request_confirmation(connection: psycopg.Connection, job: ClaimedJob) -> None:
+    """Mark the job's run as waiting for a person to confirm its fields. Safe to repeat."""
+    _leave_queue(connection, job, status="awaiting_confirmation", action="confirmation_requested")
+
+
 def request_approval(connection: psycopg.Connection, job: ClaimedJob) -> None:
     """Mark the job's run as waiting for a person's decision. Safe to repeat."""
     _leave_queue(connection, job, status="awaiting_approval", action="approval_requested")

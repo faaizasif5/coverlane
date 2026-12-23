@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, Field, PostgresDsn, SecretStr, TypeAdapter
@@ -27,12 +28,15 @@ class ApiSettings(_Settings):
     api_database_url: PostgresUrl
 
 
-class WorkerSettings(_Settings):
-    worker_database_url: PostgresUrl
-
-
 class LlmSettings(_Settings):
     groq_api_key: SecretStr = Field(min_length=1)
+    groq_model: str = "openai/gpt-oss-120b"
+
+
+class WorkerSettings(LlmSettings):
+    worker_database_url: PostgresUrl
+    # Relative to the folder the worker starts in.
+    certificates_folder: Path = Path("certificates")
 
 
 def load_api_settings() -> ApiSettings:

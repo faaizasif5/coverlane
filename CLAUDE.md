@@ -48,6 +48,7 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - **A workflow node can run more than once.** Keep each side effect in its own node with an idempotency key (ADRs 3 and 5).
 - **Workflow nodes use the database only inside `_step()`.** LangGraph saves the text of a node's error, which could contain customer data.
 - **A person confirms every certificate before the rules run** (ADR 9). No model met our pass mark, so never skip this when all fields look certain.
+- **The worker reads PDFs only through `read_pdf_safely`** (ADR 10). `read_pdf` has no time or memory limit.
 - **Decisions are read from `approvals`, not passed to LangGraph** with `Command(resume=...)` (ADR 3).
 
 ## Gotchas
@@ -57,4 +58,5 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - Starlette's test client uses `httpx2`, not `httpx`.
 - The shadcn CLI fails under pnpm (seen with 4.24). Copy component source from its registry: `https://ui.shadcn.com/r/styles/new-york-v4/<name>.json`.
 - Git hooks block commits and pushes to `main` and `dev`. Do not bypass them with `--no-verify`.
+- If the extraction prompt or PDF text changes, tests fail with `NoRecordingError`. `tests/integration/recorded.py` explains how to record replies again.
 - `.env` is never read or printed. Add new settings to `.env.example` and `settings.py`.

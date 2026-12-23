@@ -3,12 +3,17 @@
 import signal
 import sys
 import traceback
+from functools import partial
 from threading import Event
 from types import FrameType
 
 import structlog
 
+from coverlane.application.fields import CertificateReader
 from coverlane.infrastructure.database import create_pool
+from coverlane.infrastructure.groq_llm import GroqLlm
+from coverlane.infrastructure.local_storage import LocalStorage
+from coverlane.infrastructure.pdf_process import read_pdf_safely
 from coverlane.logging import configure_logging
 from coverlane.settings import load_worker_settings
 from coverlane.worker.handler import run_check
@@ -28,9 +33,15 @@ def main() -> None:
 
     logger = structlog.get_logger(__name__)
     try:
-        with create_pool(settings.worker_database_url.get_secret_value(), max_size=3) as pool:
+        with (
+            GroqLlm(settings.groq_api_key.get_secret_value(), settings.groq_model) as llm,
+            create_pool(settings.worker_database_url.get_secret_value(), max_size=3) as pool,
+        ):
+            reader = CertificateReader(
+                LocalStorage(settings.certificates_folder), read_pdf_safely, llm
+            )
             logger.info("worker_started")
-            Worker(pool, run_check).run(stop)
+            Worker(pool, partial(run_check, reader)).run(stop)
     except Exception as error:  # noqa: BLE001 - logged, then the process exits
         # Not the message, which could contain customer data. The stack shows only code.
         stack = "".join(traceback.format_tb(error.__traceback__))

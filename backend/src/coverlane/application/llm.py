@@ -2,6 +2,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Protocol
 
+from coverlane.application.errors import CheckError
+
 
 @dataclass(frozen=True)
 class LlmRequest:
@@ -23,17 +25,22 @@ class LlmProblem(StrEnum):
     # Worth trying again later.
     UNAVAILABLE = "unavailable"
     RATE_LIMITED = "rate_limited"
+    # The request alone is over the limit, so it can never succeed.
+    TOO_LONG = "too_long"
     # The model did not follow the schema, or its reply was cut short.
     INVALID_REPLY = "invalid_reply"
     # The provider refused the request itself, for example because of a wrong key.
     REJECTED = "rejected"
 
 
-class LlmError(Exception):
-    """The LLM gave no usable reply. Holds only the kind of problem, never any text."""
+_PERMANENT = (LlmProblem.TOO_LONG, LlmProblem.REJECTED)
+
+
+class LlmError(CheckError):
+    """The LLM gave no usable reply."""
 
     def __init__(self, problem: LlmProblem) -> None:
-        super().__init__(problem.value)
+        super().__init__(problem, can_retry=problem not in _PERMANENT)
         self.problem = problem
 
 

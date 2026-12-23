@@ -5,12 +5,17 @@
 
 from collections.abc import Callable
 from io import BytesIO
+from types import SimpleNamespace
+from typing import cast
 
 import pytest
+from pdfplumber.page import Page
+from pdfplumber.utils.exceptions import PdfminerException
 from PIL import Image
 from reportlab.lib.pdfencrypt import StandardEncryption
 from reportlab.pdfgen.canvas import Canvas
 
+from coverlane.infrastructure import pdf_text
 from coverlane.infrastructure.pdf_text import (
     MAX_BYTES,
     MAX_CHARACTERS,
@@ -96,6 +101,36 @@ def test_numbers_the_lines_across_pages() -> None:
 @pytest.mark.parametrize("draw", [empty_form, text_over_background])
 def test_harmless_forms_and_images_are_read(draw: Callable[[Canvas], object]) -> None:
     assert read_pdf(pdf(draw)).lines
+
+
+def test_nul_characters_are_removed() -> None:
+    """Postgres cannot store them, and a font can produce them."""
+    word = {"x0": 1, "x1": 9, "top": 1, "bottom": 9}
+    page = SimpleNamespace(
+        annots=[],
+        images=[],
+        bbox=(0, 0, 100, 100),
+        width=100,
+        height=100,
+        extract_words=lambda: [{**word, "text": "Ro\0ofing"}, {**word, "text": "\0"}],
+    )
+
+    (line,) = pdf_text._lines_of_words(cast(Page, page))  # pyright: ignore[reportPrivateUsage]
+
+    assert [found.text for found in line] == ["Roofing"]
+
+
+@pytest.mark.parametrize("error", [MemoryError(), SystemError("returned NULL")])
+def test_running_out_of_memory_is_too_complex(
+    monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    def fail(_: object) -> None:
+        raise PdfminerException(error)
+
+    monkeypatch.setattr(pdf_text, "_lines_of_words", fail)
+
+    with pytest.raises(UnsupportedPdfError, match="too_complex"):
+        read_pdf(pdf(write))
 
 
 def test_text_off_the_page_is_ignored() -> None:

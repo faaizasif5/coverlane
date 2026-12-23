@@ -7,6 +7,7 @@
 from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import TypedDict
 
 import psycopg
@@ -21,8 +22,22 @@ from langsmith import tracing_context
 from coverlane.application.approvals import Decision, find_decision
 from coverlane.application.drafts import draft_email
 from coverlane.application.email import EmailSender, mark_email_sent, queue_email, unsent_email
+from coverlane.application.errors import CheckError
 from coverlane.application.evaluation import evaluate_certificate
+from coverlane.application.fields import (
+    CertificateReader,
+    find_confirmed_fields,
+    save_fields,
+    unread_certificate,
+)
 from coverlane.application.jobs import ClaimedJob, LeaseLostError
+
+
+class Pause(StrEnum):
+    """What a run is waiting for a person to do."""
+
+    CONFIRM_FIELDS = "confirm_fields"
+    DECIDE_ON_EMAIL = "decide_on_email"
 
 
 class CheckState(TypedDict, total=False):
@@ -38,6 +53,7 @@ class StepContext:
 
     job: ClaimedJob
     transaction: Callable[[], AbstractContextManager[psycopg.Connection]]
+    certificate_reader: CertificateReader
     email_sender: EmailSender
 
 
@@ -45,10 +61,10 @@ class StepFailedError(Exception):
     """A step failed. Holds only the type of the original error."""
 
 
-def run_workflow(checkpointer: BaseCheckpointSaver[str], context: StepContext) -> bool:
+def run_workflow(checkpointer: BaseCheckpointSaver[str], context: StepContext) -> Pause | None:
     """Start the run or continue it from its last saved step.
 
-    Return whether it finished. If not, it is waiting for a person's decision.
+    Return what it is waiting for, or None if it finished.
     """
     graph = _build_graph(checkpointer)
     config: RunnableConfig = {"configurable": {"thread_id": str(context.job.check_run_id)}}
@@ -58,25 +74,50 @@ def run_workflow(checkpointer: BaseCheckpointSaver[str], context: StepContext) -
         result = graph.invoke(
             {} if is_new else None, config, context=context, durability="sync", version="v2"
         )
-    return not result.interrupts
+    return Pause(result.interrupts[0].value) if result.interrupts else None
 
 
 def _build_graph(
     checkpointer: BaseCheckpointSaver[str],
 ) -> CompiledStateGraph[CheckState, StepContext, CheckState, CheckState]:
     graph = StateGraph(CheckState, context_schema=StepContext)
+    graph.add_node("extract_fields", _extract_fields)
+    graph.add_node("await_confirmation", _await_confirmation)
     graph.add_node("evaluate", _evaluate)
     graph.add_node("draft_email", _draft_email)
     graph.add_node("await_decision", _await_decision)
     graph.add_node("queue_email", _queue_email)
     graph.add_node("send_email", _send_email)
-    graph.add_edge(START, "evaluate")
+    graph.add_edge(START, "extract_fields")
+    graph.add_edge("extract_fields", "await_confirmation")
+    graph.add_edge("await_confirmation", "evaluate")
     graph.add_conditional_edges("evaluate", _after_evaluation, ["draft_email", END])
     graph.add_edge("draft_email", "await_decision")
     graph.add_conditional_edges("await_decision", _after_decision, ["queue_email", END])
     graph.add_edge("queue_email", "send_email")
     graph.add_edge("send_email", END)
     return graph.compile(checkpointer=checkpointer)
+
+
+def _extract_fields(state: CheckState, runtime: Runtime[StepContext]) -> None:
+    context = runtime.context
+    with _step(context) as connection:
+        file = unread_certificate(connection, context.job)
+    if file is None:
+        return
+    # No transaction is open here, because reading takes many seconds.
+    with _without_error_details():
+        fields = context.certificate_reader.read(file)
+    with _step(context) as connection:
+        save_fields(connection, context.job, fields)
+
+
+def _await_confirmation(state: CheckState, runtime: Runtime[StepContext]) -> None:
+    # Like the decision below, the confirmation comes from our own table.
+    with _step(runtime.context) as connection:
+        is_confirmed = find_confirmed_fields(connection, runtime.context.job) is not None
+    if not is_confirmed:
+        interrupt(Pause.CONFIRM_FIELDS.value)
 
 
 def _evaluate(state: CheckState, runtime: Runtime[StepContext]) -> CheckState:
@@ -99,7 +140,7 @@ def _await_decision(state: CheckState, runtime: Runtime[StepContext]) -> CheckSt
     with _step(runtime.context) as connection:
         decision = find_decision(connection, runtime.context.job)
     if decision is None:
-        interrupt("awaiting_decision")
+        interrupt(Pause.DECIDE_ON_EMAIL.value)
     return {"approved": decision is Decision.APPROVED}
 
 
@@ -134,13 +175,13 @@ def _step(context: StepContext) -> Generator[psycopg.Connection]:
 
 @contextmanager
 def _without_error_details() -> Generator[None]:
-    """Replace any error with one that holds only its type.
+    """Replace any error that could hold customer data with one that holds only its type.
 
     LangGraph saves the error of a failed step, and the message could contain customer data.
     """
     try:
         yield
-    except LeaseLostError:
+    except (LeaseLostError, CheckError):
         raise
     except Exception as error:  # noqa: BLE001 - raised again without its message
         raise StepFailedError(type(error).__name__) from None

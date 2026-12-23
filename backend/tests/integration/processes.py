@@ -15,7 +15,10 @@ REAL_WORKER = [str(Path(sys.executable).with_name("coverlane-worker"))]
 @contextmanager
 def process(command: list[str], **env: str) -> Generator[subprocess.Popen[str]]:
     with subprocess.Popen(  # noqa: S603
-        command, env=os.environ | env, stdout=subprocess.PIPE, text=True
+        command,
+        env=os.environ | {"GROQ_API_KEY": "unused"} | env,
+        stdout=subprocess.PIPE,
+        text=True,
     ) as child:
         try:
             yield child

@@ -41,7 +41,7 @@ Synthetic data, extraction with evidence, the rules engine, LLM-written email dr
 | Status | Branch | Delivers |
 |---|---|---|
 | Done | `feat/extraction-trial` | Synthetic PDFs, PDF reading, evidence checks, Groq adapter, a measured trial and a model decision |
-| Planned | `feat/certificate-extraction` | Extraction in the workflow, file storage, `extracted_fields`, a pause until a person confirms the fields, recorded responses for CI. PDFs are read with time and memory limits, because a small file can expand enormously. |
+| Done | `feat/certificate-extraction` | Extraction in the workflow, files read from a local folder, `extracted_fields`, a pause until a person confirms the fields, recorded responses for CI. PDFs are read with time and memory limits, because a small file can expand enormously. |
 | Planned | `feat/requirement-rules` | Requirements stored per organization, all eight rules. Removes the `needs_review` outcome, which confirmed fields make unnecessary (ADR 9). |
 | Planned | `feat/drafts-and-evals` | LLM-written drafts, about 30 PDFs with a held-out set, one eval command, changelog. Tries to reduce what a person must correct, starting with the limits listed in ADR 9. |
 
@@ -49,7 +49,7 @@ The screen for confirming fields arrives in Phase 3. Until then, only tests can 
 
 ## Phase 3: Review experience
 
-Starts with login-token verification and organization lookup, because the review screen needs a real identity. Then the review screen with draft editing, confirming and correcting fields, a retry for failed runs, live run page, vendor pages and dashboard.
+Starts with login-token verification and organization lookup, because the review screen needs a real identity. Then uploads to Supabase Storage, and the review screen with draft editing, confirming and correcting fields, a retry for failed runs, live run page, vendor pages and dashboard.
 
 **Done when** the full workflow can be completed in the browser.
 

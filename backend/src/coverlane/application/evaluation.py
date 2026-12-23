@@ -3,19 +3,23 @@ from datetime import date
 import psycopg
 
 from coverlane.application.audit import SYSTEM, record_event
+from coverlane.application.fields import find_confirmed_fields
 from coverlane.application.jobs import ClaimedJob, require_lease
+from coverlane.domain.certificate import FieldName
 from coverlane.domain.rules import general_liability_in_force
-
-# Every certificate has this policy until Phase 2 extracts the real one.
-_POLICY_EFFECTIVE = date(2026, 7, 1)
-_POLICY_EXPIRES = date(2027, 6, 30)
 
 
 def evaluate_certificate(connection: psycopg.Connection, job: ClaimedJob) -> bool:
     """Save the findings of the job's run and return whether any is an issue. Safe to repeat."""
     require_lease(connection, job)
+    fields = find_confirmed_fields(connection, job)
+    assert fields is not None  # noqa: S101 - the workflow waits for them first
+    effective = fields[FieldName.GENERAL_LIABILITY_EFFECTIVE_DATE]
+    expires = fields[FieldName.GENERAL_LIABILITY_EXPIRY_DATE]
     finding = general_liability_in_force(
-        _POLICY_EFFECTIVE, _POLICY_EXPIRES, _as_of(connection, job)
+        effective if isinstance(effective, date) else None,
+        expires if isinstance(expires, date) else None,
+        _as_of(connection, job),
     )
     saved = connection.execute(
         """
