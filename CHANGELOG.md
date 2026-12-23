@@ -2,7 +2,9 @@
 
 Notable changes to Coverlane, one entry per release.
 
-## Unreleased
+## v0.4.0 - 2026-12-23
+
+Accounts, and a demo that anyone can try and break without one. It still runs only locally.
 
 ### Added
 
@@ -13,6 +15,10 @@ Notable changes to Coverlane, one entry per release.
 - Three sample certificates with saved and labeled LLM replies: an expired policy, its corrected certificate, and a PDF with hidden instructions
 - A "Break it" panel on the steps page of a sample. It starts a check in which one step fails on purpose, and shows how it recovers. Off by default.
 - Limits: 5 uploads and 20 samples a day for each user and 3 retries for each check. If Groq's daily limit is used up, the check says so at once.
+
+### Known gaps
+
+- The goal is that a stranger can run, break and recover a sample in under two minutes. A script needed about 20 to 30 seconds for each fault, but no real person has been timed.
 
 ## v0.3.0 - 2026-12-23
 
