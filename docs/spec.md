@@ -10,7 +10,7 @@ General contractors must confirm that each subcontractor has valid insurance bef
 
 It is a portfolio project showing production-grade agent engineering. Constraints:
 
-- The budget is $0: free tiers and open-source tools only. The one exception is a single trial of paid models, for at most $1 (ADR 11).
+- The budget is $0: free tiers and open-source tools only. The one exception was a trial of paid models, capped at $1 and not finished (ADR 11).
 - The code should be easy to follow, well tested and free of unnecessary cleverness.
 - The name, tagline and logo live in one config source.
 
