@@ -7,6 +7,7 @@ type Schemas = components["schemas"];
 export type Check = Schemas["CheckResponse"];
 export type CheckInHistory = Schemas["CheckInHistoryResponse"];
 export type ListedVendor = Schemas["ListedVendor"];
+export type Result = Schemas["ResultResponse"];
 export type Rule = Schemas["Rule"];
 export type VendorDetails = Schemas["VendorDetails"];
 

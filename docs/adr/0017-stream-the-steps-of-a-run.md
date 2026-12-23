@@ -9,7 +9,7 @@ The run page shows what a check is doing while it happens. The worker, which doe
 ## Decision
 
 - The API sends server-sent events, using FastAPI's own support for them.
-- It reads the run's steps from `audit_events` about once a second, and sends all of them whenever something changed. A page that reconnects gets the current state, so it cannot miss or repeat a step.
+- It reads the run's steps from `audit_events` about once a second, and sends all of them whenever something changed. A page that reconnects gets the current state, so it cannot miss or repeat a step. Each read is one database snapshot, so the status always matches the steps.
 - Access is checked before the stream starts, while an error can still be answered with its own status.
 - No database connection is held between two reads. A stream ends after four minutes, and the browser connects again.
 - At most ten streams run at once, because each one uses a thread. Beyond that, the page refreshes every few seconds instead. It also does so if a stream cannot be opened for another reason.

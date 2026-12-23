@@ -132,25 +132,54 @@ def test_the_path_starts_with_the_organization_and_is_never_reused(
         assert re.fullmatch(rf"{tenant.organization_id}/[0-9a-f-]{{36}}\.pdf", path)
 
 
-def test_a_new_certificate_follows_the_vendors_latest_completed_check(
+def test_a_new_certificate_follows_the_vendors_newest_check_with_a_result(
     admin: psycopg.Connection, client: TestClient, headers: dict[str, str], tenant: Tenant
 ) -> None:
     def upload() -> str:
         return client.post(path_for(tenant.vendor_id), content=PDF, headers=headers).json()["id"]
 
-    def finish(run_id: object, status: str) -> None:
+    def set_status(run_id: object, status: str) -> None:
         admin.execute("UPDATE app.check_runs SET status = %s WHERE id = %s", [status, run_id])
 
+    def add_result(run_id: str) -> None:
+        admin.execute(
+            """
+            INSERT INTO app.field_confirmations
+              (organization_id, check_run_id, field_values, confirmed_by)
+            VALUES (%s, %s, '{}', 'Sam')
+            """,
+            [tenant.organization_id, run_id],
+        )
+        admin.execute(
+            """
+            INSERT INTO app.findings (organization_id, check_run_id, rule, outcome, reason, fields)
+            VALUES (%s, %s, 'insured_name', 'pass', 'Fine.', '{insured_name}')
+            """,
+            [tenant.organization_id, run_id],
+        )
+
+    # The vendor often sends a new certificate before anyone has decided on the email.
+    set_status(tenant.check_run_id, "awaiting_approval")
     first = upload()
-    assert previous_run(admin, first) is None, "the only earlier check is not completed"
+    assert previous_run(admin, first) == tenant.check_run_id
 
-    finish(tenant.check_run_id, "completed")
-    finish(first, "completed")
     second = upload()
-    assert previous_run(admin, second) == UUID(first)
+    assert previous_run(admin, second) == tenant.check_run_id, "the first has no result yet"
 
-    finish(second, "failed")
+    add_result(first)
+    set_status(first, "completed")
+    set_status(second, "failed")
     assert previous_run(admin, upload()) == UUID(first)
+
+
+def test_the_first_certificate_follows_nothing(
+    admin: psycopg.Connection, client: TestClient, headers: dict[str, str], tenant: Tenant
+) -> None:
+    admin.execute("DELETE FROM app.findings WHERE check_run_id = %s", [tenant.check_run_id])
+
+    response = client.post(path_for(tenant.vendor_id), content=PDF, headers=headers)
+
+    assert previous_run(admin, response.json()["id"]) is None
 
 
 @pytest.mark.parametrize(

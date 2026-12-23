@@ -8,6 +8,7 @@ import { brand } from "@/lib/brand";
 
 import { History } from "./history";
 import { loadVendor } from "./load-vendor";
+import { SinceTheCheck } from "./since-the-check";
 import { UploadForm } from "./upload-form";
 
 export const metadata: Metadata = { title: `Vendor | ${brand.name}` };
@@ -37,7 +38,7 @@ async function Vendor({
   const result = await loadVendor(vendorId);
   if (result.status !== "ok") return <LoadProblem problem={result} />;
 
-  const { name, contact_email, checks } = result.data;
+  const { name, contact_email, checks, latest_result } = result.data;
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -53,7 +54,12 @@ async function Vendor({
       </div>
       <div className="grid items-start gap-8 lg:grid-cols-[22rem_1fr]">
         <UploadForm vendorId={vendorId} />
-        <History checks={checks} />
+        <div className="space-y-6">
+          {latest_result && (
+            <SinceTheCheck result={latest_result} checks={checks} />
+          )}
+          <History checks={checks} />
+        </div>
       </div>
     </div>
   );

@@ -634,6 +634,7 @@ export interface components {
             name: string;
             /** Contact Email */
             contact_email: string;
+            latest_result: components["schemas"]["ResultResponse"] | null;
             /** Checks */
             checks: components["schemas"]["CheckInHistoryResponse"][];
         };

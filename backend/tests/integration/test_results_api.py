@@ -165,6 +165,26 @@ def test_standing_changes_as_time_passes(
     assert (result["standing"], result["reasons"]) == (standing, reasons)
 
 
+def test_a_vendors_own_page_says_how_it_stands_today_too(
+    admin: psycopg.Connection,
+    api_url: str,
+    auth: AuthServer,
+    headers: dict[str, str],
+    tenant: Tenant,
+) -> None:
+    add_check(admin, tenant)
+    path = f"/vendors/{tenant.vendor_id}"
+
+    with client_for(api_url, auth.url, today=date(2027, 7, 1)) as client:
+        vendor = client.get(path, headers=headers).json()
+        listed = listed_vendor(client, headers)
+
+    # The check itself had no issues, so without this the page would contradict the dashboard.
+    assert vendor["checks"][0]["issues"] == []
+    assert vendor["latest_result"]["standing"] == "issues_found"
+    assert vendor["latest_result"] == listed["latest_result"]
+
+
 def test_history_shows_issues_and_what_a_corrected_certificate_changed(
     admin: psycopg.Connection, client: TestClient, headers: dict[str, str], tenant: Tenant
 ) -> None:

@@ -141,6 +141,31 @@ def test_a_run_counts_corrected_fields_and_knows_of_issues(
     assert client.get(path, headers=headers).json()["has_issues"] is False
 
 
+def test_a_change_while_a_run_is_read_shows_completely_or_not_at_all(
+    admin: psycopg.Connection,
+    client: TestClient,
+    headers: dict[str, str],
+    tenant: Tenant,
+    run_id: UUID,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Otherwise the page could keep an old status, because it already has the newest step."""
+    from coverlane.application import runs
+
+    original = runs.get_vendor
+
+    def finishes_meanwhile(*arguments: Any) -> object:  # noqa: ANN401
+        set_status(admin, run_id, "completed")
+        add_event(admin, tenant, run_id, "check_completed")
+        return original(*arguments)
+
+    # It is read between the status and the steps.
+    monkeypatch.setattr(runs, "get_vendor", finishes_meanwhile)
+    run = client.get(f"/checks/{run_id}/run", headers=headers).json()
+
+    assert (run["status"], actions(run)) == ("queued", [])
+
+
 @pytest.mark.parametrize("status", ["completed", "failed"])
 def test_the_stream_of_a_finished_run_ends_after_one_snapshot(
     admin: psycopg.Connection,

@@ -32,7 +32,7 @@ class Run:
 
 
 def get_run(connection: psycopg.Connection, organization_id: UUID, check_run_id: UUID) -> Run:
-    # First, so what the status promises was already saved when the rest is read.
+    """Needs a snapshot, or the status and the steps can be from different moments."""
     check = get_check(connection, organization_id, check_run_id)
     return Run(
         check=check,

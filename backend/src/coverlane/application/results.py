@@ -40,9 +40,12 @@ class CheckInHistory:
 
 
 def latest_results(
-    connection: psycopg.Connection, organization_id: UUID, today: date
+    connection: psycopg.Connection,
+    organization_id: UUID,
+    today: date,
+    vendor_id: UUID | None = None,
 ) -> dict[UUID, Result]:
-    """Return the newest result of each vendor that has one.
+    """Return the newest result of each vendor that has one, or only of the given vendor.
 
     A newer check without findings is skipped, so it never hides issues that are already known.
     """
@@ -57,19 +60,21 @@ def latest_results(
         JOIN app.field_confirmations AS confirmation
           ON confirmation.organization_id = run.organization_id
           AND confirmation.check_run_id = run.id
-        WHERE run.organization_id = %s AND EXISTS (
-          SELECT FROM app.findings AS finding
-          WHERE finding.organization_id = run.organization_id AND finding.check_run_id = run.id
-        )
+        WHERE run.organization_id = %s
+          AND certificate.vendor_id = COALESCE(%s, certificate.vendor_id)
+          AND EXISTS (
+            SELECT FROM app.findings AS finding
+            WHERE finding.organization_id = run.organization_id AND finding.check_run_id = run.id
+          )
         ORDER BY certificate.vendor_id, run.created_at DESC, run.id
         """,
-        [organization_id],
+        [organization_id, vendor_id],
     ).fetchall()
     findings = _findings(connection, organization_id, [run_id for _, run_id, _, _ in rows])
     results: dict[UUID, Result] = {}
-    for vendor_id, run_id, as_of, texts in rows:
+    for checked_vendor_id, run_id, as_of, texts in rows:
         standing, reasons = standing_on(today, findings[run_id], _values(texts), as_of=as_of)
-        results[vendor_id] = Result(run_id, as_of, standing, reasons)
+        results[checked_vendor_id] = Result(run_id, as_of, standing, reasons)
     return results
 
 

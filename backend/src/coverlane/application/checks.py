@@ -181,18 +181,6 @@ def _earlier_certificate(
     return certificate[0]
 
 
-def latest_completed_check(
-    connection: psycopg.Connection, organization_id: UUID, vendor_id: UUID
-) -> UUID | None:
-    """Return the check that a new certificate from this vendor follows, if there is one."""
-    completed = (
-        check.id
-        for check in vendor_checks(connection, organization_id, vendor_id)
-        if check.status == "completed"
-    )
-    return next(completed, None)
-
-
 def retry_check(
     connection: psycopg.Connection, organization_id: UUID, check_run_id: UUID, *, actor: str
 ) -> None:

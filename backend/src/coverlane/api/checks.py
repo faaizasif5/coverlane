@@ -192,7 +192,7 @@ def get_certificate(
 def get_check_run(
     organization_id: CurrentOrganization, user_id: CurrentUser, pool: Pool, check_id: UUID
 ) -> RunResponse:
-    with organization_transaction(pool, organization_id) as connection:
+    with organization_transaction(pool, organization_id, is_snapshot=True) as connection:
         run = get_run(connection, organization_id, check_id)
     return _run_response(run, user_id)
 
@@ -233,7 +233,7 @@ def watch_run(
     last = None
     for _ in streams.ticks():
         try:
-            with organization_transaction(pool, organization_id) as connection:
+            with organization_transaction(pool, organization_id, is_snapshot=True) as connection:
                 run = get_run(connection, organization_id, check_id)
         except psycopg.Error as error:
             # The driver's message can include customer data. The browser connects again.

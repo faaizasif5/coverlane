@@ -17,7 +17,6 @@ from coverlane.application.checks import (
     NewCheck,
     get_check,
     latest_checks,
-    latest_completed_check,
     start_check,
 )
 from coverlane.application.results import CheckInHistory, latest_results, vendor_history
@@ -95,6 +94,7 @@ class CheckInHistoryResponse(CheckResponse):
 
 
 class VendorWithChecks(VendorResponse):
+    latest_result: ResultResponse | None
     # Newest first.
     checks: list[CheckInHistoryResponse]
 
@@ -142,15 +142,17 @@ def post_vendor(
     "/{vendor_id}", operation_id="getVendor", responses=error_responses(status.HTTP_404_NOT_FOUND)
 )
 def get_vendor_with_checks(
-    organization_id: CurrentOrganization, pool: Pool, vendor_id: UUID
+    organization_id: CurrentOrganization, pool: Pool, today: Today, vendor_id: UUID
 ) -> VendorWithChecks:
     with organization_transaction(pool, organization_id) as connection:
         vendor = get_vendor(connection, organization_id, vendor_id)
         history = vendor_history(connection, organization_id, vendor_id)
+        result = latest_results(connection, organization_id, today, vendor_id).get(vendor_id)
     return VendorWithChecks(
         id=vendor.id,
         name=vendor.name,
         contact_email=vendor.contact_email,
+        latest_result=ResultResponse.model_validate(result) if result else None,
         checks=[_check_in_history(item) for item in history],
     )
 
@@ -205,6 +207,7 @@ def post_certificate(
     user_id: CurrentUser,
     pool: Pool,
     storage: CertificateStorage,
+    today: Today,
     vendor_id: UUID,
     # The range only catches typing mistakes.
     as_of: Annotated[date, Field(ge=date(2000, 1, 1), le=date(2099, 12, 31))],
@@ -219,6 +222,8 @@ def post_certificate(
     storage.save(path, data)
     try:
         with organization_transaction(pool, organization_id) as connection:
+            # The dashboard shows this one too, even if nobody has decided on its email yet.
+            earlier = latest_results(connection, organization_id, today, vendor_id).get(vendor_id)
             check_run_id = start_check(
                 connection,
                 organization_id,
@@ -228,7 +233,7 @@ def post_certificate(
                     sha256=hashlib.sha256(data).hexdigest(),
                     as_of=as_of,
                     actor=str(user_id),
-                    previous_run_id=latest_completed_check(connection, organization_id, vendor_id),
+                    previous_run_id=earlier.check_id if earlier else None,
                 ),
             )
             check = get_check(connection, organization_id, check_run_id)
