@@ -1,0 +1,295 @@
+{
+  "synthetic": true,
+  "layout": "prose",
+  "fields": {
+    "insured_name": {
+      "status": "found",
+      "value": "Copperline Specimen Masonry Co.",
+      "quote": "Copperline Specimen Masonry Co.",
+      "page": 1,
+      "box": [
+        105.5,
+        84,
+        245.1,
+        93
+      ]
+    },
+    "certificate_holder": {
+      "status": "found",
+      "value": "Paper Bridge Properties LLC",
+      "quote": "Paper Bridge Properties LLC",
+      "page": 1,
+      "box": [
+        53.0,
+        60,
+        168.1,
+        69
+      ]
+    },
+    "general_liability_insurer": {
+      "status": "found",
+      "value": "Storybook Casualty",
+      "quote": "Storybook Casualty",
+      "page": 1,
+      "box": [
+        147.5,
+        112,
+        225.6,
+        121
+      ]
+    },
+    "general_liability_policy_number": {
+      "status": "found",
+      "value": "SC 448-20-GL",
+      "quote": "SC 448-20-GL",
+      "page": 1,
+      "box": [
+        66.5,
+        112,
+        124.5,
+        121
+      ]
+    },
+    "general_liability_effective_date": {
+      "status": "found",
+      "value": "2026-11-05",
+      "quote": "November 5, 2026",
+      "page": 1,
+      "box": [
+        90.0,
+        126,
+        164.1,
+        135
+      ]
+    },
+    "general_liability_expiry_date": {
+      "status": "found",
+      "value": "2027-11-04",
+      "quote": "November 4, 2027",
+      "page": 1,
+      "box": [
+        218.6,
+        126,
+        292.6,
+        135
+      ]
+    },
+    "general_liability_each_occurrence_limit": {
+      "status": "found",
+      "value": 2000000,
+      "quote": "$2,000,000",
+      "page": 1,
+      "box": [
+        91.5,
+        140,
+        136.6,
+        149
+      ]
+    },
+    "general_liability_aggregate_limit": {
+      "status": "found",
+      "value": 5000000,
+      "quote": "$5,000,000",
+      "page": 1,
+      "box": [
+        238.6,
+        140,
+        283.7,
+        149
+      ]
+    },
+    "auto_liability_insurer": {
+      "status": "found",
+      "value": "Hypothetical Auto",
+      "quote": "Hypothetical Auto",
+      "page": 1,
+      "box": [
+        143.0,
+        168,
+        213.6,
+        177
+      ]
+    },
+    "auto_liability_policy_number": {
+      "status": "found",
+      "value": "HA-2026-551",
+      "quote": "HA-2026-551",
+      "page": 1,
+      "box": [
+        66.5,
+        168,
+        120.0,
+        177
+      ]
+    },
+    "auto_liability_effective_date": {
+      "status": "found",
+      "value": "2026-08-18",
+      "quote": "August 18, 2026",
+      "page": 1,
+      "box": [
+        90.0,
+        182,
+        155.6,
+        191
+      ]
+    },
+    "auto_liability_expiry_date": {
+      "status": "found",
+      "value": "2027-08-17",
+      "quote": "August 17, 2027",
+      "page": 1,
+      "box": [
+        210.1,
+        182,
+        275.7,
+        191
+      ]
+    },
+    "auto_liability_limit": {
+      "status": "found",
+      "value": 1250000,
+      "quote": "$1,250,000",
+      "page": 1,
+      "box": [
+        91.5,
+        196,
+        136.6,
+        205
+      ]
+    },
+    "workers_compensation_insurer": {
+      "status": "found",
+      "value": "Storybook Casualty",
+      "quote": "Storybook Casualty",
+      "page": 1,
+      "box": [
+        150.5,
+        224,
+        228.6,
+        233
+      ]
+    },
+    "workers_compensation_policy_number": {
+      "status": "found",
+      "value": "SC 448-20-WC",
+      "quote": "SC 448-20-WC",
+      "page": 1,
+      "box": [
+        66.5,
+        224,
+        127.5,
+        233
+      ]
+    },
+    "workers_compensation_effective_date": {
+      "status": "found",
+      "value": "2026-11-01",
+      "quote": "November 1, 2026",
+      "page": 1,
+      "box": [
+        90.0,
+        238,
+        164.1,
+        247
+      ]
+    },
+    "workers_compensation_expiry_date": {
+      "status": "found",
+      "value": "2027-10-31",
+      "quote": "October 31, 2027",
+      "page": 1,
+      "box": [
+        218.6,
+        238,
+        288.1,
+        247
+      ]
+    },
+    "umbrella_insurer": {
+      "status": "found",
+      "value": "Makebelieve Excess",
+      "quote": "Makebelieve Excess",
+      "page": 1,
+      "box": [
+        126.0,
+        280,
+        208.0,
+        289
+      ]
+    },
+    "umbrella_policy_number": {
+      "status": "found",
+      "value": "MX-9003",
+      "quote": "MX-9003",
+      "page": 1,
+      "box": [
+        66.5,
+        280,
+        103.0,
+        289
+      ]
+    },
+    "umbrella_effective_date": {
+      "status": "found",
+      "value": "2026-12-02",
+      "quote": "December 2, 2026",
+      "page": 1,
+      "box": [
+        90.0,
+        294,
+        164.1,
+        303
+      ]
+    },
+    "umbrella_expiry_date": {
+      "status": "found",
+      "value": "2027-12-01",
+      "quote": "December 1, 2027",
+      "page": 1,
+      "box": [
+        218.6,
+        294,
+        292.6,
+        303
+      ]
+    },
+    "umbrella_limit": {
+      "status": "found",
+      "value": 3000000,
+      "quote": "$3,000,000",
+      "page": 1,
+      "box": [
+        91.5,
+        308,
+        136.6,
+        317
+      ]
+    },
+    "additional_insured": {
+      "status": "found",
+      "value": false,
+      "quote": "Holder is an additional insured: No",
+      "page": 1,
+      "box": [
+        40.0,
+        346,
+        177.6,
+        355
+      ]
+    },
+    "waiver_of_subrogation": {
+      "status": "unclear",
+      "value": null,
+      "quote": "Subrogation waived: Yes",
+      "page": 1,
+      "box": [
+        320.0,
+        346,
+        419.5,
+        355
+      ],
+      "restated": "subrogation rights"
+    }
+  }
+}
