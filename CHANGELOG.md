@@ -2,6 +2,14 @@
 
 Notable changes to Coverlane, one entry per release.
 
+## Unreleased
+
+### Added
+
+- Sign-up with email or Google, both off by default. Google sign-in is not yet proven with real credentials.
+- A page where a new user names their company, which creates their workspace
+- Settings for the company name and its requirements. A change applies to new checks only.
+
 ## v0.3.0 - 2026-12-23
 
 The whole workflow in the browser, from uploading a certificate to an approved email. It runs locally with one sample account.

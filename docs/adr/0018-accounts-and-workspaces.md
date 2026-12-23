@@ -36,6 +36,7 @@ Until now there was one sample account. Anyone should be able to sign up, but th
 
 - With Google or a confirmation link, the browser visits Supabase for a moment on its way back. It never gets a token there, only the one-time code.
 - A confirmation link opened in another browser confirms the address, but the person then has to sign in.
+- Our settings only control our own pages. A hosted Supabase project has its own switches for Google and email sign-up, and they must match.
 - There is no password reset yet. It has to exist before email sign-up is turned on for real users.
 - Local Supabase cannot replace Google with a stand-in, so Google sign-in is proven only once it has real credentials, in Phase 5.
 - Changing the company's name also affects checks whose rules have not run yet (ADR 12).
