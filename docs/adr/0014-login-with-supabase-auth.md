@@ -12,7 +12,7 @@ Every endpoint must know which organization the caller belongs to. If the caller
 - **The browser calls neither the API nor Supabase.** The Next.js server calls the API with the user's access token.
 - **The API checks each token itself** with Supabase's public keys: signature (ES256 only), issuer, audience and expiry. It keeps the keys in memory for five minutes.
 - **The organization comes from our own table,** `organization_members`, by the verified user ID and under row-level security. A user has one organization.
-- **Until Phase 4 there is one sample account,** which exists only on a developer's computer. Open sign-up is off.
+- **Until Phase 4 there is one sample account,** which exists only on a developer's computer. Open sign-up is off. ADR 18 adds sign-up.
 
 | Situation | Response |
 |---|---|
