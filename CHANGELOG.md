@@ -11,6 +11,7 @@ Notable changes to Coverlane, one entry per release.
 - Settings for the company name and its requirements. Changed requirements apply to new checks only, and the vendor page says if two compared checks had different requirements.
 - "Try the demo", which opens a private workspace without an account and deletes it after 24 hours. Off by default.
 - Three sample certificates with saved and labeled LLM replies: an expired policy, its corrected certificate, and a PDF with hidden instructions
+- A "Break it" panel on the steps page of a sample. It starts a check in which one step fails on purpose, and shows how it recovers. Off by default.
 - Limits: 5 uploads and 20 samples a day for each user and 3 retries for each check. If Groq's daily limit is used up, the check says so at once.
 
 ## v0.3.0 - 2026-12-23
