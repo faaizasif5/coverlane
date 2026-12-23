@@ -88,7 +88,7 @@ class _KeyReply(BaseModel):
 
 
 class KeyLimitError(Exception):
-    """The key has no limit, or one that would allow more than the trial may spend."""
+    """The key has no limit, one that resets, or one that is too high."""
 
 
 class Budget:
@@ -222,8 +222,8 @@ def spent_by_key(
 ) -> float:
     """Return the dollars this key has spent so far, including in earlier trials.
 
-    Refuses a key that could spend more than the limit. Two trials at once do not know of each
-    other's spending, so the key's own limit is what stops them.
+    Refuses a key whose own limit is missing, resets, or is above the given one. Two trials at once
+    do not know of each other's spending, so only the key's limit stops both.
     """
     with _client(api_key, transport) as client:
         response = client.get("key").raise_for_status()

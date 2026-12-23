@@ -133,7 +133,7 @@ def test_a_trial_never_passes_the_limit(
 ) -> None:
     def server(request: httpx2.Request) -> httpx2.Response:
         if request.method == "GET":
-            key = {"usage": spent, "limit": 1, "limit_reset": None}
+            key = {"usage": spent, "limit": 5, "limit_reset": None}
             return httpx2.Response(200, json={"data": key})
         paid_requests.append(request)
         # No cost is reported, so each counts as the most it could be.

@@ -56,6 +56,8 @@ PAID_MODELS = (
     PaidModel("deepseek/deepseek-v4.1-flash-1214", "fireworks", 0.15, 0.60, temperature=True),
 )
 MAX_DOLLARS = 1.0
+# The key's own limit, which still holds if two trials run at once.
+MAX_KEY_LIMIT = 5.0
 RESULTS = Path(__file__).parent / "results"
 MIN_CORRECT = 0.9
 MIN_POINTS_BETTER = 5
@@ -232,9 +234,9 @@ def run_openrouter(options: Options, transport: httpx2.BaseTransport | None = No
         sys.exit("OPENROUTER_API_KEY is not set. Add it to .env, as .env.example explains.")
     api_key = settings.openrouter_api_key.get_secret_value()
     try:
-        budget = Budget(MAX_DOLLARS, spent_by_key(api_key, MAX_DOLLARS, transport=transport))
+        budget = Budget(MAX_DOLLARS, spent_by_key(api_key, MAX_KEY_LIMIT, transport=transport))
     except KeyLimitError:
-        sys.exit(f"The key needs a credit limit of at most ${MAX_DOLLARS} that never resets.")
+        sys.exit(f"The key needs a credit limit of at most ${MAX_KEY_LIMIT:.0f} that never resets.")
     models = [model for model in PAID_MODELS if model.name in (options.models or [model.name])]
 
     def run(job: tuple[PaidModel, int]) -> Summary:
