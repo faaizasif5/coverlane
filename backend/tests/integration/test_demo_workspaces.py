@@ -1,15 +1,19 @@
 """Demo workspaces: what a guest gets, and that only ended ones are ever deleted."""
 
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from uuid import UUID, uuid4
 
 import psycopg
 import pytest
+from processes import wait_until
 from psycopg import errors, sql
 from psycopg_pool import ConnectionPool
 from runs import IN_FORCE, add_job, add_run
 from tenants import Tenant, create_tenant
 
+from coverlane.application.jobs import claim_job
 from coverlane.infrastructure.database import create_pool, user_transaction
 
 CREATE = "SELECT app.create_demo_workspace()"
@@ -247,6 +251,28 @@ def test_a_demo_whose_check_is_running_waits(
     )
 
     assert delete_ended(worker_pool) == deleted
+
+
+def test_a_check_that_starts_during_the_deletion_keeps_its_demo(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, tenant: Tenant
+) -> None:
+    """Otherwise its worker would save progress for a check that no longer exists."""
+    end(admin, tenant.organization_id, "2 hours")
+    add_job(admin, tenant, add_run(admin, tenant, as_of=IN_FORCE))
+
+    with ThreadPoolExecutor(1) as thread:
+        with worker_pool.connection() as connection:
+            assert claim_job(connection, "another worker", timedelta(minutes=1))
+            deletion = thread.submit(delete_ended, worker_pool)
+            wait_until(lambda: is_waiting_for_a_lock(admin))
+        assert deletion.result() == 0
+
+    assert "check_runs" in tables_with_rows_of(admin, tenant.organization_id)
+
+
+def is_waiting_for_a_lock(admin: psycopg.Connection) -> bool:
+    query = "SELECT FROM pg_stat_activity WHERE query = %s AND wait_event_type = 'Lock'"
+    return admin.execute(query, [DELETE]).rowcount > 0
 
 
 @pytest.mark.usefixtures("guest_accounts")

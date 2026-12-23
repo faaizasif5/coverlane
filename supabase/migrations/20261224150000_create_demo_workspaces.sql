@@ -65,6 +65,15 @@ begin
   ) as demo;
 
   if ended is not null then
+    -- Another worker may have started one of their checks just now. After this, none can.
+    perform from app.jobs where organization_id = any (ended) for update;
+    select array_agg(demo_id) into ended from unnest(ended) as demo_id where not exists (
+      select from app.jobs
+      where organization_id = demo_id and status = 'running' and lease_expires_at > now()
+    );
+  end if;
+
+  if ended is not null then
     delete from langgraph.checkpoint_writes where thread_id in
       (select id::text from app.check_runs where organization_id = any (ended));
     delete from langgraph.checkpoint_blobs where thread_id in
