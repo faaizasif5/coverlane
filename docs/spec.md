@@ -173,7 +173,7 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 | Landing page | "Try the demo" and "Sign up" |
 | Dashboard | Vendors with issues, expiring, or no issues found |
 | Vendor page | Certificates, issues and history |
-| Review screen | Document with highlighted evidence on the left. On the right, the fields to confirm or correct, then the findings. Email approval below. |
+| Review screen | Document with highlighted evidence on the left (ADR 16). On the right, the fields to confirm or correct, then the findings and the email to approve. Every unclear field needs a value or a "Not on the certificate" tick, and so does every policy with missing fields. The email's address, subject and text can be edited while approving it. |
 | Agent run page | Live steps and a "Break it" panel |
 | Settings | Editable requirements |
 

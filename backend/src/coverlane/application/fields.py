@@ -10,6 +10,7 @@ from psycopg.rows import class_row
 from psycopg.types.json import Jsonb
 
 from coverlane.application.audit import SYSTEM, record_event
+from coverlane.application.checks import CheckNotFoundError
 from coverlane.application.extraction import extract_fields
 from coverlane.application.jobs import ClaimedJob, enqueue_job, require_lease
 from coverlane.application.llm import Llm
@@ -47,10 +48,35 @@ class CertificateReader:
 
     def read(self, file: CertificateFile) -> dict[FieldName, ExtractedField]:
         """Return every field, or raise CheckError."""
-        data = self.storage.read(file.storage_path)
-        if hashlib.sha256(data).hexdigest() != file.sha256:
-            raise FileError(FileProblem.CHANGED)
-        return extract_fields(self.llm, self.read_pdf(data))
+        return extract_fields(self.llm, self.read_pdf(read_file(self.storage, file)))
+
+
+def read_file(storage: Storage, file: CertificateFile) -> bytes:
+    """Return exactly the file that was uploaded, or raise FileError."""
+    data = storage.read(file.storage_path)
+    if hashlib.sha256(data).hexdigest() != file.sha256:
+        raise FileError(FileProblem.CHANGED)
+    return data
+
+
+def find_certificate(
+    connection: psycopg.Connection, organization_id: UUID, check_run_id: UUID
+) -> CertificateFile:
+    with connection.cursor(row_factory=class_row(CertificateFile)) as cursor:
+        file = cursor.execute(
+            """
+            SELECT certificate.storage_path, certificate.sha256
+            FROM app.check_runs AS run
+            JOIN app.certificates AS certificate
+              ON certificate.organization_id = run.organization_id
+              AND certificate.id = run.certificate_id
+            WHERE run.organization_id = %s AND run.id = %s
+            """,
+            [organization_id, check_run_id],
+        ).fetchone()
+    if file is None:
+        raise CheckNotFoundError
+    return file
 
 
 def unread_certificate(connection: psycopg.Connection, job: ClaimedJob) -> CertificateFile | None:

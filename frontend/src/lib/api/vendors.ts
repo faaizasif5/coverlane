@@ -51,11 +51,3 @@ export function uploadCertificate(vendorId: string, asOf: string, file: Blob) {
     UPLOAD_TIMEOUT_MS,
   );
 }
-
-export function retryCheck(checkId: string) {
-  return callApi("Trying a check again", (client) =>
-    client.POST("/checks/{check_id}/retry", {
-      params: { path: { check_id: checkId } },
-    }),
-  );
-}

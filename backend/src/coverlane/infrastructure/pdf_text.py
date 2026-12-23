@@ -1,3 +1,4 @@
+import re
 from collections.abc import Generator
 from contextlib import contextmanager
 from io import BytesIO
@@ -28,6 +29,7 @@ _LINE_TOLERANCE = 3
 # A scan can have a little real text, such as a fax header.
 _MIN_WORDS_OVER_IMAGE = 20
 _LARGE_IMAGE = 0.5
+_CONTROL_CHARACTER = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def read_pdf(data: bytes) -> Document:
@@ -57,35 +59,70 @@ def read_pdf(data: bytes) -> Document:
 def _lines_of_words(page: Page) -> list[tuple[Word, ...]]:
     if _has_filled_form(page):
         raise UnsupportedPdfError(PdfProblem.FILLED_FORM)
-    # Nobody could see text outside the page to confirm it.
-    left, top, right, bottom = page.bbox
+    visible = _visible_part(page)
     words = [
-        # Fonts can produce NUL characters, which Postgres cannot store.
+        # Fonts can produce control characters. Nobody could see them to confirm them.
         word | {"text": text}
         for word in page.extract_words()
-        if (text := word["text"].replace("\0", ""))
-        and word["x1"] > left
-        and word["x0"] < right
-        and word["bottom"] > top
-        and word["top"] < bottom
+        if (text := _CONTROL_CHARACTER.sub("", word["text"]))
+        # Nobody could see text outside the visible part to confirm it.
+        and word["x1"] > visible.left
+        and word["x0"] < visible.right
+        and word["bottom"] > visible.top
+        and word["top"] < visible.bottom
     ]
-    if _is_scan(page, len(words)):
+    if _is_scan(page, visible, len(words)):
         raise UnsupportedPdfError(PdfProblem.SCANNED)
     return [
         tuple(
-            Word(word["text"], Box(word["x0"], word["top"], word["x1"], word["bottom"]))
+            Word(
+                word["text"],
+                # From the corner of what a viewer shows, so the box can be drawn over the page.
+                Box(
+                    word["x0"] - visible.left,
+                    word["top"] - visible.top,
+                    word["x1"] - visible.left,
+                    word["bottom"] - visible.top,
+                ),
+            )
             for word in sorted(line, key=itemgetter("x0"))
         )
         for line in cluster_objects(words, itemgetter("top"), tolerance=_LINE_TOLERANCE)
     ]
 
 
-def _is_scan(page: Page, word_count: int) -> bool:
+def _visible_part(page: Page) -> Box:
+    """Return the part inside the crop box, where pdfplumber measures positions.
+
+    pdfplumber's own crop box is wrong for rotated pages, and its page includes the hidden edges.
+    """
+    media, crop = (
+        (min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+        for x0, y0, x1, y1 in (page.page_obj.mediabox, page.page_obj.cropbox)
+    )
+    # How much is hidden on the left, top, right and bottom, before the page is turned.
+    hidden = [
+        max(crop[0] - media[0], 0),
+        max(media[3] - crop[3], 0),
+        max(media[2] - crop[2], 0),
+        max(crop[1] - media[1], 0),
+    ]
+    if hidden[0] + hidden[2] >= media[2] - media[0] or hidden[1] + hidden[3] >= media[3] - media[1]:
+        # Viewers ignore a crop box that would hide the whole page.
+        hidden = [0, 0, 0, 0]
+    # Each quarter turn clockwise moves the bottom to the left, the left to the top, and so on.
+    turns = page.rotation // 90
+    left, top, right, bottom = hidden[-turns:] + hidden[:-turns] if turns else hidden
+    x0, y0, x1, y1 = page.mediabox
+    return Box(x0 + left, y0 + top, x1 - right, y1 - bottom)
+
+
+def _is_scan(page: Page, visible: Box, word_count: int) -> bool:
     if word_count == 0:
         return bool(page.images)
     covered = sum(image["width"] * image["height"] for image in page.images)
-    is_mostly_image = covered >= _LARGE_IMAGE * page.width * page.height
-    return is_mostly_image and word_count < _MIN_WORDS_OVER_IMAGE
+    area = (visible.right - visible.left) * (visible.bottom - visible.top)
+    return covered >= _LARGE_IMAGE * area and word_count < _MIN_WORDS_OVER_IMAGE
 
 
 def _has_filled_form(page: Page) -> bool:

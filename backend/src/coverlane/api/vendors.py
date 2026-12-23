@@ -5,12 +5,13 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 import psycopg
-from fastapi import APIRouter, Depends, Request, status
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from fastapi import APIRouter, status
+from pydantic import BaseModel, ConfigDict, Field
 
-from coverlane.api.caller import CurrentOrganization, CurrentUser, Pool
+from coverlane.api.caller import CertificateStorage, CurrentOrganization, CurrentUser, Pool
 from coverlane.api.checks import CheckResponse
 from coverlane.api.errors import SIGNED_IN_ERRORS, error_responses
+from coverlane.api.texts import EmailAddress, Name
 from coverlane.api.uploads import UPLOAD_SCHEMA, UploadedPdf
 from coverlane.application.checks import (
     NewCheck,
@@ -20,7 +21,7 @@ from coverlane.application.checks import (
     start_check,
     vendor_checks,
 )
-from coverlane.application.storage import FileError, Storage
+from coverlane.application.storage import FileError
 from coverlane.application.vendors import (
     Vendor,
     add_vendor,
@@ -33,27 +34,9 @@ from coverlane.infrastructure.database import organization_transaction
 router = APIRouter(prefix="/vendors", tags=["vendors"], responses=SIGNED_IN_ERRORS)
 
 
-def _storage(request: Request) -> Storage:
-    return request.app.state.storage
-
-
 class VendorDetails(BaseModel):
-    # Control characters could change the meaning of an email or a log line.
-    name: Annotated[
-        str,
-        StringConstraints(
-            strip_whitespace=True, min_length=1, max_length=200, pattern=r"^[^\x00-\x1f\x7f]+$"
-        ),
-    ]
-    # Exactly one address. Only sending an email could show that it exists.
-    contact_email: Annotated[
-        str,
-        StringConstraints(
-            strip_whitespace=True,
-            max_length=254,
-            pattern=r"^[^\s@,;<>\x00-\x1f\x7f]+@[^\s@,;<>\x00-\x1f\x7f]+\.[^\s@,;<>.\x00-\x1f\x7f]+$",
-        ),
-    ]
+    name: Name
+    contact_email: EmailAddress
 
 
 class VendorResponse(BaseModel):
@@ -152,7 +135,7 @@ def post_certificate(
     organization_id: CurrentOrganization,
     user_id: CurrentUser,
     pool: Pool,
-    storage: Annotated[Storage, Depends(_storage)],
+    storage: CertificateStorage,
     vendor_id: UUID,
     # The range only catches typing mistakes.
     as_of: Annotated[date, Field(ge=date(2000, 1, 1), le=date(2099, 12, 31))],

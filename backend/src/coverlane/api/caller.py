@@ -1,4 +1,7 @@
-"""Finds out who is calling. Endpoints never take an organization ID from the caller."""
+"""What endpoints need: who is calling, the database and the files.
+
+Endpoints never take an organization ID from the caller.
+"""
 
 from typing import Annotated
 from uuid import UUID
@@ -9,6 +12,7 @@ from psycopg_pool import ConnectionPool
 
 from coverlane.api.errors import NoOrganizationError
 from coverlane.application.members import find_organization
+from coverlane.application.storage import Storage
 from coverlane.infrastructure.access_tokens import AccessTokens, InvalidTokenError
 from coverlane.infrastructure.database import user_transaction
 
@@ -20,11 +24,16 @@ def _pool(request: Request) -> ConnectionPool:
     return request.app.state.pool
 
 
+def _storage(request: Request) -> Storage:
+    return request.app.state.storage
+
+
 def _access_tokens(request: Request) -> AccessTokens:
     return request.app.state.access_tokens
 
 
 Pool = Annotated[ConnectionPool, Depends(_pool)]
+CertificateStorage = Annotated[Storage, Depends(_storage)]
 
 
 def _current_user(

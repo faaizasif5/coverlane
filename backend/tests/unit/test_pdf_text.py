@@ -1,17 +1,19 @@
 """Uploaded PDFs are untrusted, so every kind of bad file must give a clear error."""
 
-# reportlab leaves some of its own types incomplete.
-# pyright: reportUnknownMemberType=false
+# reportlab and pypdfium2 leave some of their own types incomplete.
+# pyright: reportUnknownMemberType=false, reportMissingTypeStubs=false
 
+import re
 from collections.abc import Callable
 from io import BytesIO
 from types import SimpleNamespace
 from typing import cast
 
+import pypdfium2
 import pytest
 from pdfplumber.page import Page
 from pdfplumber.utils.exceptions import PdfminerException
-from PIL import Image
+from PIL import Image, ImageOps
 from reportlab.lib.pdfencrypt import StandardEncryption
 from reportlab.pdfgen.canvas import Canvas
 
@@ -102,16 +104,16 @@ def test_harmless_forms_and_images_are_read(draw: Callable[[Canvas], object]) ->
     assert read_pdf(pdf(draw)).lines
 
 
-def test_nul_characters_are_removed() -> None:
-    """Postgres cannot store them, and a font can produce them."""
+def test_control_characters_are_removed() -> None:
+    """A font can produce them. Nobody can see them, and a confirmed value may not hold any."""
     word = {"x0": 1, "x1": 9, "top": 1, "bottom": 9}
     page = SimpleNamespace(
         annots=[],
         images=[],
-        bbox=(0, 0, 100, 100),
-        width=100,
-        height=100,
-        extract_words=lambda: [{**word, "text": "Ro\0ofing"}, {**word, "text": "\0"}],
+        mediabox=(0, 0, 100, 100),
+        rotation=0,
+        page_obj=SimpleNamespace(mediabox=(0, 0, 100, 100), cropbox=(0, 0, 100, 100)),
+        extract_words=lambda: [{**word, "text": "Ro\0of\x01ing\x7f"}, {**word, "text": "\0"}],
     )
 
     (line,) = pdf_text._lines_of_words(cast(Page, page))  # pyright: ignore[reportPrivateUsage]
@@ -163,3 +165,76 @@ def test_a_bad_file_gives_a_clear_error(data: bytes, problem: PdfProblem) -> Non
     # The parser's own error could quote the document.
     assert caught.value.__cause__ is None
     assert caught.value.__suppress_context__ or caught.value.__context__ is None
+
+
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+@pytest.mark.parametrize("crop", [None, (50, 60, 550, 750), (-50, -50, 700, 900)])
+@pytest.mark.parametrize("media", ["0 0 600 800", "20 40 600 800"])
+def test_a_position_is_where_the_page_shows_the_word(
+    media: str, crop: tuple[int, int, int, int] | None, rotation: int
+) -> None:
+    """The browser draws only the visible part of a page, so positions start at its corner."""
+
+    def draw(canvas: Canvas) -> None:
+        canvas.setPageSize((600, 800))
+        if crop:
+            canvas.setCropBox(crop)
+        canvas.setPageRotation(rotation)
+        canvas.drawString(150, 650, "HHHHHHHH")
+
+    # reportlab swaps the sides of a turned page, and its pages always start at zero.
+    data, changed = re.subn(rb"/MediaBox \[[^]]*]", f"/MediaBox [ {media} ]".encode(), pdf(draw))
+    assert changed == 1
+
+    ((word,),) = [line.words for line in read_pdf(data).lines]
+    image = cast(Image.Image, pypdfium2.PdfDocument(data)[0].render(scale=1).to_pil())
+    ink = ImageOps.invert(image.convert("L")).getbbox()
+
+    # The box also has room above and below the letters.
+    box = (word.box.left, word.box.top, word.box.right, word.box.bottom)
+    assert box == pytest.approx(ink, abs=3)
+
+
+def test_a_crop_box_that_would_hide_the_whole_page_is_ignored() -> None:
+    def draw(canvas: Canvas) -> None:
+        canvas.setCropBox((9000, 9000, 9100, 9100))
+        write(canvas)
+
+    assert read_pdf(pdf(draw)) == read_pdf(pdf(write))
+
+
+@pytest.mark.parametrize("rotation", [0, 180])
+def test_text_hidden_by_the_crop_box_is_not_read(rotation: int) -> None:
+    def draw(canvas: Canvas) -> None:
+        canvas.setPageSize((600, 800))
+        canvas.setCropBox((50, 50, 550, 750))
+        canvas.setPageRotation(rotation)
+        write(canvas)
+        canvas.drawString(72, 770, "Hidden above")
+        canvas.drawString(72, 20, "Hidden below")
+
+    ((*words,),) = [line.words for line in read_pdf(pdf(draw)).lines]
+
+    # Upside down, the letters are read backwards.
+    assert {word.text for word in words} <= {
+        "Secret",
+        "Name",
+        "Roofing",
+        "terceS",
+        "emaN",
+        "gnifooR",
+    }
+    assert len(words) == 3
+
+
+def test_a_scan_that_fills_only_the_visible_part_is_a_scan() -> None:
+    def draw(canvas: Canvas) -> None:
+        canvas.setPageSize((600, 800))
+        canvas.setCropBox((0, 0, 300, 400))
+        canvas.drawInlineImage(Image.new("RGB", (1, 1)), 0, 0, 300, 400)
+        canvas.drawString(10, 390, "FAX 1/1")
+
+    with pytest.raises(UnsupportedPdfError) as error:
+        read_pdf(pdf(draw))
+
+    assert error.value.problem is PdfProblem.SCANNED

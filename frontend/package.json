@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "node scripts/copy-pdfjs-assets.mjs && next dev",
+    "build": "node scripts/copy-pdfjs-assets.mjs && next build",
     "start": "next start",
     "lint": "eslint --max-warnings 0 .",
     "format:check": "prettier --check .",
@@ -18,9 +18,11 @@
     "cn": "^0.5.2",
     "next": "^16.5.3",
     "openapi-fetch": "^0.17.0",
+    "pdfjs-dist": "6.5.438",
     "radix-ui": "^1.9.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-pdf": "^11.1.0",
     "server-only": "^0.0.1"
   },
   "devDependencies": {

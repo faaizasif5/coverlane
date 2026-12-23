@@ -7,5 +7,10 @@ export default defineConfig([
   ...nextCoreWebVitals,
   ...nextTypescript,
   prettier,
-  globalIgnores([".next/**", "next-env.d.ts", "src/lib/api/schema.d.ts"]),
+  globalIgnores([
+    ".next/**",
+    "public/pdfjs/**",
+    "next-env.d.ts",
+    "src/lib/api/schema.d.ts",
+  ]),
 ]);

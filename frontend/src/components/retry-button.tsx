@@ -2,10 +2,10 @@
 
 import { useActionState } from "react";
 
+import { retry } from "@/app/(app)/checks/actions";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
-
-import { type ActionResult, retry } from "../actions";
+import type { ActionResult } from "@/lib/explain-problem";
 
 export function RetryButton({ checkId }: { checkId: string }) {
   const [result, action, pending] = useActionState<ActionResult>(

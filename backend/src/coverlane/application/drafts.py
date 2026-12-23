@@ -13,6 +13,8 @@ from coverlane.domain.rules import Rule
 class Writer(StrEnum):
     LLM = "llm"
     STANDARD = "standard"
+    # Edited while approving it.
+    PERSON = "person"
 
 
 def undrafted_brief(connection: psycopg.Connection, job: ClaimedJob) -> Brief | None:

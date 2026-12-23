@@ -3,3 +3,7 @@ packages:
 
 # Install missing or outdated dependencies before running a script.
 verifyDepsBeforeRun: install
+
+# PDF.js needs this only to draw pages in Node.js, which we never do.
+ignoredOptionalDependencies:
+  - "@napi-rs/canvas"

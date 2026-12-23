@@ -10,12 +10,14 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from coverlane.api.uploads import NotAPdfError, UploadTooLargeError
+from coverlane.application.approvals import DraftNotFoundError, NotAwaitingApprovalError
 from coverlane.application.checks import (
     CannotRetryError,
     CheckNotFoundError,
     RequirementsNotFoundError,
 )
-from coverlane.application.storage import MAX_FILE_BYTES, FileError
+from coverlane.application.fields import InvalidFieldsError, NotAwaitingConfirmationError
+from coverlane.application.storage import MAX_FILE_BYTES, FileError, FileProblem
 from coverlane.application.vendors import VendorNotFoundError
 from coverlane.infrastructure.access_tokens import InvalidTokenError, KeysUnavailableError
 
@@ -47,6 +49,12 @@ SIGNED_IN_ERRORS = error_responses(
 
 _NOT_FOUND = (status.HTTP_404_NOT_FOUND, "not_found", "This does not exist.")
 
+_NOT_WAITING = (
+    status.HTTP_409_CONFLICT,
+    "not_waiting",
+    "This check is not waiting for this any more.",
+)
+
 # Errors that a caller can understand and act on.
 _ANSWERS: dict[type[Exception], tuple[int, str, str]] = {
     NoOrganizationError: (
@@ -60,6 +68,18 @@ _ANSWERS: dict[type[Exception], tuple[int, str, str]] = {
         status.HTTP_409_CONFLICT,
         "cannot_retry",
         "This check cannot be tried again.",
+    ),
+    NotAwaitingConfirmationError: _NOT_WAITING,
+    NotAwaitingApprovalError: _NOT_WAITING,
+    DraftNotFoundError: (
+        status.HTTP_409_CONFLICT,
+        "email_changed",
+        "The email has changed since you opened it.",
+    ),
+    InvalidFieldsError: (
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        "invalid_fields",
+        "Every field needs a valid value, or must be marked as not on the certificate.",
     ),
     RequirementsNotFoundError: (
         status.HTTP_409_CONFLICT,
@@ -90,7 +110,7 @@ def add_error_handlers(app: FastAPI) -> None:
         app.add_exception_handler(error, _answer)
     app.add_exception_handler(InvalidTokenError, _not_signed_in)
     app.add_exception_handler(KeysUnavailableError, _keys_unavailable)
-    app.add_exception_handler(FileError, _storage_unavailable)
+    app.add_exception_handler(FileError, _file_error)
     app.add_exception_handler(psycopg.Error, _database_error)
 
 
@@ -109,7 +129,12 @@ def _keys_unavailable(_request: Request, _error: Exception) -> JSONResponse:
     return _unavailable()
 
 
-def _storage_unavailable(_request: Request, _error: Exception) -> JSONResponse:
+def _file_error(_request: Request, error: Exception) -> JSONResponse:
+    if isinstance(error, FileError) and error.reason != FileProblem.UNAVAILABLE:
+        # The file is gone, or it is not the one that was uploaded.
+        return _response(
+            status.HTTP_404_NOT_FOUND, error.reason, "The certificate's file cannot be shown."
+        )
     # The storage client has logged why.
     return _unavailable()
 
