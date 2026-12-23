@@ -12,12 +12,20 @@ from pydantic import BaseModel
 from coverlane.api.run_streams import TooManyStreamsError
 from coverlane.api.uploads import NotAPdfError, UploadTooLargeError
 from coverlane.application.approvals import DraftNotFoundError, NotAwaitingApprovalError
-from coverlane.application.checks import (
-    CannotRetryError,
-    CheckNotFoundError,
+from coverlane.application.checks import CannotRetryError, CheckNotFoundError
+from coverlane.application.demos import DemoFullError
+from coverlane.application.fields import InvalidFieldsError, NotAwaitingConfirmationError
+from coverlane.application.limits import (
+    SAMPLES_PER_DAY,
+    UPLOADS_PER_DAY,
+    SampleLimitError,
+    UploadLimitError,
+)
+from coverlane.application.members import AlreadyHasOrganizationError
+from coverlane.application.requirements import (
+    RequirementsChangedError,
     RequirementsNotFoundError,
 )
-from coverlane.application.fields import InvalidFieldsError, NotAwaitingConfirmationError
 from coverlane.application.storage import MAX_FILE_BYTES, FileError, FileProblem
 from coverlane.application.vendors import VendorNotFoundError
 from coverlane.infrastructure.access_tokens import InvalidTokenError, KeysUnavailableError
@@ -27,6 +35,26 @@ _logger = structlog.get_logger(__name__)
 
 class NoOrganizationError(Exception):
     """The user is signed in but belongs to no organization."""
+
+
+class DemoEndedError(Exception):
+    """The guest's demo has ended, and may be deleted already."""
+
+
+class BreakItOffError(Exception):
+    """Checks cannot be broken on purpose here."""
+
+
+class DemoOffError(Exception):
+    """The demo is not enabled in the settings."""
+
+
+class GuestsOnlyError(Exception):
+    """The caller has an account, so they have no use for a demo."""
+
+
+class NotForGuestsError(Exception):
+    """This needs an account."""
 
 
 class ErrorResponse(BaseModel):
@@ -63,6 +91,33 @@ _ANSWERS: dict[type[Exception], tuple[int, str, str]] = {
         "no_organization",
         "Your account does not belong to an organization.",
     ),
+    DemoEndedError: (status.HTTP_403_FORBIDDEN, "demo_ended", "This demo has ended."),
+    DemoOffError: (status.HTTP_403_FORBIDDEN, "demo_off", "There is no demo here."),
+    BreakItOffError: (
+        status.HTTP_403_FORBIDDEN,
+        "break_it_off",
+        "Checks cannot be broken on purpose here.",
+    ),
+    DemoFullError: (
+        status.HTTP_409_CONFLICT,
+        "demo_full",
+        "Too many people are trying the demo. Please try again later.",
+    ),
+    GuestsOnlyError: (
+        status.HTTP_403_FORBIDDEN,
+        "guests_only",
+        "The demo is for people without an account.",
+    ),
+    NotForGuestsError: (
+        status.HTTP_403_FORBIDDEN,
+        "not_for_guests",
+        "Sign in to do this. The demo works with samples only.",
+    ),
+    AlreadyHasOrganizationError: (
+        status.HTTP_409_CONFLICT,
+        "already_has_organization",
+        "Your account already belongs to an organization.",
+    ),
     VendorNotFoundError: _NOT_FOUND,
     CheckNotFoundError: _NOT_FOUND,
     CannotRetryError: (
@@ -87,10 +142,25 @@ _ANSWERS: dict[type[Exception], tuple[int, str, str]] = {
         "no_requirements",
         "Your organization has no requirements to check a certificate against.",
     ),
+    RequirementsChangedError: (
+        status.HTTP_409_CONFLICT,
+        "requirements_changed",
+        "The requirements have changed since you opened them.",
+    ),
     TooManyStreamsError: (
         status.HTTP_503_SERVICE_UNAVAILABLE,
         "too_many_streams",
         "Too many live views are open.",
+    ),
+    SampleLimitError: (
+        status.HTTP_429_TOO_MANY_REQUESTS,
+        "sample_limit",
+        f"You can check {SAMPLES_PER_DAY} samples a day.",
+    ),
+    UploadLimitError: (
+        status.HTTP_429_TOO_MANY_REQUESTS,
+        "upload_limit",
+        f"You can upload {UPLOADS_PER_DAY} certificates a day.",
     ),
     UploadTooLargeError: (
         status.HTTP_413_CONTENT_TOO_LARGE,

@@ -9,6 +9,8 @@ from coverlane.application.llm import LlmError, LlmProblem, LlmReply, LlmRequest
 # Enough for every field with some reasoning. Groq counts it towards the limit per minute.
 _MAX_OUTPUT_TOKENS = 4_000
 _TOO_LARGE_FOR_LIMIT = 413
+# Groq does not say which limit was reached. Those per minute never take this long.
+_LONGEST_SHORT_WAIT_SECONDS = 600
 
 
 class GroqLlm:
@@ -93,9 +95,16 @@ def _problem(error: groq.GroqError) -> LlmProblem:
     if error.status_code == _TOO_LARGE_FOR_LIMIT:
         return LlmProblem.TOO_LONG
     if error.status_code == 429:
-        return LlmProblem.RATE_LIMITED
+        return LlmProblem.QUOTA_USED_UP if _must_wait_long(error) else LlmProblem.RATE_LIMITED
     if error.status_code >= 500:
         return LlmProblem.UNAVAILABLE
     if "json_validate_failed" in str(error.body):
         return LlmProblem.INVALID_REPLY
     return LlmProblem.REJECTED
+
+
+def _must_wait_long(error: groq.APIStatusError) -> bool:
+    try:
+        return float(error.response.headers["retry-after"]) > _LONGEST_SHORT_WAIT_SECONDS
+    except (KeyError, ValueError):
+        return False

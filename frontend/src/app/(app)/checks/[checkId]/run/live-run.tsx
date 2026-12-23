@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { Notice } from "@/components/notice";
 import { RefreshWhileChecking } from "@/components/refresh-while-checking";
 import { RetryButton } from "@/components/retry-button";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ import type { Run } from "@/lib/api/checks";
 import { explainFailure } from "@/lib/failure-reasons";
 import { useHydrated } from "@/lib/use-hydrated";
 
+import { FAULTS, hasRecovered } from "./faults";
 import { describe, isFinished, remaining } from "./steps";
 import { useLiveRun } from "./use-live-run";
 
@@ -38,7 +40,7 @@ export function LiveRun({ loaded }: { loaded: Run }) {
             <Step
               // Two steps never have the same action and time.
               key={`${action} ${at}`}
-              state={action === "check_failed" ? "Failed" : "Done"}
+              state={STATES[action] ?? "Done"}
               detail={
                 <>
                   {PEOPLE[by]}, <Time value={at} />
@@ -61,16 +63,32 @@ export function LiveRun({ loaded }: { loaded: Run }) {
           </Step>
         ))}
       </ol>
+      {run.fault && hasRecovered(run) && (
+        <Notice title="It recovered">
+          <p>{FAULTS[run.fault].recovered}</p>
+          {run.fault === "lost_email_reply" && (
+            <p>
+              Messages from this check in the test inbox: {run.inbox_messages}
+            </p>
+          )}
+        </Notice>
+      )}
       <Action run={run} />
     </div>
   );
 }
+
+const STATES: Record<string, keyof typeof VARIANTS> = {
+  check_failed: "Failed",
+  fault_happened: "Fault",
+};
 
 const VARIANTS = {
   Done: "outline",
   Now: "default",
   Next: "secondary",
   Failed: "destructive",
+  Fault: "destructive",
   Stopped: "secondary",
 } as const;
 
@@ -123,7 +141,7 @@ function Action({ run }: { run: Run }) {
   if (run.status === "failed") {
     return (
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <p>{explainFailure(run.failure_reason)}</p>
+        <p>{explainFailure(run)}</p>
         {run.can_retry && <RetryButton checkId={run.id} />}
       </div>
     );

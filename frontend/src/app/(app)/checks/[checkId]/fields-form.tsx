@@ -40,9 +40,11 @@ type Errors = Partial<Record<string, string>>;
 export function FieldsForm({
   checkId,
   fields,
+  isBroken,
 }: {
   checkId: string;
   fields: ReviewedField[];
+  isBroken: boolean;
 }) {
   // Before that, a browser would submit the form by itself and reload the page.
   const hydrated = useHydrated();
@@ -58,7 +60,7 @@ export function FieldsForm({
   const [errors, setErrors] = useState<Errors>({});
   const [result, submit, pending] = useActionState(
     (_previous: ActionResult, confirmation: Parameters<typeof confirm>[1]) =>
-      confirm(checkId, confirmation),
+      confirm(checkId, confirmation, isBroken),
     {},
   );
 

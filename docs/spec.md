@@ -90,12 +90,12 @@ Every table except `organizations` has `organization_id`. Composite foreign keys
 
 | Table | Purpose and key constraints |
 |---|---|
-| `organizations` | Name, `is_demo`, `expires_at` |
+| `organizations` | Name, and `ends_at` for a demo (ADR 19) |
 | `organization_members` | Links a user to an organization; one organization per user (ADR 14) |
 | `requirement_sets` | Versioned limits and flags, never changed; each run records the version that was newest when it started (ADR 12) |
 | `vendors` | Name and contact email |
-| `certificates` | Storage path, SHA-256, `supersedes_id` |
-| `check_runs` | Status, `as_of`, `previous_run_id`, a fixed `failure_reason` code; its ID is the LangGraph thread ID |
+| `certificates` | Storage path or name of a sample, SHA-256, `supersedes_id` |
+| `check_runs` | Status, `as_of`, `previous_run_id`, a fixed `failure_reason` code, the `fault` a visitor chose and when it happened (ADR 20); its ID is the LangGraph thread ID |
 | `extracted_fields` | What the LLM reported: value, status, page, box, quote. Never changed. |
 | `field_confirmations` | Person, time and the exact field values they confirmed; one per run |
 | `findings` | Outcome, reason, evidence; unique per run and rule |
@@ -170,20 +170,21 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 
 | Screen | Content |
 |---|---|
-| Landing page | "Try the demo" and "Sign up" |
+| Landing page | "Try the demo" and "Sign in" |
 | Dashboard | Vendors grouped by their newest result: issues found, expiring within 30 days, or no issues found. A newer certificate that has no result yet is shown as a note, so known issues stay visible. |
-| Vendor page | Policies that have expired since the newest result or will within 30 days. Each check with its issues, and what a corrected certificate fixed, left open or added. |
+| Vendor page | Policies that have expired since the newest result or will within 30 days. Each check with its issues, and what a corrected certificate fixed, left open or added. It says if the requirements changed in between. |
 | Review screen | Document with highlighted evidence on the left (ADR 16). On the right, the fields to confirm or correct, then the findings and the email to approve. Every unclear field needs a value or a "Not on the certificate" tick, and so does every policy with missing fields. The email's address, subject and text can be edited while approving it. |
 | Agent run page | Live steps (ADR 17) and a "Break it" panel |
-| Settings | Editable requirements |
+| Welcome | Asks a new user for their company's name |
+| Settings | The company's name and its requirements. Changes to requirements apply to new checks. |
 
-**Accounts.** The browser talks only to the Next.js server, which calls the API with the user's access token (ADR 14). Google sign-in and guest mode at launch. Email signup is built but switched off until SMTP is configured, because Supabase's built-in email reaches only the project team.
+**Accounts.** The browser talks only to the Next.js server, which calls the API with the user's access token (ADR 14). Google sign-in and guest mode at launch. Sign-in by emailed link is built but switched off until SMTP is configured, because Supabase's built-in email reaches only the project team. There are no passwords, except for the local sample account. A new user names their company once, which creates their organization with sample requirements (ADR 18).
 
-**Guest mode.** "Try the demo" opens an isolated temporary workspace with sample data and no signup. Guests use samples only. Signed-in users can upload, with a notice not to upload real certificates and a limit on runs.
+**Guest mode.** "Try the demo" opens an isolated temporary workspace with sample data and no signup. It ends after 24 hours and is then deleted. Guests use samples only. Signed-in users can also upload, with a notice not to upload real certificates and a limit of five a day (ADR 19).
 
-**LLM quota.** Sample results are cached and clearly labeled as cached. When the quota runs out, uploads show a "try again later" state.
+**LLM quota.** Samples use saved LLM replies, are clearly labeled, and never call the LLM. When the quota runs out, uploads show a "try again later" state (ADR 19).
 
-**Break it panel.** A tool timeout, corrupted LLM output, an email that sends but times out, and a mid-run crash. In the hosted demo a fault aborts only that visitor's run, never the shared worker.
+**Break it panel.** A tool timeout, corrupted LLM output, an email that sends but times out, and a mid-run crash. Each starts a new check of a sample, happens once, and aborts only that visitor's run, never the shared worker (ADR 20).
 
 **Design.** Calm and professional, one accent color, consistent spacing, accessible, responsive, with real loading, empty and error states. No fake testimonials, customer logos or usage numbers.
 

@@ -1,5 +1,6 @@
 """Checks the access tokens that Supabase Auth gives to signed-in users (ADR 14)."""
 
+from dataclasses import dataclass
 from threading import Lock
 from time import monotonic
 from uuid import UUID
@@ -19,6 +20,13 @@ class InvalidTokenError(Exception):
 
 class KeysUnavailableError(Exception):
     """Supabase's public keys could not be loaded, so no token can be checked."""
+
+
+@dataclass(frozen=True)
+class TokenUser:
+    id: UUID
+    # Opened the demo without an account (ADR 19).
+    is_guest: bool
 
 
 class _SigningKeys:
@@ -68,7 +76,7 @@ class AccessTokens:
         self._issuer = f"{supabase_url}/auth/v1"
         self._keys = _SigningKeys(f"{self._issuer}/.well-known/jwks.json")
 
-    def user_id(self, token: str) -> UUID:
+    def user(self, token: str) -> TokenUser:
         """Return the user the token names, or raise one of the errors above."""
         try:
             claims = jwt.decode(
@@ -81,6 +89,6 @@ class AccessTokens:
                 leeway=_CLOCK_DIFFERENCE_SECONDS,
                 options={"require": ["exp", "iss", "aud", "sub"]},
             )
-            return UUID(claims["sub"])
+            return TokenUser(UUID(claims["sub"]), is_guest=claims.get("is_anonymous") is True)
         except (jwt.InvalidTokenError, ValueError):
             raise InvalidTokenError from None

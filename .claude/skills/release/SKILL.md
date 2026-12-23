@@ -14,7 +14,7 @@ The owner merges. Stop wherever this says to wait.
    - the phase's "Done when" condition is met, with evidence
    - `CHANGELOG.md` on `dev` has a dated entry for $ARGUMENTS
    - the tag $ARGUMENTS does not exist
-   - `main` and `dev` on GitHub both require the `backend`, `frontend`, `api-types`, `secrets` and `tooling` checks
+   - `main` and `dev` on GitHub both require the `backend`, `frontend`, `api-types`, `secrets`, `tooling` and `e2e` checks
    - `main` allows merge commits: "require linear history" and "require branches to be up to date" are off
 
    If anything is missing, stop and report it. Fix it through a normal pull request to `dev`.

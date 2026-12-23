@@ -9,6 +9,7 @@ from uuid import UUID
 import psycopg
 
 from coverlane.application.checks import Check, vendor_checks
+from coverlane.application.samples import Sample
 from coverlane.domain.certificate import FieldName, FieldValue, value_from_text
 from coverlane.domain.rules import Finding, Outcome, Rule
 from coverlane.domain.standing import Changes, Standing, changes_between, standing_on
@@ -22,12 +23,15 @@ class Result:
     as_of: date
     standing: Standing
     reasons: list[str]
+    sample: Sample | None
 
 
 @dataclass(frozen=True)
 class ChangesSince:
     check: Check
     changes: Changes
+    # If so, an issue can be gone without a better certificate.
+    requirements_changed: bool
 
 
 @dataclass(frozen=True)
@@ -44,15 +48,20 @@ def latest_results(
     organization_id: UUID,
     today: date,
     vendor_id: UUID | None = None,
+    *,
+    of_samples: bool | None = None,
 ) -> dict[UUID, Result]:
     """Return the newest result of each vendor that has one, or only of the given vendor.
 
     A newer check without findings is skipped, so it never hides issues that are already known.
+    A sample counts only for a vendor without a result of an uploaded certificate. To get only the
+    results of one kind, say which.
     """
     rows = connection.execute(
         """
         SELECT DISTINCT ON (certificate.vendor_id)
-               certificate.vendor_id, run.id, run.as_of, confirmation.field_values
+               certificate.vendor_id, run.id, run.as_of, confirmation.field_values,
+               certificate.sample
         FROM app.check_runs AS run
         JOIN app.certificates AS certificate
           ON certificate.organization_id = run.organization_id
@@ -62,19 +71,20 @@ def latest_results(
           AND confirmation.check_run_id = run.id
         WHERE run.organization_id = %s
           AND certificate.vendor_id = COALESCE(%s, certificate.vendor_id)
+          AND (certificate.sample IS NOT NULL) = COALESCE(%s, certificate.sample IS NOT NULL)
           AND EXISTS (
             SELECT FROM app.findings AS finding
             WHERE finding.organization_id = run.organization_id AND finding.check_run_id = run.id
           )
-        ORDER BY certificate.vendor_id, run.created_at DESC, run.id
+        ORDER BY certificate.vendor_id, certificate.sample IS NOT NULL, run.created_at DESC, run.id
         """,
-        [organization_id, vendor_id],
+        [organization_id, vendor_id, of_samples],
     ).fetchall()
-    findings = _findings(connection, organization_id, [run_id for _, run_id, _, _ in rows])
+    findings = _findings(connection, organization_id, [run_id for _, run_id, *_ in rows])
     results: dict[UUID, Result] = {}
-    for checked_vendor_id, run_id, as_of, texts in rows:
+    for checked_vendor_id, run_id, as_of, texts, sample in rows:
         standing, reasons = standing_on(today, findings[run_id], _values(texts), as_of=as_of)
-        results[checked_vendor_id] = Result(run_id, as_of, standing, reasons)
+        results[checked_vendor_id] = Result(run_id, as_of, standing, reasons, sample)
     return results
 
 
@@ -92,7 +102,11 @@ def vendor_history(
         earlier = by_id[check.previous_run_id] if check.previous_run_id else None
         changes = None
         if found and earlier and earlier.id in findings:
-            changes = ChangesSince(earlier, changes_between(findings[earlier.id], found))
+            changes = ChangesSince(
+                earlier,
+                changes_between(findings[earlier.id], found),
+                requirements_changed=earlier.requirement_set_id != check.requirement_set_id,
+            )
         issues = (
             [finding for finding in found if finding.outcome is Outcome.ISSUE] if found else None
         )

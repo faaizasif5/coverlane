@@ -63,9 +63,13 @@ Login comes first, because every screen needs to know the user's organization. E
 
 ## Phase 4: Accounts and demo
 
-Sign-up, Google sign-in, settings, guest mode, usage limits and the Break it panel. Removing an expired demo workspace also removes its checkpoints.
-
 **Done when** a stranger can run, break and recover a sample in under two minutes.
+
+| Status | Branch | Delivers |
+|---|---|---|
+| Done | `feat/accounts-and-settings` | Sign-in by emailed link or Google (both off by default), which also creates accounts, naming your company, editing requirements (ADR 18) |
+| Done | `feat/guest-demo` | "Try the demo" without an account, in a workspace that lasts 24 hours. Samples with saved and labeled LLM replies. Five uploads a day for each signed-in user. "Try again later" when the LLM quota runs out. Deleting ended demos with their checkpoints and guest accounts (ADR 19). |
+| Done | `feat/break-it` | A "Break it" panel that starts a sample's check with one fault: a tool timeout, a corrupted LLM reply, an email that is sent but times out, or a crash. Each happens once and affects only that visitor's run (ADR 20). |
 
 ## Phase 5: Launch
 

@@ -6,9 +6,7 @@ again from the backend folder, which calls Groq once for each:
 uv run --env-file ../.env python tests/integration/recorded.py
 """
 
-import hashlib
 import json
-from dataclasses import asdict
 from functools import partial
 from pathlib import Path
 
@@ -17,7 +15,7 @@ from folder_storage import FolderStorage
 from coverlane.application.email_writer import Brief, write_email
 from coverlane.application.extraction import extract_fields
 from coverlane.application.fields import CertificateReader
-from coverlane.application.llm import Llm, LlmReply, LlmRequest
+from coverlane.application.llm import Llm, LlmReply, LlmRequest, request_key
 from coverlane.infrastructure.groq_llm import GroqLlm
 from coverlane.infrastructure.pdf_text import read_pdf
 from coverlane.settings import load_llm_settings
@@ -47,14 +45,10 @@ class RecordedLlm:
 
     def complete(self, request: LlmRequest) -> LlmReply:
         self.calls += 1
-        reply = self._replies.get(_key(request))
+        reply = self._replies.get(request_key(request))
         if reply is None:
             raise NoRecordingError
         return LlmReply(reply, input_tokens=0, output_tokens=0)
-
-
-def _key(request: LlmRequest) -> str:
-    return hashlib.sha256(json.dumps(asdict(request), sort_keys=True).encode()).hexdigest()
 
 
 # Reads PDFs without a separate process, which test_pdf_process.py covers.
@@ -72,7 +66,7 @@ class _Recorder:
         self.replies: dict[str, str] = {}
 
     def complete(self, request: LlmRequest) -> LlmReply:
-        key = _key(request)
+        key = request_key(request)
         text = self._known.get(key) or self._real.complete(request).text
         self.replies[key] = text
         return LlmReply(text, input_tokens=0, output_tokens=0)

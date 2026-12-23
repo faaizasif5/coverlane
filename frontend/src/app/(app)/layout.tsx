@@ -1,9 +1,12 @@
+import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
 
 import { signOut } from "@/app/sign-in/actions";
 import { BrandLink } from "@/components/brand-link";
 import { Button } from "@/components/ui/button";
 import { getOrganization } from "@/lib/api/organization";
+
+import { DemoBanner } from "./demo-banner";
 
 export default function SignedInLayout({ children }: { children: ReactNode }) {
   return (
@@ -16,6 +19,9 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
             <Suspense>
               <OrganizationName />
             </Suspense>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/settings">Settings</Link>
+            </Button>
             <form action={signOut}>
               <Button type="submit" variant="outline" size="sm">
                 Sign out
@@ -24,6 +30,9 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+      <Suspense>
+        <DemoBanner />
+      </Suspense>
       <main className="mx-auto max-w-(--page-width) px-6 py-10">
         {children}
       </main>

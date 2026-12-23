@@ -12,6 +12,8 @@ from coverlane.domain.rules import Rule
 
 class Writer(StrEnum):
     LLM = "llm"
+    # The LLM, earlier, for a sample.
+    SAVED = "saved"
     STANDARD = "standard"
     # Edited while approving it.
     PERSON = "person"

@@ -7,9 +7,22 @@
     "seed": { "sql_paths": ["./seed.sql", "./sample.sql", "./sample-requirements.sql"] }
   },
   "auth": {
-    "site_url": "http://127.0.0.1:3000",
-    // Nobody can create their own account until Phase 4 (ADR 14).
-    "enable_signup": false
+    "site_url": "http://localhost:3000",
+    // For `pnpm dev` and `pnpm e2e`. Supabase sends users to no other page (ADR 18).
+    "additional_redirect_urls": [
+      "http://localhost:3000/auth/callback",
+      "http://localhost:3100/auth/callback"
+    ],
+    "enable_signup": true,
+    // Guests of the demo (ADR 19).
+    "enable_anonymous_sign_ins": true,
+    // Per hour. All guests share it, because Supabase sees only our web server.
+    "rate_limit": { "anonymous_users": 1000 },
+    "minimum_password_length": 8,
+    "email": {
+      // Otherwise anyone could take an address that is not theirs.
+      "enable_confirmations": true
+    }
   },
   "storage": {
     "buckets": {

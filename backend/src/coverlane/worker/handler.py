@@ -9,6 +9,7 @@ from coverlane.application.llm import Llm
 from coverlane.infrastructure.checkpoints import create_checkpointer
 from coverlane.infrastructure.database import organization_transaction
 from coverlane.infrastructure.fake_inbox import FakeInbox
+from coverlane.worker.faults import JobFaults
 from coverlane.worker.runner import JobOutcome
 from coverlane.workflow.graph import Pause, StepContext, run_workflow
 
@@ -23,11 +24,14 @@ def run_check(
     reader: CertificateReader, llm: Llm, pool: ConnectionPool, job: ClaimedJob
 ) -> JobOutcome:
     """Run the check until it finishes or needs a person."""
+    faults = JobFaults(pool, job)
+    faults.note_recovery()
     context = StepContext(
         job,
         partial(organization_transaction, pool, job.organization_id),
-        reader,
+        faults.in_reader(reader),
         llm,
-        FakeInbox(pool, job.organization_id),
+        faults.in_sender(FakeInbox(pool, job.organization_id)),
+        faults.after_reading,
     )
     return _OUTCOMES[run_workflow(create_checkpointer(pool), context)]

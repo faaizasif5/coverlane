@@ -6,8 +6,10 @@ from fastapi import FastAPI, Response, status
 from pydantic import BaseModel
 
 from coverlane.api.checks import router as checks_router
+from coverlane.api.demo import router as demo_router
 from coverlane.api.errors import add_error_handlers
 from coverlane.api.organization import router as organization_router
+from coverlane.api.requirements import router as requirements_router
 from coverlane.api.run_streams import RunStreams
 from coverlane.api.vendors import router as vendors_router
 from coverlane.infrastructure.access_tokens import AccessTokens
@@ -47,8 +49,12 @@ def build_app(settings: ApiSettings) -> FastAPI:
     app.state.storage = storage
     app.state.run_streams = RunStreams()
     app.state.access_tokens = AccessTokens(settings.supabase_url)
+    app.state.demo_enabled = settings.demo_enabled
+    app.state.break_it_enabled = settings.break_it_enabled
     add_error_handlers(app)
+    app.include_router(demo_router)
     app.include_router(organization_router)
+    app.include_router(requirements_router)
     app.include_router(vendors_router)
     app.include_router(checks_router)
 

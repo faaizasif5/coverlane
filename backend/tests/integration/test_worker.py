@@ -21,12 +21,13 @@ from processes import (
 from psycopg_pool import ConnectionPool
 from recorded import run_check
 from runs import IN_FORCE, add_job, add_run
-from tenants import Tenant
+from tenants import Tenant, create_tenant
 
 from coverlane.application.checks import finish_check
 from coverlane.application.jobs import MAX_ATTEMPTS, ClaimedJob
 from coverlane.infrastructure.database import create_pool
 from coverlane.logging import configure_logging
+from coverlane.worker import runner
 from coverlane.worker.runner import JobOutcome, Worker
 
 
@@ -258,3 +259,38 @@ def test_the_worker_command_stops_cleanly_when_asked(worker_url: str) -> None:
         assert "worker_started" in worker.stdout.readline()
         worker.send_signal(signal.SIGTERM)
         assert worker.wait(timeout=10) == 0
+
+
+@pytest.mark.parametrize("deletion_fails", [False, True])
+def test_a_running_worker_deletes_ended_demos_and_still_runs_jobs(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    run_id: UUID,
+    monkeypatch: pytest.MonkeyPatch,
+    deletion_fails: bool,
+) -> None:
+    demo = create_tenant(admin, "Ended demo")
+    admin.execute(
+        "UPDATE app.organizations SET ends_at = now() - interval '2 hours' WHERE id = %s",
+        [demo.organization_id],
+    )
+    if deletion_fails:
+
+        def fail(_connection: psycopg.Connection) -> int:
+            raise psycopg.errors.ForeignKeyViolation
+
+        monkeypatch.setattr(runner, "delete_ended_demos", fail)
+    stop = Event()
+    thread = Thread(
+        target=Worker(worker_pool, run_check, poll_interval_seconds=0.05).run, args=[stop]
+    )
+
+    thread.start()
+    try:
+        wait_until(lambda: state(admin, run_id)[0] == "completed")
+    finally:
+        stop.set()
+        thread.join()
+
+    left = admin.execute("SELECT id FROM app.organizations WHERE name = 'Ended demo'").fetchall()
+    assert bool(left) is deletion_fails

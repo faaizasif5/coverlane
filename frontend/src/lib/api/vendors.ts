@@ -9,6 +9,8 @@ export type CheckInHistory = Schemas["CheckInHistoryResponse"];
 export type ListedVendor = Schemas["ListedVendor"];
 export type Result = Schemas["ResultResponse"];
 export type Rule = Schemas["Rule"];
+export type Sample = Schemas["Sample"];
+export type Fault = Schemas["Fault"];
 export type VendorDetails = Schemas["VendorDetails"];
 
 // The API waits up to 15 seconds each to reach Storage, send the file and get an answer. Giving up
@@ -38,6 +40,15 @@ export function updateVendor(vendorId: string, details: VendorDetails) {
     client.PUT("/vendors/{vendor_id}", {
       params: { path: { vendor_id: vendorId } },
       body: details,
+    }),
+  );
+}
+
+export function startSample(vendorId: string, sample: Sample, fault?: Fault) {
+  return callApi("Checking a sample", (client) =>
+    client.POST("/vendors/{vendor_id}/samples", {
+      params: { path: { vendor_id: vendorId } },
+      body: { sample, fault },
     }),
   );
 }

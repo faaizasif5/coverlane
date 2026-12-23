@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { signIn } from "./actions";
+import { signInWithPassword } from "./actions";
 
-export function SignInForm() {
-  const [state, action, pending] = useActionState(signIn, { email: "" });
+export function PasswordForm() {
+  const [state, action, pending] = useActionState(signInWithPassword, {
+    email: "",
+  });
 
   return (
     <form action={action} className="space-y-5">

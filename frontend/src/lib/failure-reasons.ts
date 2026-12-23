@@ -2,9 +2,9 @@ const UNREADABLE =
   "The file could not be read. It may be damaged. Please upload a different file.";
 const FILE_GONE =
   "The saved file can no longer be used. Please upload the certificate again.";
-const BUSY = "The service that reads certificates is busy.";
 
-const EXPLANATIONS: Record<string, string> = {
+// Each says what to do, because trying again cannot help.
+const NEEDS_ANOTHER_FILE: Record<string, string> = {
   too_large: "The file is too large. Please upload a smaller one.",
   too_long:
     "The document is too long to be a certificate. Please upload a different file.",
@@ -19,14 +19,32 @@ const EXPLANATIONS: Record<string, string> = {
   unreadable: UNREADABLE,
   file_missing: FILE_GONE,
   file_changed: FILE_GONE,
+};
+
+const BUSY = "The service that reads certificates is busy.";
+
+const CAN_PASS: Record<string, string> = {
   storage_unavailable: "The file could not be loaded.",
   rate_limited: BUSY,
   unavailable: BUSY,
+  quota_used_up:
+    "Today’s free limit for reading certificates is used up. Please try again later.",
 };
 
-/** Explains the API's fixed code for why a check failed, and what to do if a retry cannot help. */
-export function explainFailure(reason: string | null): string {
-  return (
-    (reason && EXPLANATIONS[reason]) || "Something went wrong on our side."
-  );
+/** Explains the API's fixed code for why a check failed, and what to do if a retry is not possible. */
+export function explainFailure({
+  failure_reason: reason,
+  can_retry,
+}: {
+  failure_reason: string | null;
+  can_retry: boolean;
+}): string {
+  const needsAnotherFile = reason && NEEDS_ANOTHER_FILE[reason];
+  if (needsAnotherFile) return needsAnotherFile;
+
+  const explanation =
+    (reason && CAN_PASS[reason]) || "Something went wrong on our side.";
+  return can_retry
+    ? explanation
+    : `${explanation} This check was tried too often, so please start a new one.`;
 }

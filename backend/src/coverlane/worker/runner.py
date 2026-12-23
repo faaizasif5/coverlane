@@ -6,11 +6,13 @@ from contextvars import copy_context
 from datetime import timedelta
 from functools import partial
 from threading import Event, Thread
+from time import monotonic
 
 import psycopg
 import structlog
 from psycopg_pool import ConnectionPool
 
+from coverlane.application.demos import delete_ended_demos
 from coverlane.application.errors import CheckError
 from coverlane.application.jobs import (
     MAX_ATTEMPTS,
@@ -23,6 +25,7 @@ from coverlane.application.jobs import (
     retry_job,
 )
 from coverlane.infrastructure.database import organization_transaction
+from coverlane.worker.faults import SimulatedCrashError
 from coverlane.workflow.graph import StepFailedError
 
 # Saves the state a job leaves its run in, in the same transaction that completes the job.
@@ -30,6 +33,10 @@ JobOutcome = Callable[[psycopg.Connection, ClaimedJob], None]
 
 # Does the work of one job. It must be safe to run again after a crash at any point.
 JobHandler = Callable[[ConnectionPool, ClaimedJob], JobOutcome]
+
+_SECONDS_BETWEEN_DELETIONS = 600
+# A visitor is watching (ADR 20).
+_LEASE_AFTER_SIMULATED_CRASH = timedelta(seconds=10)
 
 _logger = structlog.get_logger(__name__)
 
@@ -56,7 +63,11 @@ class Worker:
 
     def run(self, stop: Event) -> None:
         """Run jobs until asked to stop, finishing the current one first."""
+        next_deletion = monotonic()
         while not stop.is_set():
+            if monotonic() >= next_deletion:
+                self._delete_ended_demos()
+                next_deletion = monotonic() + _SECONDS_BETWEEN_DELETIONS
             try:
                 found_job = self.run_next_job()
             except psycopg.OperationalError as error:
@@ -65,6 +76,17 @@ class Worker:
                 found_job = False
             if not found_job:
                 stop.wait(self._poll_interval_seconds)
+
+    def _delete_ended_demos(self) -> None:
+        try:
+            with self._pool.connection() as connection:
+                deleted = delete_ended_demos(connection)
+        except psycopg.Error as error:
+            # Nobody can use an ended demo, so this can wait. Checks cannot.
+            _logger.error("demo_deletion_failed", error_type=type(error).__name__)
+            return
+        if deleted:
+            _logger.info("demos_deleted", count=deleted)
 
     def run_next_job(self) -> bool:
         """Claim and run one job. Return False if none is ready."""
@@ -97,6 +119,8 @@ class Worker:
                 outcome = self._handler(self._pool, job)
         except LeaseLostError:
             raise
+        except SimulatedCrashError:
+            self._abandon(job)
         except Exception as error:  # noqa: BLE001 - most failures are retried, then given up
             # Only the type: the message could contain customer data.
             known = isinstance(error, CheckError | StepFailedError)
@@ -112,6 +136,12 @@ class Worker:
         else:
             self._settle(job, outcome, complete_job)
             _logger.info("job_completed")
+
+    def _abandon(self, job: ClaimedJob) -> None:
+        """Leave the job as a killed worker would, but let its lease end soon."""
+        with organization_transaction(self._pool, job.organization_id) as connection:
+            renew_lease(connection, job, _LEASE_AFTER_SIMULATED_CRASH)
+        _logger.warning("job_abandoned_on_purpose")
 
     def _settle(self, job: ClaimedJob, *steps: JobOutcome) -> None:
         with organization_transaction(self._pool, job.organization_id) as connection:

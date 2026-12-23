@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Demo
+         * @description Create a workspace with sample data for a guest. It ends after 24 hours.
+         */
+        post: operations["openDemo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organization": {
         parameters: {
             query?: never;
@@ -12,11 +32,37 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Organization
+         * Get Current Organization
          * @description Return the caller's organization.
          */
         get: operations["getOrganization"];
-        put?: never;
+        /** Put Organization */
+        put: operations["renameOrganization"];
+        /**
+         * Post Organization
+         * @description Create an organization for a caller who has none.
+         */
+        post: operations["createOrganization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requirements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Requirements */
+        get: operations["getRequirements"];
+        /**
+         * Put Requirements
+         * @description Change what checks that start from now on require.
+         */
+        put: operations["changeRequirements"];
         post?: never;
         delete?: never;
         options?: never;
@@ -74,6 +120,26 @@ export interface paths {
          * @description Save a certificate and start checking it against the requirements on a date.
          */
         post: operations["uploadCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendors/{vendor_id}/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Sample
+         * @description Start checking a sample certificate, always for the same date and without the LLM.
+         */
+        post: operations["checkSample"];
         delete?: never;
         options?: never;
         head?: never;
@@ -271,6 +337,8 @@ export interface components {
              * Format: date
              */
             since_as_of: string;
+            /** Requirements Changed */
+            requirements_changed: boolean;
             /** Fixed */
             fixed: components["schemas"]["Rule"][];
             /** Still Open */
@@ -304,6 +372,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            sample: components["schemas"]["Sample"] | null;
+            fault: components["schemas"]["Fault"] | null;
             /** Issues */
             issues: components["schemas"]["IssueResponse"][] | null;
             changes: components["schemas"]["ChangesResponse"] | null;
@@ -334,6 +404,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            sample: components["schemas"]["Sample"] | null;
+            fault: components["schemas"]["Fault"] | null;
         };
         /** CheckedVendor */
         CheckedVendor: {
@@ -354,11 +426,26 @@ export interface components {
             /** Not On Certificate */
             not_on_certificate: components["schemas"]["FieldName"][];
         };
+        /** CurrentOrganizationResponse */
+        CurrentOrganizationResponse: {
+            /** Name */
+            name: string;
+            /** Demo Ends At */
+            demo_ends_at: string | null;
+        };
         /**
          * Decision
          * @enum {string}
          */
         Decision: "approved" | "rejected";
+        /** DemoResponse */
+        DemoResponse: {
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+        };
         /** EmailResponse */
         EmailResponse: {
             /**
@@ -376,7 +463,7 @@ export interface components {
              * Written By
              * @enum {string}
              */
-            written_by: "llm" | "standard" | "person";
+            written_by: "llm" | "saved" | "standard" | "person";
             decision: components["schemas"]["Decision"] | null;
             /** Decided At */
             decided_at: string | null;
@@ -398,6 +485,11 @@ export interface components {
             /** Quote */
             quote: string;
         };
+        /**
+         * Fault
+         * @enum {string}
+         */
+        Fault: "pdf_timeout" | "damaged_reply" | "worker_crash" | "lost_email_reply";
         /**
          * FieldName
          * @enum {string}
@@ -458,6 +550,11 @@ export interface components {
             latest_check: components["schemas"]["CheckResponse"] | null;
             latest_result: components["schemas"]["ResultResponse"] | null;
         };
+        /** OrganizationDetails */
+        OrganizationDetails: {
+            /** Name */
+            name: string;
+        };
         /** OrganizationResponse */
         OrganizationResponse: {
             /** Name */
@@ -481,6 +578,32 @@ export interface components {
              */
             email_draft_id: string;
         };
+        /** RequirementsChange */
+        RequirementsChange: {
+            /** General Liability Each Occurrence */
+            general_liability_each_occurrence: number;
+            /** General Liability Aggregate */
+            general_liability_aggregate: number;
+            /** Auto Liability */
+            auto_liability: number;
+            /** Additional Insured */
+            additional_insured: boolean;
+            /** Based On Version */
+            based_on_version: number;
+        };
+        /** RequirementsResponse */
+        RequirementsResponse: {
+            /** General Liability Each Occurrence */
+            general_liability_each_occurrence: number;
+            /** General Liability Aggregate */
+            general_liability_aggregate: number;
+            /** Auto Liability */
+            auto_liability: number;
+            /** Additional Insured */
+            additional_insured: boolean;
+            /** Version */
+            version: number;
+        };
         /**
          * ResultResponse
          * @description How the vendor stands today, from its newest check whose fields were confirmed.
@@ -499,6 +622,7 @@ export interface components {
             standing: components["schemas"]["Standing"];
             /** Reasons */
             reasons: string[];
+            sample: components["schemas"]["Sample"] | null;
         };
         /** ReviewResponse */
         ReviewResponse: {
@@ -526,6 +650,10 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            sample: components["schemas"]["Sample"] | null;
+            fault: components["schemas"]["Fault"] | null;
+            /** Can Break */
+            can_break: boolean;
             vendor: components["schemas"]["CheckedVendor"];
             /** Fields */
             fields: components["schemas"]["FieldResponse"][];
@@ -567,6 +695,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            sample: components["schemas"]["Sample"] | null;
+            fault: components["schemas"]["Fault"] | null;
             vendor: components["schemas"]["CheckedVendor"];
             /** Steps */
             steps: components["schemas"]["StepResponse"][];
@@ -574,6 +704,21 @@ export interface components {
             corrected_fields: number;
             /** Has Issues */
             has_issues: boolean | null;
+            /** Inbox Messages */
+            inbox_messages: number;
+            /** Can Break */
+            can_break: boolean;
+        };
+        /**
+         * Sample
+         * @description Each is the name of a PDF in the folder.
+         * @enum {string}
+         */
+        Sample: "expired" | "corrected" | "hidden_instructions";
+        /** SampleChoice */
+        SampleChoice: {
+            sample: components["schemas"]["Sample"];
+            fault?: components["schemas"]["Fault"] | null;
         };
         /**
          * Standing
@@ -647,6 +792,71 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    openDemo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getOrganization: {
         parameters: {
             query?: never;
@@ -655,6 +865,66 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentOrganizationResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    renameOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationDetails"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -676,6 +946,209 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationDetails"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getRequirements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequirementsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    changeRequirements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequirementsChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequirementsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1030,6 +1503,104 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    checkSample: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SampleChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

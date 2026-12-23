@@ -49,6 +49,8 @@ class StorageSettings(_Settings):
 
 class ApiSettings(StorageSettings):
     api_database_url: PostgresUrl
+    demo_enabled: bool = False
+    break_it_enabled: bool = False
 
 
 class LlmSettings(_Settings):
