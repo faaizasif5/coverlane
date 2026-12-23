@@ -297,6 +297,8 @@ export interface components {
              * Format: date
              */
             since_as_of: string;
+            /** Requirements Changed */
+            requirements_changed: boolean;
             /** Fixed */
             fixed: components["schemas"]["Rule"][];
             /** Still Open */

@@ -86,7 +86,13 @@ function Changes({
 }: {
   changes: NonNullable<CheckInHistory["changes"]>;
 }) {
-  const { since_as_of, fixed, still_open, new: added } = changes;
+  const {
+    since_as_of,
+    requirements_changed,
+    fixed,
+    still_open,
+    new: added,
+  } = changes;
   const parts = [
     { label: "fixed", rules: fixed },
     { label: "still open", rules: still_open },
@@ -96,7 +102,11 @@ function Changes({
   return (
     <div className="rounded-md bg-muted px-4 py-3 text-sm">
       {/* The date matters too: a policy can be in force on one and not on the other. */}
-      <p>Compared with the check for {formatDate(since_as_of)}</p>
+      <p>
+        Compared with the check for {formatDate(since_as_of)}
+        {requirements_changed &&
+          ". Your requirements changed in between, which can also change the issues."}
+      </p>
       <dl className="mt-1 space-y-1">
         {parts.map(({ label, rules }) => (
           <div key={label} className="flex flex-wrap gap-x-2">
