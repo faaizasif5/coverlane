@@ -15,6 +15,7 @@ from coverlane.application.approvals import DraftNotFoundError, NotAwaitingAppro
 from coverlane.application.checks import CannotRetryError, CheckNotFoundError
 from coverlane.application.demos import DemoFullError
 from coverlane.application.fields import InvalidFieldsError, NotAwaitingConfirmationError
+from coverlane.application.limits import UPLOADS_PER_DAY, UploadLimitError
 from coverlane.application.members import AlreadyHasOrganizationError
 from coverlane.application.requirements import (
     RequirementsChangedError,
@@ -136,6 +137,11 @@ _ANSWERS: dict[type[Exception], tuple[int, str, str]] = {
         status.HTTP_503_SERVICE_UNAVAILABLE,
         "too_many_streams",
         "Too many live views are open.",
+    ),
+    UploadLimitError: (
+        status.HTTP_429_TOO_MANY_REQUESTS,
+        "upload_limit",
+        f"You can upload {UPLOADS_PER_DAY} certificates a day.",
     ),
     UploadTooLargeError: (
         status.HTTP_413_CONTENT_TOO_LARGE,

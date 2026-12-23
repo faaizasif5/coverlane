@@ -19,12 +19,15 @@ class CheckNotFoundError(Exception):
 
 
 class CannotRetryError(Exception):
-    """The check has not failed, or it would fail again because of its file."""
+    """The check has not failed, would fail again because of its file, or was retried too often."""
 
 
 class PreviousRunNotFoundError(Exception):
     """This vendor has no such run in this organization."""
 
+
+# Each can use the LLM again, so without a limit they would get around the one on uploads.
+MAX_RETRIES = 3
 
 # Trying again cannot help, because the same file would be read.
 _NEEDS_ANOTHER_FILE = frozenset[str]({*PdfProblem, FileProblem.MISSING, FileProblem.CHANGED})
@@ -99,10 +102,15 @@ class Check:
     previous_run_id: UUID | None
     requirement_set_id: UUID
     sample: Sample | None
+    retries: int
 
     @property
     def can_retry(self) -> bool:
-        return self.status == "failed" and self.failure_reason not in _NEEDS_ANOTHER_FILE
+        return (
+            self.status == "failed"
+            and self.failure_reason not in _NEEDS_ANOTHER_FILE
+            and self.retries < MAX_RETRIES
+        )
 
 
 def get_check(connection: psycopg.Connection, organization_id: UUID, check_run_id: UUID) -> Check:
@@ -110,7 +118,12 @@ def get_check(connection: psycopg.Connection, organization_id: UUID, check_run_i
         check = cursor.execute(
             """
             SELECT run.id, certificate.vendor_id, run.status, run.failure_reason, run.as_of,
-                   run.created_at, run.previous_run_id, run.requirement_set_id, certificate.sample
+                   run.created_at, run.previous_run_id, run.requirement_set_id, certificate.sample,
+                   (
+                     SELECT count(*) FROM app.audit_events AS event
+                     WHERE event.organization_id = run.organization_id
+                       AND event.check_run_id = run.id AND event.action = 'check_retried'
+                   ) AS retries
             FROM app.check_runs AS run
             JOIN app.certificates AS certificate
               ON certificate.organization_id = run.organization_id
@@ -132,7 +145,12 @@ def vendor_checks(
         return cursor.execute(
             """
             SELECT run.id, certificate.vendor_id, run.status, run.failure_reason, run.as_of,
-                   run.created_at, run.previous_run_id, run.requirement_set_id, certificate.sample
+                   run.created_at, run.previous_run_id, run.requirement_set_id, certificate.sample,
+                   (
+                     SELECT count(*) FROM app.audit_events AS event
+                     WHERE event.organization_id = run.organization_id
+                       AND event.check_run_id = run.id AND event.action = 'check_retried'
+                   ) AS retries
             FROM app.check_runs AS run
             JOIN app.certificates AS certificate
               ON certificate.organization_id = run.organization_id
@@ -151,7 +169,12 @@ def latest_checks(connection: psycopg.Connection, organization_id: UUID) -> dict
             """
             SELECT DISTINCT ON (certificate.vendor_id)
                    run.id, certificate.vendor_id, run.status, run.failure_reason, run.as_of,
-                   run.created_at, run.previous_run_id, run.requirement_set_id, certificate.sample
+                   run.created_at, run.previous_run_id, run.requirement_set_id, certificate.sample,
+                   (
+                     SELECT count(*) FROM app.audit_events AS event
+                     WHERE event.organization_id = run.organization_id
+                       AND event.check_run_id = run.id AND event.action = 'check_retried'
+                   ) AS retries
             FROM app.check_runs AS run
             JOIN app.certificates AS certificate
               ON certificate.organization_id = run.organization_id

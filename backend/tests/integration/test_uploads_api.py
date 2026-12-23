@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import re
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID, uuid4
 
 import psycopg
@@ -170,6 +171,49 @@ def test_a_new_certificate_follows_the_vendors_newest_check_with_a_result(
     set_status(first, "completed")
     set_status(second, "failed")
     assert previous_run(admin, upload()) == UUID(first)
+
+
+def test_a_user_can_upload_five_certificates_a_day(
+    admin: psycopg.Connection,
+    client: TestClient,
+    headers: dict[str, str],
+    tenant: Tenant,
+    storage: MemoryStorage,
+) -> None:
+    def upload(_attempt: int = 0) -> int:
+        return client.post(path_for(tenant.vendor_id), content=PDF, headers=headers).status_code
+
+    as_json = headers | {"Content-Type": "application/json"}
+    for _ in range(4):
+        assert upload() == 201
+    # The last one is contested, and a sample is not an upload.
+    sample = client.post(
+        f"/vendors/{tenant.vendor_id}/samples", json={"sample": "expired"}, headers=as_json
+    )
+    assert sample.status_code == 201
+    with ThreadPoolExecutor(4) as threads:
+        statuses = sorted(threads.map(upload, range(4)))
+
+    assert statuses == [201, 429, 429, 429]
+    assert len(storage.files) == 5, "a refused file is not kept"
+
+    response = client.post(path_for(tenant.vendor_id), content=PDF, headers=headers)
+    assert response.json()["code"] == "upload_limit"
+
+    admin.execute(
+        "UPDATE app.audit_events SET created_at = date_trunc('day', now(), 'UTC') - interval '1 s'"
+    )
+    assert upload() == 201, "a new day has begun"
+
+
+def test_each_user_has_their_own_limit(
+    admin: psycopg.Connection, client: TestClient, auth: AuthServer, tenant: Tenant
+) -> None:
+    for user in (tenant, create_tenant(admin, "Theirs")):
+        headers = signed_in(auth, user.user_id)
+        for _ in range(5):
+            response = client.post(path_for(user.vendor_id), content=PDF, headers=headers)
+            assert response.status_code == 201
 
 
 def test_the_first_certificate_follows_nothing(

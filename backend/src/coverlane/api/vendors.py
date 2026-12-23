@@ -26,6 +26,7 @@ from coverlane.application.checks import (
     latest_checks,
     start_check,
 )
+from coverlane.application.limits import require_upload_left
 from coverlane.application.results import CheckInHistory, latest_results, vendor_history
 from coverlane.application.samples import SAMPLE_DATE, Sample, sample_pdf
 from coverlane.application.storage import FileError
@@ -213,7 +214,10 @@ def put_vendor(
     operation_id="uploadCertificate",
     status_code=status.HTTP_201_CREATED,
     responses=error_responses(
-        status.HTTP_404_NOT_FOUND, status.HTTP_409_CONFLICT, status.HTTP_413_CONTENT_TOO_LARGE
+        status.HTTP_404_NOT_FOUND,
+        status.HTTP_409_CONFLICT,
+        status.HTTP_413_CONTENT_TOO_LARGE,
+        status.HTTP_429_TOO_MANY_REQUESTS,
     ),
     openapi_extra=UPLOAD_SCHEMA,
 )
@@ -231,12 +235,15 @@ def post_certificate(
     """Save a certificate and start checking it against the requirements on a date."""
     with organization_transaction(pool, organization_id) as connection:
         get_vendor(connection, organization_id, vendor_id)
+        # Checked again below. Here, a refused file is not even stored.
+        require_upload_left(connection, organization_id, user_id)
 
     # The storage key can reach every organization's files, so nothing here is from the caller.
     path = f"{organization_id}/{uuid4()}.pdf"
     storage.save(path, data)
     try:
         with organization_transaction(pool, organization_id) as connection:
+            require_upload_left(connection, organization_id, user_id)
             check_run_id = start_check(
                 connection,
                 organization_id,
