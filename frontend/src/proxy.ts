@@ -1,8 +1,6 @@
-import { createServerClient } from "@supabase/ssr";
-import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
 
-import { cookieOptions, supabaseSettings } from "@/lib/supabase/settings";
+import { AuthUnavailableError, createAuthClient } from "@/lib/supabase/client";
 
 // Every other page needs a signed-in user.
 const PUBLIC_PATHS = ["/", "/sign-in"];
@@ -13,31 +11,32 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const { url, key } = supabaseSettings();
   let response = NextResponse.next({ request });
-  const supabase = createServerClient(url, key, {
-    cookieOptions,
-    cookies: {
-      getAll: () => request.cookies.getAll(),
-      setAll(cookiesToSet, headers) {
-        for (const { name, value } of cookiesToSet) {
-          request.cookies.set(name, value);
-        }
-        response = NextResponse.next({ request });
-        for (const { name, value, options } of cookiesToSet) {
-          response.cookies.set(name, value, options);
-        }
-        // They stop shared caches from storing one user's session for another.
-        for (const [name, value] of Object.entries(headers)) {
-          response.headers.set(name, value);
-        }
-      },
+  const { auth, withinTimeLimit } = createAuthClient({
+    getAll: () => request.cookies.getAll(),
+    setAll(cookiesToSet, headers) {
+      for (const { name, value } of cookiesToSet) {
+        request.cookies.set(name, value);
+      }
+      response = NextResponse.next({ request });
+      for (const { name, value, options } of cookiesToSet) {
+        response.cookies.set(name, value, options);
+      }
+      // They stop shared caches from storing one user's session for another.
+      for (const [name, value] of Object.entries(headers)) {
+        response.headers.set(name, value);
+      }
     },
   });
 
-  const { data, error } = await supabase.auth.getClaims();
-  // If Supabase Auth is down, the page says so instead of asking the user to sign in again.
-  if (data || isAuthRetryableFetchError(error)) return response;
+  try {
+    const { data } = await withinTimeLimit(auth.getClaims());
+    if (data) return response;
+  } catch (error) {
+    // The page says that something is wrong, instead of asking the user to sign in again.
+    if (error instanceof AuthUnavailableError) return response;
+    throw error;
+  }
 
   const signIn = NextResponse.redirect(new URL("/sign-in", request.url));
   // Carries over the removal of a session that no longer works.

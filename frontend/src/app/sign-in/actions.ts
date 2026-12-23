@@ -3,7 +3,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { createSupabaseClient } from "@/lib/supabase/server";
+import { AuthUnavailableError } from "@/lib/supabase/client";
+import { createServerAuthClient } from "@/lib/supabase/server";
 
 export interface SignInState {
   // Shown again after a failed attempt, so only the password must be retyped.
@@ -21,9 +22,16 @@ export async function signIn(
     return { email, error: "Enter your email and password." };
   }
 
-  const supabase = await createSupabaseClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return { email, error: messageFor(error.code) };
+  const { auth, withinTimeLimit } = await createServerAuthClient();
+  try {
+    const { error } = await withinTimeLimit(
+      auth.signInWithPassword({ email, password }),
+    );
+    if (error) return { email, error: messageFor(error.code) };
+  } catch (error) {
+    if (!(error instanceof AuthUnavailableError)) throw error;
+    return { email, error: messageFor("unavailable") };
+  }
   redirect("/dashboard");
 }
 
@@ -41,15 +49,18 @@ function messageFor(code: string | undefined): string {
 }
 
 export async function signOut() {
-  const supabase = await createSupabaseClient();
-  const { error } = await supabase.auth.signOut({ scope: "local" });
-  if (error) {
-    // Supabase could not be told, but this browser must still forget the session.
-    console.warn("Sign-out failed", error.code ?? "no error code");
-    const cookieStore = await cookies();
-    for (const { name } of cookieStore.getAll()) {
-      if (name.startsWith("sb-")) cookieStore.delete(name);
-    }
+  const { auth, withinTimeLimit } = await createServerAuthClient();
+  try {
+    const { error } = await withinTimeLimit(auth.signOut({ scope: "local" }));
+    if (error) console.warn("Sign-out failed", error.code ?? "no error code");
+  } catch (error) {
+    if (!(error instanceof AuthUnavailableError)) throw error;
+    console.warn("Sign-out failed", "unavailable");
+  }
+  // Even if Supabase could not be told, this browser must forget the session.
+  const cookieStore = await cookies();
+  for (const { name } of cookieStore.getAll()) {
+    if (name.startsWith("sb-")) cookieStore.delete(name);
   }
   redirect("/sign-in");
 }

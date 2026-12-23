@@ -5,6 +5,7 @@ import hmac
 import json
 import time
 from collections.abc import Iterator
+from threading import Thread
 from uuid import uuid4
 
 import jwt
@@ -12,6 +13,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
+from coverlane.infrastructure import access_tokens
 from coverlane.infrastructure.access_tokens import (
     AccessTokens,
     InvalidTokenError,
@@ -90,6 +92,95 @@ def test_an_unknown_key_is_refused(auth: AuthServer, tokens: AccessTokens) -> No
 
     with pytest.raises(InvalidTokenError):
         tokens.user_id(token)
+
+
+class Clock:
+    now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
+    clock = Clock()
+    monkeypatch.setattr(access_tokens, "monotonic", clock)
+    return clock
+
+
+@pytest.mark.usefixtures("clock")
+def test_tokens_with_unknown_keys_cannot_flood_supabase(
+    auth: AuthServer, tokens: AccessTokens
+) -> None:
+    for _ in range(5):
+        with pytest.raises(InvalidTokenError):
+            tokens.user_id(auth.token(USER, key_id="other"))
+
+    assert auth.key_requests == 1
+
+
+def test_an_outage_neither_floods_supabase_nor_affects_known_keys(
+    auth: AuthServer, tokens: AccessTokens, clock: Clock
+) -> None:
+    tokens.user_id(auth.token(USER))
+    auth.status = 500
+    clock.now += 60
+
+    for _ in range(5):
+        with pytest.raises(KeysUnavailableError):
+            tokens.user_id(auth.token(USER, key_id="other"))
+
+    assert auth.key_requests == 2
+    assert tokens.user_id(auth.token(USER)) == USER
+
+
+def test_known_keys_do_not_wait_while_the_keys_are_loading(
+    auth: AuthServer, tokens: AccessTokens, clock: Clock
+) -> None:
+    tokens.user_id(auth.token(USER))
+    clock.now += 60
+    auth.answers.clear()
+
+    def forged() -> None:
+        with pytest.raises(InvalidTokenError):
+            tokens.user_id(auth.token(USER, key_id="other"))
+
+    waiting = Thread(target=forged)
+    waiting.start()
+    while auth.key_requests < 2:
+        time.sleep(0.01)
+
+    assert tokens.user_id(auth.token(USER)) == USER
+    assert waiting.is_alive(), "the keys must still be loading"
+    auth.answers.set()
+    waiting.join()
+
+
+def test_a_new_key_is_found_and_an_old_one_expires(
+    auth: AuthServer, tokens: AccessTokens, clock: Clock
+) -> None:
+    tokens.user_id(auth.token(USER))
+    auth.body = auth.public_keys("new")
+
+    clock.now += 60
+    assert tokens.user_id(auth.token(USER, key_id="new")) == USER
+    with pytest.raises(InvalidTokenError):
+        tokens.user_id(auth.token(USER))
+
+
+def test_keys_are_not_used_after_five_minutes(
+    auth: AuthServer, tokens: AccessTokens, clock: Clock
+) -> None:
+    tokens.user_id(auth.token(USER))
+    auth.status = 500
+    clock.now += 301
+
+    with pytest.raises(KeysUnavailableError):
+        tokens.user_id(auth.token(USER))
+
+    auth.status = 200
+    clock.now += 5
+    assert tokens.user_id(auth.token(USER)) == USER
 
 
 def test_a_token_without_a_signature_is_refused(auth: AuthServer, tokens: AccessTokens) -> None:

@@ -5,7 +5,7 @@ import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from threading import Thread
+from threading import Event, Thread
 from typing import Any
 
 import jwt
@@ -23,10 +23,13 @@ class AuthServer:
         # What it answers when asked for its keys.
         self.status = 200
         self.body = self.public_keys()
+        # Clear it to let requests for the keys hang.
+        self.answers = Event()
+        self.answers.set()
 
-    def public_keys(self) -> str:
+    def public_keys(self, key_id: str = KEY_ID) -> str:
         key = ECAlgorithm.to_jwk(self.private_key.public_key(), as_dict=True)
-        return json.dumps({"keys": [key | {"kid": KEY_ID, "alg": "ES256", "use": "sig"}]})
+        return json.dumps({"keys": [key | {"kid": key_id, "alg": "ES256", "use": "sig"}]})
 
     def claims(self, user_id: object, **changes: object) -> dict[str, Any]:
         """Return valid claims. A change to None removes one."""
@@ -41,12 +44,12 @@ class AuthServer:
         }
         return {name: value for name, value in (claims | changes).items() if value is not None}
 
-    def token(self, user_id: object, **changes: object) -> str:
+    def token(self, user_id: object, key_id: object = KEY_ID, **changes: object) -> str:
         return jwt.encode(
             self.claims(user_id, **changes),
             self.private_key,
             algorithm="ES256",
-            headers={"kid": KEY_ID},
+            headers={"kid": key_id},
         )
 
 
@@ -56,6 +59,7 @@ def auth_server() -> Generator[AuthServer]:
         def do_GET(self) -> None:
             found = self.path == "/auth/v1/.well-known/jwks.json"
             auth.key_requests += 1
+            auth.answers.wait(timeout=10)
             self.send_response(auth.status if found else 404)
             self.end_headers()
             self.wfile.write(auth.body.encode())
