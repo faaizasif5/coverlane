@@ -1,5 +1,7 @@
 import type { Run } from "@/lib/api/checks";
 
+import { FAULTS, isWaitingAfterFault } from "./faults";
+
 interface Stage {
   /** Any of these finishes it. */
   doneBy: string[];
@@ -59,6 +61,10 @@ export function describe(action: string, run: Run): string | null {
       return "Email rejected";
     case "email_sent":
       return "Email sent to the test inbox";
+    case "fault_happened":
+      return run.fault && FAULTS[run.fault].happened;
+    case "run_continued":
+      return "Continued where it stopped";
     case "check_failed":
       return "Check failed";
     case "check_retried":
@@ -73,6 +79,13 @@ export function describe(action: string, run: Run): string | null {
 /** What is left, starting with what happens now. Empty once the check has finished. */
 export function remaining(run: Run): string[] {
   if (run.status === "completed") return [];
+  const left = stagesLeft(run);
+  return run.fault && isWaitingAfterFault(run)
+    ? [FAULTS[run.fault].waiting, ...left]
+    : left;
+}
+
+function stagesLeft(run: Run): string[] {
   const done = new Set(run.steps.map(({ action }) => action));
   const left = STAGES.filter(
     ({ doneBy }) => !doneBy.some((action) => done.has(action)),

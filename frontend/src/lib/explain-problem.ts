@@ -15,6 +15,7 @@ const EXPLANATIONS: Record<string, string> = {
   sample_limit:
     "You have checked 20 samples today. You can check more tomorrow.",
   not_for_guests: "The demo works with samples only. Sign in to do this.",
+  break_it_off: "Checks cannot be broken on purpose here.",
   demo_full: "Many people are trying the demo. Please try again later.",
   cannot_retry: "This check cannot be tried again.",
   not_waiting: "Someone has already done this.",
