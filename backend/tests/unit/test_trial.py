@@ -7,15 +7,8 @@ import pytest
 from coverlane.domain.certificate import ExtractedField, FieldStatus
 from evals import trial
 from evals.certificates import CASES
-from evals.trial import (
-    Options,
-    Result,
-    Summary,
-    passes,
-    run_openrouter,
-    score,
-    worth_switching,
-)
+from evals.scoring import Result, Summary, passes, score
+from evals.trial import Options, run_openrouter, worth_switching
 
 EXPIRY = ExtractedField(FieldStatus.FOUND, date(2027, 6, 30))
 FIVE = ExtractedField(FieldStatus.FOUND, 5)
@@ -139,7 +132,7 @@ def test_a_trial_never_passes_the_limit(
         # No cost is reported, so each counts as the most it could be.
         return httpx2.Response(200, json={})
 
-    options = Options("test", [], openrouter=True, runs=1, cases=CASES[:1])
+    options = Options("test", [], runs=1, cases=CASES[:1])
     with pytest.raises(SystemExit, match="Stopped"):
         run_openrouter(options, transport=httpx2.MockTransport(server))
 

@@ -11,6 +11,7 @@ from enum import StrEnum
 from typing import TypedDict
 
 import psycopg
+import structlog
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
@@ -20,8 +21,9 @@ from langgraph.types import interrupt
 from langsmith import tracing_context
 
 from coverlane.application.approvals import Decision, find_decision
-from coverlane.application.drafts import draft_email
+from coverlane.application.drafts import Writer, save_draft, undrafted_brief
 from coverlane.application.email import EmailSender, mark_email_sent, queue_email, unsent_email
+from coverlane.application.email_writer import standard_email, write_email
 from coverlane.application.errors import CheckError
 from coverlane.application.evaluation import evaluate_certificate
 from coverlane.application.fields import (
@@ -31,6 +33,9 @@ from coverlane.application.fields import (
     unread_certificate,
 )
 from coverlane.application.jobs import ClaimedJob, LeaseLostError
+from coverlane.application.llm import Llm
+
+_logger = structlog.get_logger(__name__)
 
 
 class Pause(StrEnum):
@@ -54,6 +59,7 @@ class StepContext:
     job: ClaimedJob
     transaction: Callable[[], AbstractContextManager[psycopg.Connection]]
     certificate_reader: CertificateReader
+    llm: Llm
     email_sender: EmailSender
 
 
@@ -130,8 +136,21 @@ def _after_evaluation(state: CheckState) -> str:
 
 
 def _draft_email(state: CheckState, runtime: Runtime[StepContext]) -> None:
-    with _step(runtime.context) as connection:
-        draft_email(connection, runtime.context.job)
+    context = runtime.context
+    with _step(context) as connection:
+        brief = undrafted_brief(connection, context.job)
+    if brief is None:
+        return
+    # No transaction is open here, because the LLM can take many seconds.
+    with _without_error_details():
+        try:
+            email, writer = write_email(context.llm, brief), Writer.LLM
+        except CheckError as problem:
+            # The findings are ready, so the check does not wait for an LLM to word them.
+            _logger.warning("standard_email_used", reason=problem.reason)
+            email, writer = standard_email(brief), Writer.STANDARD
+    with _step(context) as connection:
+        save_draft(connection, context.job, email, writer)
 
 
 def _await_decision(state: CheckState, runtime: Runtime[StepContext]) -> CheckState:

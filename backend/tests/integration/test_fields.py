@@ -278,7 +278,7 @@ def test_a_crash_calls_the_llm_again_only_if_its_fields_were_not_saved(
     calls: int,
 ) -> None:
     llm = RecordedLlm()
-    worker = Worker(worker_pool, partial(handler.run_check, replace(recorded.reader, llm=llm)))
+    worker = Worker(worker_pool, partial(handler.run_check, replace(recorded.reader, llm=llm), llm))
 
     def crash(
         connection: psycopg.Connection, job: ClaimedJob, fields: Mapping[FieldName, ExtractedField]
@@ -348,7 +348,7 @@ def test_an_llm_problem_is_retried_only_if_that_can_help(
     attempts: int,
 ) -> None:
     reader = replace(recorded.reader, llm=FailingLlm(problem))
-    worker = Worker(worker_pool, partial(handler.run_check, reader))
+    worker = Worker(worker_pool, partial(handler.run_check, reader, recorded.llm))
 
     done = 0
     while worker.run_next_job():
@@ -387,7 +387,7 @@ def test_a_file_that_is_not_what_was_uploaded_fails_the_run_at_once(
     damage(file)
     reader = replace(recorded.reader, storage=LocalStorage(tmp_path))
 
-    Worker(worker_pool, partial(handler.run_check, reader)).run_next_job()
+    Worker(worker_pool, partial(handler.run_check, reader, recorded.llm)).run_next_job()
 
     assert run_status(admin, run_id) == "failed"
     assert job_statuses(admin, run_id) == ["failed"]
@@ -408,7 +408,7 @@ def test_an_unsupported_pdf_fails_and_the_worker_takes_the_next_job(
     following = add_run(admin, tenant, as_of=IN_FORCE)
     add_job(admin, tenant, following)
     reader = replace(recorded.reader, storage=LocalStorage(tmp_path))
-    worker = Worker(worker_pool, partial(handler.run_check, reader))
+    worker = Worker(worker_pool, partial(handler.run_check, reader, recorded.llm))
 
     worker.run_next_job()
     worker.run_next_job()
@@ -452,10 +452,10 @@ def test_an_unexpected_error_while_reading_leaks_nothing(
     reader = CertificateReader(
         recorded.reader.storage,
         fail,  # pyright: ignore[reportArgumentType]
-        recorded.reader.llm,
+        recorded.llm,
     )
 
-    Worker(worker_pool, partial(handler.run_check, reader)).run_next_job()
+    Worker(worker_pool, partial(handler.run_check, reader, recorded.llm)).run_next_job()
 
     assert job_statuses(admin, run_id) == ["queued"]
     logs = capsys.readouterr().out

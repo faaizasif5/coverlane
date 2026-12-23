@@ -4,6 +4,7 @@ import re
 from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
 
+from coverlane.application.policies import policies_named
 from coverlane.domain.certificate import (
     YES_OR_NO,
     Evidence,
@@ -24,6 +25,16 @@ _LABELS = {
     ),
     FieldName.WAIVER_OF_SUBROGATION: re.compile(r"\b(?:waiver of )?subr(?:ogation)?\b", re.I),
 }
+_COMPANIES = frozenset(
+    name
+    for name in FieldName
+    if name.endswith("_insurer") or name in (FieldName.INSURED_NAME, FieldName.CERTIFICATE_HOLDER)
+)
+# Words that can mean policies the line does not name. "Excess" can also mean the umbrella.
+_OTHER_POLICIES = re.compile(
+    r"\bexcess\b|\b(?:all|any|both|each|every|other)\b(?: \w+)? (?:polic(?:y|ies)|coverages?)\b",
+    re.I,
+)
 
 _PUNCTUATION = "$.,;:()?"
 # These look for a date or an amount anywhere in a word, because several can be joined, as in
@@ -67,7 +78,7 @@ def check_claims(
     """Accept a value only if all claims about it are confirmed and agree, and none was left out.
 
     The LLM sometimes ignores a remark that contradicts a policy. So a date, an amount or a yes/no
-    label that no claim explains makes every field of that kind unclear.
+    label that no claim explains makes the fields it could belong to unclear.
     """
     matches = {
         name: [_confirm(name, claim, document) for claim in claims[name]] for name in FieldName
@@ -159,9 +170,9 @@ def _fields_left_out(
     for line in document.lines:
         for index, word in enumerate(line.words):
             if (line.number, word) not in dates and _looks_like_date(line.words, index):
-                left_out |= _DATES
+                left_out |= _could_belong_to(line, _DATES, confirmed)
             if (line.number, word) not in amounts and _looks_like_amount(line.words, index):
-                left_out |= _LIMITS
+                left_out |= _could_belong_to(line, _LIMITS, confirmed)
         for name, label in _LABELS.items():
             explained = _words_of(confirmed, {name})
             for mention in label.finditer(line.text):
@@ -169,6 +180,23 @@ def _fields_left_out(
                 if (line.number, last_word) not in explained:
                     left_out.add(name)
     return left_out
+
+
+def _could_belong_to(
+    line: Line, kind: Set[FieldName], confirmed: Mapping[FieldName, Sequence[_Match]]
+) -> set[FieldName]:
+    """Return the fields of the policies the line names, or of all policies if it names none.
+
+    A field without a value is always included, because the LLM may have skipped its policy.
+    """
+    text = line.text
+    for company in {str(match.value) for name in _COMPANIES for match in confirmed[name]}:
+        # A company called "Harbor Auto Glass" does not name an auto policy.
+        text = re.sub(re.escape(company), " ", text, flags=re.I)
+    named = tuple(policies_named(text))
+    if not named or _OTHER_POLICIES.search(text):
+        return set(kind)
+    return {name for name in kind if name.startswith(named) or not confirmed[name]}
 
 
 def _words_of(

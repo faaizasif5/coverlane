@@ -9,6 +9,8 @@ from contextlib import contextmanager
 from pathlib import Path
 
 TEST_WORKER = [sys.executable, str(Path(__file__).with_name("worker_process.py"))]
+# Nothing listens there, so a real worker can never reach Groq.
+_NO_LLM = {"GROQ_API_KEY": "unused", "GROQ_BASE_URL": "http://127.0.0.1:9"}
 REAL_WORKER = [str(Path(sys.executable).with_name("coverlane-worker"))]
 
 
@@ -16,7 +18,7 @@ REAL_WORKER = [str(Path(sys.executable).with_name("coverlane-worker"))]
 def process(command: list[str], **env: str) -> Generator[subprocess.Popen[str]]:
     with subprocess.Popen(  # noqa: S603
         command,
-        env=os.environ | {"GROQ_API_KEY": "unused"} | env,
+        env=os.environ | _NO_LLM | env,
         stdout=subprocess.PIPE,
         text=True,
     ) as child:

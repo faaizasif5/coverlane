@@ -20,7 +20,7 @@ It is a portfolio project showing production-grade agent engineering. Constraint
 2. Extract the fields, each with the page and bounding box it came from.
 3. Pause for a person to confirm or correct the fields. This happens for every certificate, with unclear and missing fields highlighted (ADR 9).
 4. Check the confirmed fields against the organization's requirements in deterministic code. The LLM never decides whether a rule passes.
-5. If there are issues, an LLM drafts an email asking the vendor for a fix.
+5. If there are issues, an LLM drafts an email asking the vendor for a fix. Code checks its facts, and fixed wording is used if there is no usable draft (ADR 13).
 6. Pause for a person to approve, edit or reject the draft.
 7. On approval, send it to a fake in-app inbox.
 8. When a corrected certificate arrives, start a new check linked to the earlier one.
@@ -99,7 +99,7 @@ Every table except `organizations` has `organization_id`. Composite foreign keys
 | `extracted_fields` | What the LLM reported: value, status, page, box, quote. Never changed. |
 | `field_confirmations` | Person, time and the exact field values they confirmed; one per run |
 | `findings` | Outcome, reason, evidence; unique per run and rule |
-| `email_drafts` | Versioned text; unique per run and version |
+| `email_drafts` | Versioned text and who wrote it; unique per run and version |
 | `approvals` | Decision, person, exact draft; one per run |
 | `outbox_emails` | Unique `approval_id` and unique idempotency key |
 | `inbox_messages` | The fake provider's own store; unique idempotency key |
@@ -128,7 +128,7 @@ Every table except `organizations` has `organization_id`. Composite foreign keys
 | Integration | Real Postgres for repositories, queue, outbox, RLS and checkpoints |
 | Recovery | Kill a real worker process and prove that it resumes |
 | End to end | One Playwright test of the full workflow |
-| Evals | Extraction accuracy per field, run separately |
+| Evals | Extraction accuracy per field and drafts that pass the checks, run separately |
 
 Test behavior, not implementation details. Never weaken, skip or delete a test to make it pass. CI uses recorded LLM responses and never calls a live LLM.
 
@@ -138,7 +138,7 @@ Fields: insured name, certificate holder, insurers, policy numbers, effective an
 
 - Each field has a value, evidence location and status: `found`, `missing` or `unclear`.
 - The LLM lists every place that states a field, each with a value, a quote and a line number, never coordinates. Our code finds the value at that line, computes the box, and parses the value from the document's own words. For dates, amounts and yes/no answers, the value on that line is enough if the quote is worded differently.
-- A field is `unclear` if any place cannot be confirmed, if places disagree, or if the document has a date, amount or yes/no label of that kind that the LLM did not list.
+- A field is `unclear` if any place cannot be confirmed, if places disagree, or if the document has a date, amount or yes/no label of that kind that the LLM did not list. If the line with that date or amount names a policy, this affects only that policy's fields and any the LLM reported missing. A line about all policies, or about excess cover, still affects every policy.
 - A person confirms or corrects every field before any rule runs. A missing value is never guessed, and the reviewer sees that `missing` is the LLM's unverified claim.
 - PDFs need a text layer. Scans and filled-in PDF forms get a clear "not supported yet" message.
 - PDFs are read in a separate process with time and memory limits. A 2 KB file can need 500 MB.

@@ -1,40 +1,25 @@
-"""Measures how well models extract the synthetic certificates.
+"""Compares paid models on OpenRouter with the app's, by the rule in ADR 11.
 
-Usage, from the backend folder:
+Usage, from the backend folder. It costs money, and stops before the key has spent $1 in total:
 
-uv run --env-file ../.env python -m evals.trial <label> [model ...]
-    Calls Groq once per certificate and model, within the free limits.
-uv run --env-file ../.env python -m evals.trial <label> [model ...] --openrouter --runs 3
-    Calls paid models on OpenRouter, and applies the rule in ADR 11. Costs money, and stops
-    before the key has spent $1 in total. Add --first 1 to try one certificate.
+uv run --env-file ../.env python -m evals.trial <label> [model ...] --runs 3
+    Add --first 1 to try one certificate.
 
 Saves one file per model and run in evals/results. The results show how the models do on our own
-simple layouts, not on real certificates. Certificates that nothing was tuned on are also counted
-on their own.
+simple layouts, not on real certificates. For the model the app uses, see evals/run.py.
 """
 
 import argparse
-import json
 import sys
-import time
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
-from enum import StrEnum
-from pathlib import Path
-from typing import Any, NamedTuple
+from typing import NamedTuple
 
 import httpx2
 from pydantic import ValidationError
 
-from coverlane.application.extraction import extract_fields
-from coverlane.application.llm import Llm, LlmError, LlmProblem, LlmReply, LlmRequest
-from coverlane.domain.certificate import ExtractedField, FieldName, FieldStatus
-from coverlane.infrastructure.groq_llm import GroqLlm
-from coverlane.infrastructure.pdf_text import read_pdf
-from coverlane.settings import load_llm_settings
-from evals.certificates import CASES, DATA, Case
+from evals.certificates import CASES, Case
 from evals.openrouter_llm import (
     Budget,
     BudgetError,
@@ -44,10 +29,8 @@ from evals.openrouter_llm import (
     PaidModel,
     spent_by_key,
 )
+from evals.scoring import RESULTS, Summary, is_complete, run_model, save
 
-type Summary = dict[str, Any]
-
-GROQ_MODELS = ("openai/gpt-oss-20b", "openai/gpt-oss-120b")
 # Prices and hosts were checked on 2026-12-23. The first is the model and host the app uses.
 PAID_MODELS = (
     PaidModel("openai/gpt-oss-120b", "groq", 0.33, 0.71, temperature=True),
@@ -58,49 +41,8 @@ PAID_MODELS = (
 MAX_DOLLARS = 1.0
 # The key's own limit, which still holds if two trials run at once.
 MAX_KEY_LIMIT = 5.0
-RESULTS = Path(__file__).parent / "results"
-MIN_CORRECT = 0.9
 MIN_POINTS_BETTER = 5
 RUNS_TO_COMPARE = 3
-
-
-class Result(StrEnum):
-    CORRECT = "correct"
-    NEEDS_PERSON = "needs_person"
-    # Accepted, but not what the certificate says. The worst mistake, because nobody would look.
-    WRONG_VALUE = "wrong_value"
-    WRONGLY_MISSING = "wrongly_missing"
-    NO_REPLY = "no_reply"
-
-
-class RecordingLlm:
-    """Passes requests on and keeps the last reply."""
-
-    def __init__(self, llm: Llm) -> None:
-        self._llm = llm
-        self.reply: LlmReply | None = None
-
-    def complete(self, request: LlmRequest) -> LlmReply:
-        self.reply = None
-        self.reply = self._llm.complete(request)
-        return self.reply
-
-
-def score(answer: Mapping[str, object], extracted: ExtractedField) -> Result:
-    if extracted.status is FieldStatus.FOUND:
-        same = answer["status"] == "found" and str(extracted.value) == str(answer["value"])
-        return Result.CORRECT if same else Result.WRONG_VALUE
-    if extracted.status == answer["status"]:
-        return Result.CORRECT
-    if extracted.status is FieldStatus.MISSING:
-        return Result.WRONGLY_MISSING
-    return Result.NEEDS_PERSON
-
-
-def passes(results: Sequence[Result]) -> bool:
-    if not results or Result.WRONG_VALUE in results:
-        return False
-    return results.count(Result.CORRECT) / len(results) >= MIN_CORRECT
 
 
 def worth_switching(runs: Sequence[Summary], baseline: Sequence[Summary]) -> bool | None:
@@ -120,11 +62,9 @@ def worth_switching(runs: Sequence[Summary], baseline: Sequence[Summary]) -> boo
 
 
 def _is_complete(runs: Sequence[Summary]) -> bool:
-    # An outage is not the model's mistake, but an unusable reply is.
-    acceptable = (None, LlmProblem.INVALID_REPLY)
     return len(runs) == RUNS_TO_COMPARE and all(
         [item["certificate"] for item in run["certificates"]] == [case.name for case in CASES]
-        and all(item["error"] in acceptable for item in run["certificates"])
+        and is_complete(run["certificates"])
         for run in runs
     )
 
@@ -136,58 +76,9 @@ def _unseen(runs: Sequence[Summary]) -> tuple[int, int]:
     return totals["correct"], totals.total()
 
 
-def run_case(llm: Llm, case: Case) -> dict[str, Any]:
-    name = case.name
-    answers = json.loads((DATA / f"{name}.json").read_text(encoding="utf-8"))["fields"]
-    document = read_pdf((DATA / f"{name}.pdf").read_bytes())
-    recording = RecordingLlm(llm)
-    started = time.monotonic()
-    error = None
-    try:
-        fields = extract_fields(recording, document)
-        results = {field: score(answers[field], fields[field]) for field in FieldName}
-    except LlmError as problem:
-        error = str(problem)
-        results = dict.fromkeys(FieldName, Result.NO_REPLY)
-    reply = recording.reply
-    return {
-        "certificate": name,
-        "unseen": case.unseen,
-        "error": error,
-        "input_tokens": reply.input_tokens if reply else 0,
-        "output_tokens": reply.output_tokens if reply else 0,
-        "seconds_with_waiting": round(time.monotonic() - started, 1),
-        "fields": results,
-        "reply": reply.text if reply else None,
-    }
-
-
-def run_model(llm: Llm, model: str, cases: Sequence[Case]) -> Summary:
-    certificates: list[dict[str, Any]] = []
-    for case in cases:
-        certificates.append(run_case(llm, case))
-        print(f"{model}: {case.name} done", flush=True)
-    results = [result for item in certificates for result in item["fields"].values()]
-    unseen = [
-        result for item in certificates if item["unseen"] for result in item["fields"].values()
-    ]
-    return {
-        "note": "Synthetic certificates only. Does not show accuracy on real ones.",
-        "model": model,
-        "measured_at": datetime.now(UTC).isoformat(timespec="seconds"),
-        "passes": passes(results),
-        "totals": dict(Counter(results)),
-        "totals_unseen": dict(Counter(unseen)),
-        "input_tokens": sum(item["input_tokens"] for item in certificates),
-        "output_tokens": sum(item["output_tokens"] for item in certificates),
-        "certificates": certificates,
-    }
-
-
 class Options(NamedTuple):
     label: str
     models: list[str]
-    openrouter: bool
     runs: int
     cases: Sequence[Case]
 
@@ -196,35 +87,10 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("label")
     parser.add_argument("models", nargs="*")
-    parser.add_argument("--openrouter", action="store_true")
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--first", type=int, default=len(CASES))
     args = parser.parse_args()
-    options = Options(args.label, args.models, args.openrouter, args.runs, CASES[: args.first])
-    RESULTS.mkdir(exist_ok=True)
-    if options.openrouter:
-        run_openrouter(options)
-    else:
-        _run_groq(options)
-
-
-def _run_groq(options: Options) -> None:
-    try:
-        api_key = load_llm_settings().groq_api_key.get_secret_value()
-    except ValidationError:
-        sys.exit("GROQ_API_KEY is not set. Add it to .env, as .env.example explains.")
-
-    def run(model: str) -> Summary:
-        # Many retries, because waiting for the limit per minute is expected here.
-        with GroqLlm(api_key, model, timeout_seconds=60, max_retries=8) as llm:
-            return _save(options.label, run_model(llm, model, options.cases))
-
-    # One model at a time helps when the other is near its daily limit.
-    models = options.models or GROQ_MODELS
-    # Each model has its own limits, so they can run side by side.
-    with ThreadPoolExecutor(len(models)) as executor:
-        for summary in executor.map(run, models):
-            _print(summary)
+    run_openrouter(Options(args.label, args.models, args.runs, CASES[: args.first]))
 
 
 def run_openrouter(options: Options, transport: httpx2.BaseTransport | None = None) -> None:
@@ -275,8 +141,7 @@ def run_openrouter(options: Options, transport: httpx2.BaseTransport | None = No
 
 
 def _save(label: str, summary: Summary) -> Summary:
-    path = RESULTS / f"{label}-{summary['model'].split('/')[-1]}.json"
-    path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8", newline="\n")
+    save(RESULTS / f"{label}-{summary['model'].split('/')[-1]}.json", summary)
     return summary
 
 
@@ -286,9 +151,8 @@ def _print(summary: Summary) -> None:
         counts = ", ".join(f"{count} {result}" for result, count in summary[key].items())
         print(f"  {title}: {counts}")
     print(f"  tokens: {summary['input_tokens']} in, {summary['output_tokens']} out")
-    if "dollars" in summary:
-        print(f"  ${summary['dollars']:.4f}, {', '.join(summary['served_by'])}")
-        print(f"  HTTP errors, including retried ones: {summary['http_errors'] or 'none'}")
+    print(f"  ${summary['dollars']:.4f}, {', '.join(summary['served_by'])}")
+    print(f"  HTTP errors, including retried ones: {summary['http_errors'] or 'none'}")
     for item in summary["certificates"]:
         mistakes = {name: result for name, result in item["fields"].items() if result != "correct"}
         if item["error"] or mistakes:
