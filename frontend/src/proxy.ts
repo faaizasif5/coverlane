@@ -3,7 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { AuthUnavailableError, createAuthClient } from "@/lib/supabase/client";
 
 // Every other page needs a signed-in user.
-const PUBLIC_PATHS = ["/", "/sign-in", "/sign-up", "/auth/callback"];
+const PUBLIC_PATHS = ["/", "/sign-in", "/auth/callback"];
 
 /** Refreshes the session, which pages cannot do themselves, and keeps signed-out visitors out. */
 export async function proxy(request: NextRequest) {

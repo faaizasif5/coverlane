@@ -67,7 +67,7 @@ Login comes first, because every screen needs to know the user's organization. E
 
 | Status | Branch | Delivers |
 |---|---|---|
-| Done | `feat/accounts-and-settings` | Sign-up with email or Google (both off by default), naming your company, editing requirements (ADR 18) |
+| Done | `feat/accounts-and-settings` | Sign-in by emailed link or Google (both off by default), which also creates accounts, naming your company, editing requirements (ADR 18) |
 | Planned | `feat/guest-demo` | "Try the demo" without an account, in a workspace that lasts 24 hours. Samples with saved and labeled LLM replies. Five uploads a day for each signed-in user. "Try again later" when the LLM quota runs out. Removing expired demos with their files and checkpoints. |
 | Planned | `feat/break-it` | A tool timeout, a corrupted LLM reply, an email that is sent but times out, and a crash. Each affects only that visitor's run. |
 

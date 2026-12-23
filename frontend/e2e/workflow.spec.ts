@@ -14,7 +14,7 @@ test("a new user has a certificate with an issue corrected", async ({
   page,
   context,
 }) => {
-  await signUp(page);
+  const firstLink = await openEmailedLink(page);
   await page.getByLabel("Company name").fill(COMPANY);
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("No vendors yet")).toBeVisible();
@@ -117,6 +117,16 @@ test("a new user has a certificate with an issue corrected", async ({
     VENDOR,
   );
   await expect(group(page, "Issues found")).toHaveCount(0);
+
+  // The same way in leads a returning user to their own vendors.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await openEmailedLink(page, firstLink);
+  await expect(page.getByRole("link", { name: VENDOR })).toBeVisible();
+
+  // A link works once.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto(firstLink);
+  await expect(page.getByText("expired or was already used")).toBeVisible();
 });
 
 test("a forged return link signs nobody in and leads nowhere else", async ({
@@ -155,28 +165,28 @@ async function changeRequirements(page: Page) {
   }
 }
 
-async function signUp(page: Page) {
-  await page.goto("/sign-up");
+/** Asks for a link and opens it, which is how people sign up and sign in. */
+async function openEmailedLink(page: Page, previous?: string) {
+  await page.goto("/sign-in");
   await page.getByLabel("Email").fill(EMAIL);
-  await page.getByLabel("Password").fill("sample-password");
-  await page.getByRole("button", { name: "Sign up" }).click();
+  await page.getByRole("button", { name: "Email me a link" }).click();
   await expect(
     page.getByRole("heading", { name: "Check your email" }),
   ).toBeVisible();
-  await page.goto(await confirmationLink(page));
-  await expect(
-    page.getByRole("heading", { name: "What is your company called?" }),
-  ).toBeVisible();
+  const link = await newestLink(page, previous);
+  await page.goto(link);
+  return link;
 }
 
 /** Reads the email in Mailpit, which catches everything local Supabase sends. */
-async function confirmationLink(page: Page): Promise<string> {
+async function newestLink(page: Page, previous?: string): Promise<string> {
   const url = `${process.env.E2E_MAIL_URL}/view/latest.txt?query=to:${EMAIL}`;
   let link: string | undefined;
   await expect(async () => {
     const email = await (await page.request.get(url)).text();
     link = /https?:\/\/[^\s)]+\/verify\?[^\s)]+/.exec(email)?.[0];
     expect(link).toBeDefined();
+    expect(link).not.toBe(previous);
   }).toPass();
   return link ?? "";
 }

@@ -8,13 +8,14 @@ Until now there was one sample account. Anyone should be able to sign up, but th
 
 ## Decision
 
-**Signing up**
+**Signing in**
 
-- People sign up with Google or with an email address and a password. Each is off unless its setting is on: `GOOGLE_SIGN_IN_ENABLED` and `EMAIL_SIGN_UP_ENABLED`. When off, the page and its action both refuse.
-- Google and confirmation emails return to one route, `/auth/callback`. It swaps a one-time code for a session, on our server. The code works only in the browser that asked for it.
+- People sign in with Google or with a link that we email them. Both create an account for someone new, so there is no separate sign-up page. Each is off unless its setting is on: `GOOGLE_SIGN_IN_ENABLED` and `EMAIL_SIGN_IN_ENABLED`. When off, the page and its action both refuse.
+- **Nobody chooses a password.** Only the local sample account has one, and `PASSWORD_SIGN_IN_ENABLED` turns that way in on for development.
+- Google and emailed links return to one route, `/auth/callback`. It swaps a one-time code for a session, on our server. The code works only in the browser that asked for it.
 - That route always continues to the dashboard. It takes no address from the link, so nobody can use it to send people to another site.
 - `SITE_URL` says where to return to. The request's own host name is not trusted.
-- An email address must be confirmed. Signing up with one that already has an account shows the same page as any other.
+- The answer is the same whether or not an address has an account.
 
 **Creating a workspace**
 
@@ -28,15 +29,17 @@ Until now there was one sample account. Anyone should be able to sign up, but th
 
 ## Alternatives
 
+- **An email address and a password:** we built this first. A stranger could sign up with someone else's address, and Supabase kept the stranger's password after the real owner confirmed the address. We reproduced it. It also needs a password reset.
 - **Let the API's role insert organizations and memberships:** simpler, but one mistake in our code could then add a user to someone else's organization.
 - **A database trigger on new Supabase users:** no extra step, but there is no company name yet, and it would tie our tables to Supabase's.
 - **Take the company name from the email address or the Google profile:** often wrong, and a wrong name makes every certificate fail.
 
 ## Consequences
 
-- With Google or a confirmation link, the browser visits Supabase for a moment on its way back. It never gets a token there, only the one-time code.
-- A confirmation link opened in another browser confirms the address, but the person then has to sign in.
-- Our settings only control our own pages. A hosted Supabase project has its own switches for Google and email sign-up, and they must match.
-- There is no password reset yet. It has to exist before email sign-up is turned on for real users.
+- With Google or an emailed link, the browser visits Supabase for a moment on its way back. It never gets a token there, only the one-time code.
+- A link opened in another browser signs nobody in. The person asks for a new one there.
+- Some mail systems open links to check them. That uses up a link before the person clicks it.
+- Signing in by email needs a working mail service every time, not only once.
+- Our settings only control our own pages. A hosted Supabase project has its own switches for Google and email, and they must match.
 - Local Supabase cannot replace Google with a stand-in, so Google sign-in is proven only once it has real credentials, in Phase 5.
 - Changing the company's name also affects checks whose rules have not run yet (ADR 12).

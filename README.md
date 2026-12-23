@@ -4,7 +4,7 @@
 
 Coverlane checks subcontractors' insurance certificates against an organization's requirements, flags issues, and drafts a follow-up email for a person to approve. Built with LangGraph, FastAPI and Next.js.
 
-**Status:** in development. The whole workflow runs in the web app. You sign up, name your company and set your requirements. You add a vendor and upload its certificate, and a worker reads it with an LLM. You confirm or correct the fields next to the PDF, which highlights where each value was found. Eight rules then compare them with the organization's requirements. If there is an issue, the LLM drafts an email, which you edit and approve or reject. An approved email goes to a fake inbox. You can follow each step live. The dashboard shows which vendors have issues or a policy that expires soon, and a corrected certificate shows what it fixed. [What we measured](docs/evals.md)
+**Status:** in development. The whole workflow runs in the web app. You sign in with an emailed link, name your company and set your requirements. You add a vendor and upload its certificate, and a worker reads it with an LLM. You confirm or correct the fields next to the PDF, which highlights where each value was found. Eight rules then compare them with the organization's requirements. If there is an issue, the LLM drafts an email, which you edit and approve or reject. An approved email goes to a fake inbox. You can follow each step live. The dashboard shows which vendors have issues or a policy that expires soon, and a corrected certificate shows what it fixed. [What we measured](docs/evals.md)
 
 ## Run it locally
 
@@ -18,8 +18,8 @@ pnpm dev
 
 This installs dependencies, starts Postgres, Supabase Auth and Supabase Storage, applies database migrations, and starts the API, the worker and the web app. The first run also downloads Python, Node and the Supabase images, so it takes several minutes.
 
-- Web app: <http://localhost:3000>. Sign in with `sam@example.com` and `sample-password`, an account that exists only on your computer, or sign up with any address.
-- Confirmation emails: <http://localhost:54324>. They never leave your computer.
+- Web app: <http://localhost:3000>. Enter any email address to create an account. Or choose "Use a password" for `sam@example.com` with `sample-password`, a sample account that exists only on your computer.
+- Emails with sign-in links: <http://localhost:54324>. They never leave your computer.
 - API docs: <http://localhost:8000/docs>
 
 Press Ctrl+C to stop the apps. Supabase keeps running until you run `pnpm exec supabase stop`.

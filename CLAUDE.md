@@ -50,7 +50,7 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - **The browser calls only the Next.js server,** which sends the access token to the API (ADR 14).
 - **New pages need a signed-in user** unless `proxy.ts` lists them as public.
 - **Only `app.create_workspace` adds organizations and memberships** (ADR 18). The API's role must never get those grants.
-- **Sign-up is off by default,** and both the page and its action check the setting. `/auth/callback` never takes a destination from the link.
+- **Every way to sign in is off by default,** and both the page and its action check the setting. Never let people choose a password before their address is confirmed (ADR 18). `/auth/callback` never takes a destination from the link.
 - **`logging.serverFunctions` stays off in `next.config.ts`.** `next dev` would otherwise print passwords.
 - **Every write made for a job calls `require_lease()` first,** in the same transaction. Otherwise a worker that lost its lease could overwrite newer work.
 - **A workflow node can run more than once.** Keep each side effect in its own node with an idempotency key (ADRs 3 and 5).

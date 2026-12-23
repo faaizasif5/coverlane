@@ -178,7 +178,7 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 | Welcome | Asks a new user for their company's name |
 | Settings | The company's name and its requirements. Changes to requirements apply to new checks. |
 
-**Accounts.** The browser talks only to the Next.js server, which calls the API with the user's access token (ADR 14). Google sign-in and guest mode at launch. Email signup is built but switched off until SMTP is configured, because Supabase's built-in email reaches only the project team. It also needs a password reset first. A new user names their company once, which creates their organization with sample requirements (ADR 18).
+**Accounts.** The browser talks only to the Next.js server, which calls the API with the user's access token (ADR 14). Google sign-in and guest mode at launch. Sign-in by emailed link is built but switched off until SMTP is configured, because Supabase's built-in email reaches only the project team. There are no passwords, except for the local sample account. A new user names their company once, which creates their organization with sample requirements (ADR 18).
 
 **Guest mode.** "Try the demo" opens an isolated temporary workspace with sample data and no signup. Guests use samples only. Signed-in users can upload, with a notice not to upload real certificates and a limit on runs.
 

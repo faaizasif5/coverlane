@@ -45,10 +45,11 @@ process.env.SUPABASE_PUBLISHABLE_KEY = localSupabase.PUBLISHABLE_KEY;
 await createSampleAccount(process.env.SUPABASE_URL, localSupabase.SECRET_KEY);
 console.log(`Sign in with ${SAMPLE_ACCOUNT.email} and ${SAMPLE_ACCOUNT.password}`);
 
-// Off by default, but safe here: confirmation emails never leave this computer.
-process.env.EMAIL_SIGN_UP_ENABLED = "true";
+// Off by default, but safe here: emails never leave this computer.
+process.env.EMAIL_SIGN_IN_ENABLED = "true";
+process.env.PASSWORD_SIGN_IN_ENABLED = "true";
 process.env.SITE_URL = "http://localhost:3000";
-console.log(`Or sign up. Confirmation emails arrive at ${MAIL_URL}`);
+console.log(`Or use any email address. The links arrive at ${MAIL_URL}`);
 
 // It can read every file, so the web app does not get it (ADR 15).
 const storageKey = { SUPABASE_SECRET_KEY: localSupabase.SECRET_KEY };

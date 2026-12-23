@@ -7,23 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { signUp } from "./actions";
-import { MIN_PASSWORD_LENGTH } from "./password-limits";
+import { signInWithPassword } from "./actions";
 
-export function SignUpForm() {
-  const [state, action, pending] = useActionState(signUp, { email: "" });
+export function PasswordForm() {
+  const [state, action, pending] = useActionState(signInWithPassword, {
+    email: "",
+  });
 
-  if (state.isSent) {
-    return (
-      <div role="status" className="space-y-2">
-        <h2 className="font-medium">Check your email</h2>
-        <p className="text-sm break-words text-muted-foreground">
-          If {state.email} has no account yet, we sent it a link. Open it in
-          this browser to continue.
-        </p>
-      </div>
-    );
-  }
   return (
     <form action={action} className="space-y-5">
       <div className="space-y-2">
@@ -34,7 +24,6 @@ export function SignUpForm() {
           type="email"
           autoComplete="username"
           defaultValue={state.email}
-          maxLength={254}
           required
         />
       </div>
@@ -44,18 +33,13 @@ export function SignUpForm() {
           id="password"
           name="password"
           type="password"
-          autoComplete="new-password"
-          aria-describedby="password-hint"
-          minLength={MIN_PASSWORD_LENGTH}
+          autoComplete="current-password"
           required
         />
-        <p id="password-hint" className="text-sm text-muted-foreground">
-          At least {MIN_PASSWORD_LENGTH} characters.
-        </p>
       </div>
       <FormError>{pending ? null : state.error}</FormError>
       <Button type="submit" size="lg" className="w-full" disabled={pending}>
-        {pending ? "Signing up…" : "Sign up"}
+        {pending ? "Signing in…" : "Sign in"}
       </Button>
     </form>
   );
