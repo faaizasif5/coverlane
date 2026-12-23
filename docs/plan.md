@@ -79,6 +79,6 @@ Landing page, deployment, README with architecture diagram, screenshots, measure
 
 | Status | Branch | Delivers |
 |---|---|---|
-| In progress | `feat/landing-page` | Landing page, a "waking up" state while the API starts, a privacy page, and a bot check on the demo |
+| Done | `feat/landing-page` | Landing page, a "waking up" state while the API starts, a privacy page, and a bot check on the demo |
 | Planned | `feat/deploy` | One container for the API and worker, hosting settings, a deployment guide, and a first test on the real hosts |
 | Planned | `docs/launch` | README with live link, diagram, screenshots, measured results and known limitations, and the changelog |
