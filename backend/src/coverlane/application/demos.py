@@ -20,3 +20,9 @@ def create_demo(connection: psycopg.Connection) -> UUID:
     except psycopg.errors.ConfigurationLimitExceeded:
         raise DemoFullError from None
     return vendor_id
+
+
+def delete_ended_demos(connection: psycopg.Connection) -> int:
+    """Delete some of the demos that ended over an hour ago, and return how many."""
+    [(deleted,)] = connection.execute("SELECT app.delete_ended_demos()").fetchall()
+    return deleted

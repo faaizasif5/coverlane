@@ -6,11 +6,13 @@ from contextvars import copy_context
 from datetime import timedelta
 from functools import partial
 from threading import Event, Thread
+from time import monotonic
 
 import psycopg
 import structlog
 from psycopg_pool import ConnectionPool
 
+from coverlane.application.demos import delete_ended_demos
 from coverlane.application.errors import CheckError
 from coverlane.application.jobs import (
     MAX_ATTEMPTS,
@@ -30,6 +32,8 @@ JobOutcome = Callable[[psycopg.Connection, ClaimedJob], None]
 
 # Does the work of one job. It must be safe to run again after a crash at any point.
 JobHandler = Callable[[ConnectionPool, ClaimedJob], JobOutcome]
+
+_SECONDS_BETWEEN_DELETIONS = 600
 
 _logger = structlog.get_logger(__name__)
 
@@ -56,7 +60,11 @@ class Worker:
 
     def run(self, stop: Event) -> None:
         """Run jobs until asked to stop, finishing the current one first."""
+        next_deletion = monotonic()
         while not stop.is_set():
+            if monotonic() >= next_deletion:
+                self._delete_ended_demos()
+                next_deletion = monotonic() + _SECONDS_BETWEEN_DELETIONS
             try:
                 found_job = self.run_next_job()
             except psycopg.OperationalError as error:
@@ -65,6 +73,17 @@ class Worker:
                 found_job = False
             if not found_job:
                 stop.wait(self._poll_interval_seconds)
+
+    def _delete_ended_demos(self) -> None:
+        try:
+            with self._pool.connection() as connection:
+                deleted = delete_ended_demos(connection)
+        except psycopg.Error as error:
+            # Nobody can use an ended demo, so this can wait. Checks cannot.
+            _logger.error("demo_deletion_failed", error_type=type(error).__name__)
+            return
+        if deleted:
+            _logger.info("demos_deleted", count=deleted)
 
     def run_next_job(self) -> bool:
         """Claim and run one job. Return False if none is ready."""
