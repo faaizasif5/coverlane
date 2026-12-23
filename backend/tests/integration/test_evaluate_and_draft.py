@@ -4,6 +4,7 @@ from uuid import UUID
 
 import psycopg
 import pytest
+from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 from runs import EXPIRED, IN_FORCE, add_job, add_run, drafts, events, outcomes, read
 from tenants import Tenant
@@ -11,6 +12,8 @@ from tenants import Tenant
 from coverlane.application.drafts import draft_email
 from coverlane.application.evaluation import evaluate_certificate
 from coverlane.application.jobs import ClaimedJob, LeaseLostError, claim_job
+from coverlane.domain.certificate import FieldName
+from coverlane.domain.rules import Rule
 from coverlane.infrastructure.database import organization_transaction
 
 
@@ -28,24 +31,24 @@ def claim(pool: ConnectionPool) -> ClaimedJob:
 
 
 @pytest.mark.parametrize(
-    ("as_of", "has_issues", "outcome"), [(IN_FORCE, False, "pass"), (EXPIRED, True, "issue")]
+    ("as_of", "expected"),
+    [(IN_FORCE, ["pass"] * 8), (EXPIRED, ["issue"] + ["pass"] * 7)],
 )
 def test_evaluating_twice_saves_each_finding_once(
     admin: psycopg.Connection,
     worker_pool: ConnectionPool,
     tenant: Tenant,
     as_of: date,
-    has_issues: bool,
-    outcome: str,
+    expected: list[str],
 ) -> None:
     run_id = add_queued_run(admin, tenant, as_of)
     job = claim(worker_pool)
 
     for _ in range(2):
         with organization_transaction(worker_pool, job.organization_id) as connection:
-            assert evaluate_certificate(connection, job) is has_issues
+            assert evaluate_certificate(connection, job) is ("issue" in expected)
 
-    assert outcomes(admin, run_id) == [outcome]
+    assert outcomes(admin, run_id) == expected
     assert events(admin, run_id) == ["certificate_evaluated"]
 
 
@@ -56,8 +59,9 @@ def test_repeating_an_evaluation_returns_the_saved_result(
     run_id = add_queued_run(admin, tenant, IN_FORCE)
     admin.execute(
         """
-        INSERT INTO app.findings (organization_id, check_run_id, rule, outcome, reason)
-        VALUES (%s, %s, 'general_liability_in_force', 'issue', 'Saved by the old release')
+        INSERT INTO app.findings (organization_id, check_run_id, rule, outcome, reason, fields)
+        VALUES (%s, %s, 'general_liability_in_force', 'issue', 'Saved by the old release',
+                '{general_liability_expiry_date}')
         """,
         [tenant.organization_id, run_id],
     )
@@ -65,6 +69,137 @@ def test_repeating_an_evaluation_returns_the_saved_result(
 
     with organization_transaction(worker_pool, job.organization_id) as connection:
         assert evaluate_certificate(connection, job) is True
+
+    # The rules that the old release did not have are still applied.
+    assert outcomes(admin, run_id) == ["issue"] + ["pass"] * 7
+
+
+def test_each_finding_names_the_fields_it_used(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, tenant: Tenant
+) -> None:
+    run_id = add_queued_run(admin, tenant, IN_FORCE)
+    job = claim(worker_pool)
+
+    with organization_transaction(worker_pool, job.organization_id) as connection:
+        evaluate_certificate(connection, job)
+
+    fields = admin.execute(
+        "SELECT rule, fields FROM app.findings WHERE check_run_id = %s", [run_id]
+    ).fetchall()
+    assert {rule for rule, _ in fields} == set(Rule)
+    assert dict(fields)[Rule.AUTO_LIABILITY] == [
+        "auto_liability_effective_date",
+        "auto_liability_expiry_date",
+        "auto_liability_limit",
+    ]
+
+
+def test_a_check_uses_the_requirements_stored_for_it(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, tenant: Tenant
+) -> None:
+    run_id = add_queued_run(admin, tenant, IN_FORCE)
+    # Every value differs from the others and from the defaults, so none can be mixed up.
+    admin.execute(
+        """
+        WITH stored AS (
+          INSERT INTO app.requirement_sets
+            (organization_id, version, general_liability_each_occurrence,
+             general_liability_aggregate, auto_liability, additional_insured)
+          VALUES (%s, 2, 3000000, 4000000, 5000000, false) RETURNING id
+        )
+        UPDATE app.check_runs SET requirement_set_id = stored.id FROM stored
+        WHERE check_runs.id = %s
+        """,
+        [tenant.organization_id, run_id],
+    )
+    admin.execute(
+        """
+        UPDATE app.field_confirmations
+        SET field_values = field_values || '{"additional_insured": "no"}'
+        WHERE check_run_id = %s
+        """,
+        [run_id],
+    )
+    job = claim(worker_pool)
+
+    with organization_transaction(worker_pool, job.organization_id) as connection:
+        evaluate_certificate(connection, job)
+
+    issues = admin.execute(
+        "SELECT rule, reason FROM app.findings WHERE check_run_id = %s AND outcome = 'issue'",
+        [run_id],
+    ).fetchall()
+    assert dict(issues) == {
+        "general_liability_each_occurrence": (
+            "General liability per occurrence is $1,000,000, below the $3,000,000 minimum."
+        ),
+        "general_liability_aggregate": (
+            "General liability aggregate is $2,000,000, below the $4,000,000 minimum."
+        ),
+        "auto_liability": "Auto liability is $1,000,000, below the $5,000,000 minimum.",
+    }
+
+
+def test_new_requirements_do_not_change_a_check_that_has_started(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, tenant: Tenant
+) -> None:
+    run_id = add_queued_run(admin, tenant, IN_FORCE)
+    admin.execute(
+        """
+        INSERT INTO app.requirement_sets
+          (organization_id, version, general_liability_each_occurrence, general_liability_aggregate,
+           auto_liability, additional_insured)
+        VALUES (%s, 2, 9000000, 9000000, 9000000, true)
+        """,
+        [tenant.organization_id],
+    )
+    job = claim(worker_pool)
+
+    with organization_transaction(worker_pool, job.organization_id) as connection:
+        assert evaluate_certificate(connection, job) is False
+
+    assert outcomes(admin, run_id) == ["pass"] * 8
+
+
+def test_the_email_lists_every_issue_in_the_order_of_the_rules(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, tenant: Tenant
+) -> None:
+    run_id = add_queued_run(admin, tenant, IN_FORCE)
+    changes = {
+        FieldName.INSURED_NAME: "Another Company",
+        FieldName.CERTIFICATE_HOLDER: None,
+        FieldName.GENERAL_LIABILITY_EXPIRY_DATE: "2026-12-31",
+        FieldName.GENERAL_LIABILITY_EACH_OCCURRENCE_LIMIT: "500000",
+        FieldName.GENERAL_LIABILITY_AGGREGATE_LIMIT: None,
+        FieldName.AUTO_LIABILITY_LIMIT: "999999",
+        FieldName.WORKERS_COMPENSATION_EFFECTIVE_DATE: None,
+        FieldName.WORKERS_COMPENSATION_EXPIRY_DATE: None,
+        FieldName.ADDITIONAL_INSURED: "no",
+    }
+    admin.execute(
+        """
+        UPDATE app.field_confirmations SET field_values = field_values || %s
+        WHERE check_run_id = %s
+        """,
+        [Jsonb(changes), run_id],
+    )
+    job = claim(worker_pool)
+
+    with organization_transaction(worker_pool, job.organization_id) as connection:
+        assert evaluate_certificate(connection, job) is True
+        draft_email(connection, job)
+
+    (body,) = read(admin, "SELECT body FROM app.email_drafts WHERE check_run_id = %s", run_id)
+    assert [line for line in str(body).splitlines() if line.startswith("- ")] == [
+        "- General liability expired on 2026-12-31.",
+        "- General liability per occurrence is $500,000, below the $1,000,000 minimum.",
+        "- The limit for general liability aggregate is not stated.",
+        "- No workers' compensation policy is listed.",
+        "- Auto liability is $999,999, below the $1,000,000 minimum.",
+        '- The insured is "Another Company", not "Northwind Example Roofing LLC".',
+        '- The certificate holder is not stated. It should be "Sample General Contractors Inc.".',
+        "- The certificate says the holder is not an additional insured.",
+    ]
 
 
 def test_drafting_twice_saves_one_draft_that_lists_the_issues(

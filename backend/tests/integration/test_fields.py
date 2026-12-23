@@ -39,6 +39,7 @@ from coverlane.domain.certificate import (
     FieldValue,
     value_from_text,
 )
+from coverlane.domain.rules import Rule
 from coverlane.infrastructure.database import create_pool, organization_transaction
 from coverlane.infrastructure.local_storage import LocalStorage
 from coverlane.logging import configure_logging
@@ -136,9 +137,11 @@ def test_the_rule_uses_what_the_person_confirmed(
     worker.run_next_job()
 
     assert run_status(admin, run_id) == "awaiting_approval"
-    assert read(admin, "SELECT reason FROM app.findings WHERE check_run_id = %s", run_id) == [
-        "General liability expired on 2026-12-31."
-    ]
+    assert read(
+        admin,
+        "SELECT reason FROM app.findings WHERE check_run_id = %s AND outcome = 'issue'",
+        run_id,
+    ) == ["General liability expired on 2026-12-31."]
     assert extracted(admin, run_id)[EXPIRY] == date(2027, 6, 30)
     assert events(admin, run_id) == [
         *UNTIL_CONFIRMATION,
@@ -163,7 +166,7 @@ def test_unchanged_fields_are_confirmed_not_corrected(
     worker.run_next_job()
 
     assert run_status(admin, run_id) == "completed"
-    assert outcomes(admin, run_id) == ["pass"]
+    assert outcomes(admin, run_id) == ["pass"] * len(Rule)
     assert confirmations(admin, run_id) == ["Sam"]
     assert events(admin, run_id) == [
         *UNTIL_CONFIRMATION,
@@ -261,7 +264,7 @@ def test_a_worker_killed_after_confirmation_is_replaced(
     with process([*TEST_WORKER, worker_url]):
         wait_until(lambda: run_status(admin, run_id) == "completed")
 
-    assert outcomes(admin, run_id) == ["pass"]
+    assert outcomes(admin, run_id) == ["pass"] * len(Rule)
     assert confirmations(admin, run_id) == ["Sam"]
 
 

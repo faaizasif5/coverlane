@@ -43,7 +43,7 @@ Synthetic data, extraction with evidence, the rules engine, LLM-written email dr
 | Done | `feat/extraction-trial` | Synthetic PDFs, PDF reading, evidence checks, Groq adapter, a measured trial and a model decision |
 | Done | `feat/certificate-extraction` | Extraction in the workflow, files read from a local folder, `extracted_fields`, a pause until a person confirms the fields, recorded responses for CI. PDFs are read with time and memory limits, because a small file can expand enormously. |
 | Done | `feat/openrouter-trial` | Ten more synthetic certificates and a script that compares paid models with the current one. The trial could not finish without credits, so we stay with Groq (ADR 11). |
-| Planned | `feat/requirement-rules` | Requirements stored per organization, all eight rules. Removes the `needs_review` outcome, which confirmed fields make unnecessary (ADR 9). |
+| Done | `feat/requirement-rules` | Requirements stored per organization, all eight rules, company names compared (ADR 12). Removes the `needs_review` outcome, which confirmed fields make unnecessary (ADR 9). |
 | Planned | `feat/drafts-and-evals` | LLM-written drafts, about 30 PDFs with a held-out set, one eval command, changelog. Tries to reduce what a person must correct, starting with the limits listed in ADR 9. |
 
 The screen for confirming fields arrives in Phase 3. Until then, only tests can confirm them.
