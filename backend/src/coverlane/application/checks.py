@@ -8,6 +8,7 @@ from psycopg.rows import class_row
 from coverlane.application.audit import SYSTEM, record_event
 from coverlane.application.jobs import ClaimedJob, enqueue_job, require_lease
 from coverlane.application.pdf import PdfProblem
+from coverlane.application.requirements import RequirementsNotFoundError
 from coverlane.application.storage import FileProblem
 from coverlane.application.vendors import VendorNotFoundError
 
@@ -22,10 +23,6 @@ class CannotRetryError(Exception):
 
 class PreviousRunNotFoundError(Exception):
     """This vendor has no such run in this organization."""
-
-
-class RequirementsNotFoundError(Exception):
-    """This organization has no requirements to check a certificate against."""
 
 
 # Trying again cannot help, because the same file would be read.
@@ -96,6 +93,7 @@ class Check:
     created_at: datetime
     # The check whose certificate this one corrects.
     previous_run_id: UUID | None
+    requirement_set_id: UUID
 
     @property
     def can_retry(self) -> bool:
@@ -107,7 +105,7 @@ def get_check(connection: psycopg.Connection, organization_id: UUID, check_run_i
         check = cursor.execute(
             """
             SELECT run.id, certificate.vendor_id, run.status, run.failure_reason, run.as_of,
-                   run.created_at, run.previous_run_id
+                   run.created_at, run.previous_run_id, run.requirement_set_id
             FROM app.check_runs AS run
             JOIN app.certificates AS certificate
               ON certificate.organization_id = run.organization_id
@@ -129,7 +127,7 @@ def vendor_checks(
         return cursor.execute(
             """
             SELECT run.id, certificate.vendor_id, run.status, run.failure_reason, run.as_of,
-                   run.created_at, run.previous_run_id
+                   run.created_at, run.previous_run_id, run.requirement_set_id
             FROM app.check_runs AS run
             JOIN app.certificates AS certificate
               ON certificate.organization_id = run.organization_id
@@ -148,7 +146,7 @@ def latest_checks(connection: psycopg.Connection, organization_id: UUID) -> dict
             """
             SELECT DISTINCT ON (certificate.vendor_id)
                    run.id, certificate.vendor_id, run.status, run.failure_reason, run.as_of,
-                   run.created_at, run.previous_run_id
+                   run.created_at, run.previous_run_id, run.requirement_set_id
             FROM app.check_runs AS run
             JOIN app.certificates AS certificate
               ON certificate.organization_id = run.organization_id

@@ -6,7 +6,6 @@ export interface ActionResult {
 
 const EXPLANATIONS: Record<string, string> = {
   not_found: "This no longer exists.",
-  no_organization: "Your account has no organization.",
   no_requirements:
     "Your organization has no requirements to check a certificate against.",
   not_a_pdf: "This is not a PDF. Choose a certificate in PDF format.",
@@ -29,3 +28,5 @@ export function explain(problem: ApiProblem, invalidRequest?: string): string {
   }
   return "This did not work. Please try again in a moment.";
 }
+
+export const NAME_NEEDED = "Enter a company name of up to 200 characters.";

@@ -6,6 +6,7 @@ They differ from the real ones in three ways: their own database, recorded LLM r
 fixed date, because the policies on the sample certificates expire.
 """
 
+import os
 import sys
 from datetime import date
 from functools import partial
@@ -13,7 +14,7 @@ from threading import Event
 
 import psycopg
 import uvicorn
-from databases import create_database, drop_database, log_in_as, url_of
+from databases import ADMIN_URL, create_database, drop_database, log_in_as, url_of
 from pydantic import SecretStr
 from recorded import RecordedLlm
 
@@ -33,7 +34,7 @@ PORT = 8100
 
 
 def prepare() -> None:
-    create_database(DATABASE, samples=True)
+    create_database(DATABASE)
 
 
 def serve_api() -> None:
@@ -58,11 +59,13 @@ def work() -> None:
 
 
 def clean() -> None:
-    """Remove the files this database knows of, then the database."""
+    """Remove the files this database knows of, the database, and the account of the test."""
     with psycopg.connect(url_of(DATABASE)) as connection, _storage() as storage:
         for (path,) in connection.execute("SELECT storage_path FROM app.certificates").fetchall():
             storage.delete(path)
     drop_database(DATABASE)
+    with psycopg.connect(ADMIN_URL) as connection:
+        connection.execute("DELETE FROM auth.users WHERE email = %s", [os.environ["E2E_EMAIL"]])
 
 
 def _storage_settings() -> StorageSettings:

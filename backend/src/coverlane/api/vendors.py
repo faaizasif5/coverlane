@@ -82,6 +82,8 @@ class ChangesResponse(BaseModel):
 
     since_check_id: UUID
     since_as_of: date
+    # The two checks had different requirements, so not every change comes from the certificate.
+    requirements_changed: bool
     fixed: list[Rule]
     still_open: list[Rule]
     new: list[Rule]
@@ -164,6 +166,7 @@ def _check_in_history(item: CheckInHistory) -> CheckInHistoryResponse:
         changes = ChangesResponse(
             since_check_id=since.id,
             since_as_of=since.as_of,
+            requirements_changed=item.changes.requirements_changed,
             fixed=change.fixed,
             still_open=change.still_open,
             new=change.new,

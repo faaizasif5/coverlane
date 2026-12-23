@@ -36,7 +36,7 @@ async function Vendor({
 }: Pick<PageProps<"/vendors/[vendorId]">, "params">) {
   const { vendorId } = await params;
   const result = await loadVendor(vendorId);
-  if (result.status !== "ok") return <LoadProblem problem={result} />;
+  if (result.status !== "ok") return <LoadProblem />;
 
   const { name, contact_email, checks, latest_result } = result.data;
   return (

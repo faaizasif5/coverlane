@@ -5,12 +5,25 @@ import { expect, type Page, test } from "@playwright/test";
 const CERTIFICATES = path.join(import.meta.dirname, "../../backend/evals/data");
 // The recorded LLM replies are about this vendor.
 const VENDOR = "Northwind Example Roofing LLC";
+const COMPANY = "Sample General Contractors Inc.";
+const EMAIL = process.env.E2E_EMAIL ?? "";
 // General liability expired before this day on the first certificate, but not on the second.
 const COVERAGE_DATE = "2027-01-15";
 
-test("a certificate with an issue is corrected", async ({ page, context }) => {
-  await signIn(page);
+test("a new user has a certificate with an issue corrected", async ({
+  page,
+  context,
+}) => {
+  const firstLink = await openEmailedLink(page);
+  await page.getByLabel("Company name").fill(COMPANY);
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("No vendors yet")).toBeVisible();
+  // Trying again, as after a lost answer, leads on to the app.
+  await page.goto("/welcome");
+  await page.getByLabel("Company name").fill(COMPANY);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("No vendors yet")).toBeVisible();
+  await changeRequirements(page);
   await page.getByRole("link", { name: "Add vendor" }).click();
   await page.getByLabel("Company name").fill(VENDOR);
   await page.getByLabel("Contact email").fill("office@example.com");
@@ -109,13 +122,78 @@ test("a certificate with an issue is corrected", async ({ page, context }) => {
     VENDOR,
   );
   await expect(group(page, "Issues found")).toHaveCount(0);
+
+  // The same way in leads a returning user to their own vendors.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await openEmailedLink(page, firstLink);
+  await expect(page.getByRole("link", { name: VENDOR })).toBeVisible();
+
+  // A link works once.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto(firstLink);
+  await expect(page.getByText("expired or was already used")).toBeVisible();
 });
 
-async function signIn(page: Page) {
+test("a forged return link signs nobody in and leads nowhere else", async ({
+  page,
+}) => {
+  for (const query of [
+    "code=forged&next=https://example.com",
+    "next=https://example.com",
+    "error=access_denied&error_code=otp_expired",
+  ]) {
+    await page.goto(`/auth/callback?${query}`);
+    await expect(page).toHaveURL(/^http:\/\/localhost:3100\/sign-in\?reason=/);
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL(/\/sign-in$/);
+  }
+});
+
+/** Leaves them as they were, because the recorded replies depend on them. */
+async function changeRequirements(page: Page) {
+  const limit = page.getByLabel("Auto liability limit");
+  await page.getByRole("link", { name: "Settings" }).click();
+  await saveLimit("2000000");
+
+  await page.getByRole("link", { name: "Coverlane" }).click();
+  await expect(page.getByText("No vendors yet")).toBeVisible();
+  await page.goBack();
+  await expect(limit).toHaveValue("$2,000,000");
+
+  await saveLimit("1000000");
+  await page.getByRole("link", { name: "Coverlane" }).click();
+
+  async function saveLimit(dollars: string) {
+    await limit.fill(dollars);
+    await page.getByRole("button", { name: "Save requirements" }).click();
+    await expect(page.getByText("Saved. New checks")).toBeVisible();
+  }
+}
+
+/** Asks for a link and opens it, which is how people sign up and sign in. */
+async function openEmailedLink(page: Page, previous?: string) {
   await page.goto("/sign-in");
-  await page.getByLabel("Email").fill(process.env.E2E_EMAIL ?? "");
-  await page.getByLabel("Password").fill(process.env.E2E_PASSWORD ?? "");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByLabel("Email").fill(EMAIL);
+  await page.getByRole("button", { name: "Email me a link" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Check your email" }),
+  ).toBeVisible();
+  const link = await newestLink(page, previous);
+  await page.goto(link);
+  return link;
+}
+
+/** Reads the email in Mailpit, which catches everything local Supabase sends. */
+async function newestLink(page: Page, previous?: string): Promise<string> {
+  const url = `${process.env.E2E_MAIL_URL}/view/latest.txt?query=to:${EMAIL}`;
+  let link: string | undefined;
+  await expect(async () => {
+    const email = await (await page.request.get(url)).text();
+    link = /https?:\/\/[^\s)]+\/verify\?[^\s)]+/.exec(email)?.[0];
+    expect(link).toBeDefined();
+    expect(link).not.toBe(previous);
+  }).toPass();
+  return link ?? "";
 }
 
 async function upload(page: Page, certificate: string) {

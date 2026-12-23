@@ -10,9 +10,12 @@ _LINE_BREAK = re.compile(r"\r\n?")
 # Control characters could change the meaning of an email or a log line.
 _ONE_LINE = r"^[^\x00-\x1f\x7f]+$"
 
+# At least one letter or digit, because some characters that nobody can see count as text.
 Name = Annotated[
     str,
-    StringConstraints(strip_whitespace=True, min_length=1, max_length=200, pattern=_ONE_LINE),
+    StringConstraints(
+        strip_whitespace=True, max_length=200, pattern=r"^[^\x00-\x1f\x7f]*\w[^\x00-\x1f\x7f]*$"
+    ),
 ]
 # Exactly one address. Only sending an email could show that it exists.
 EmailAddress = Annotated[

@@ -14,14 +14,12 @@ SUPABASE_FOLDER = Path(__file__).parents[3] / "supabase"
 _SETUP_LOCK = 1
 
 
-def create_database(name: str, *, samples: bool = False) -> str:
+def create_database(name: str) -> str:
     """Create an empty database with every migration applied, and return its owner's URL.
 
     Replaces an earlier one with the same name.
     """
     files = [*sorted((SUPABASE_FOLDER / "migrations").glob("*.sql")), SUPABASE_FOLDER / "seed.sql"]
-    if samples:
-        files += [SUPABASE_FOLDER / "sample.sql", SUPABASE_FOLDER / "sample-requirements.sql"]
     url = url_of(name)
     with psycopg.connect(ADMIN_URL, autocommit=True) as server:
         # Migrations and the seed change roles, which every database on the server shares.

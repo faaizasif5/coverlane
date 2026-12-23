@@ -11,5 +11,5 @@ export function CheckProblem({ problem }: { problem: ApiProblem }) {
   ) {
     notFound();
   }
-  return <LoadProblem problem={problem} />;
+  return <LoadProblem />;
 }

@@ -28,6 +28,8 @@ class Result:
 class ChangesSince:
     check: Check
     changes: Changes
+    # If so, an issue can be gone without a better certificate.
+    requirements_changed: bool
 
 
 @dataclass(frozen=True)
@@ -92,7 +94,11 @@ def vendor_history(
         earlier = by_id[check.previous_run_id] if check.previous_run_id else None
         changes = None
         if found and earlier and earlier.id in findings:
-            changes = ChangesSince(earlier, changes_between(findings[earlier.id], found))
+            changes = ChangesSince(
+                earlier,
+                changes_between(findings[earlier.id], found),
+                requirements_changed=earlier.requirement_set_id != check.requirement_set_id,
+            )
         issues = (
             [finding for finding in found if finding.outcome is Outcome.ISSUE] if found else None
         )

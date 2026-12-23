@@ -21,7 +21,8 @@ interface Reply<Data> {
 }
 
 /**
- * Calls the API as the signed-in user, or shows the sign-in page if there is none.
+ * Calls the API as the signed-in user, or shows the sign-in page if there is none. Shows the
+ * welcome page to a user without an organization.
  * The name is only for the logs.
  */
 export async function callApi<Data>(
@@ -63,6 +64,8 @@ export async function callApi<Data>(
     console.warn("The API refused a session that Supabase Auth accepts");
     redirect("/sign-in?reason=refused");
   }
+  // A new user has to name their company before anything else works.
+  if (error?.code === "no_organization") redirect("/welcome");
   if (response.status < 500 && error?.code) {
     return { status: "refused", code: error.code };
   }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
 
 import { signOut } from "@/app/sign-in/actions";
@@ -16,6 +17,9 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
             <Suspense>
               <OrganizationName />
             </Suspense>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/settings">Settings</Link>
+            </Button>
             <form action={signOut}>
               <Button type="submit" variant="outline" size="sm">
                 Sign out

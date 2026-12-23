@@ -204,6 +204,7 @@ def test_history_shows_issues_and_what_a_corrected_certificate_changed(
     assert second["changes"] == {
         "since_check_id": str(first),
         "since_as_of": EXPIRED.isoformat(),
+        "requirements_changed": False,
         "fixed": ["general_liability_in_force"],
         "still_open": ["insured_name"],
         "new": ["auto_liability"],
@@ -213,6 +214,35 @@ def test_history_shows_issues_and_what_a_corrected_certificate_changed(
         "insured_name",
     ]
     assert earliest["changes"] is None
+
+
+def test_a_comparison_says_if_the_requirements_changed(
+    admin: psycopg.Connection, client: TestClient, headers: dict[str, str], tenant: Tenant
+) -> None:
+    """An issue can disappear because a limit was lowered, not because the vendor fixed it."""
+    first = add_check(admin, tenant, Rule.AUTO_LIABILITY)
+    lower = {
+        "general_liability_each_occurrence": 1_000_000,
+        "general_liability_aggregate": 2_000_000,
+        "auto_liability": 500_000,
+        "additional_insured": True,
+        "based_on_version": 1,
+    }
+    assert client.put("/requirements", json=lower, headers=headers).status_code == 200
+    second = add_check(admin, tenant, follows=first)
+    admin.execute(
+        """
+        UPDATE app.check_runs SET requirement_set_id =
+          (SELECT id FROM app.requirement_sets WHERE organization_id = %s AND version = 2)
+        WHERE id = %s
+        """,
+        [tenant.organization_id, second],
+    )
+
+    latest, _ = history(client, headers, tenant)
+
+    assert latest["changes"]["fixed"] == ["auto_liability"]
+    assert latest["changes"]["requirements_changed"] is True
 
 
 def test_a_check_without_issues_has_an_empty_list(

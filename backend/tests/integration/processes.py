@@ -41,7 +41,8 @@ def kill_worker_after(saves: int, worker_url: str) -> None:
 
 
 def wait_until(condition: Callable[[], bool]) -> None:
-    deadline = time.monotonic() + 20
+    # A real worker needs about 10 seconds alone, and longer when other tests run beside it.
+    deadline = time.monotonic() + 60
     while not condition():
         assert time.monotonic() < deadline, "timed out"
         time.sleep(0.05)
