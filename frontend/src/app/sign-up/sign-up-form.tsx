@@ -18,8 +18,8 @@ export function SignUpForm() {
       <div role="status" className="space-y-2">
         <h2 className="font-medium">Check your email</h2>
         <p className="text-sm break-words text-muted-foreground">
-          Open the link we sent to {state.email} in this browser. If nothing
-          arrives, you may already have an account.
+          If {state.email} has no account yet, we sent it a link. Open it in
+          this browser to continue.
         </p>
       </div>
     );
