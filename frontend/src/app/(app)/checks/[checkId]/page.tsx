@@ -112,7 +112,9 @@ function Work({ review }: { review: Review }) {
         (status === "awaiting_approval" ? (
           <EmailForm key={email.id} checkId={id} email={email} />
         ) : (
-          email.decision && <DecidedEmail email={email} />
+          email.decision && (
+            <DecidedEmail email={email} hasFailed={status === "failed"} />
+          )
         ))}
       {review.confirmed_at && <ConfirmedFields fields={fields} />}
     </>

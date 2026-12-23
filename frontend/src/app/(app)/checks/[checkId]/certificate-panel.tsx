@@ -5,11 +5,17 @@ import dynamic from "next/dynamic";
 import { Loading } from "@/components/notice";
 import { Button } from "@/components/ui/button";
 
+import { CertificateUnavailable } from "./certificate-unavailable";
+
 // PDF.js works only in a browser. It is large, so only this screen loads it.
-const CertificatePages = dynamic(() => import("./certificate-pages"), {
-  ssr: false,
-  loading: () => <Loading />,
-});
+const CertificatePages = dynamic(
+  () =>
+    // The fields must still work if it cannot be loaded, or if the browser is too old for it.
+    import("./certificate-pages").catch(() => ({
+      default: CertificateUnavailable,
+    })),
+  { ssr: false, loading: () => <Loading /> },
+);
 
 export function CertificatePanel({ checkId }: { checkId: string }) {
   const url = `/checks/${checkId}/certificate`;

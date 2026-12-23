@@ -1,7 +1,13 @@
 import { LocalTime } from "@/components/local-time";
 import type { Email } from "@/lib/api/checks";
 
-export function DecidedEmail({ email }: { email: Email }) {
+export function DecidedEmail({
+  email,
+  hasFailed,
+}: {
+  email: Email;
+  hasFailed: boolean;
+}) {
   return (
     <section
       aria-labelledby="email"
@@ -9,7 +15,7 @@ export function DecidedEmail({ email }: { email: Email }) {
     >
       <div>
         <h2 id="email" className="font-medium">
-          {title(email)}
+          {title(email, hasFailed)}
         </h2>
         {email.sent_at ? (
           <LocalTime label="Sent" value={email.sent_at} />
@@ -40,9 +46,11 @@ export function DecidedEmail({ email }: { email: Email }) {
   );
 }
 
-function title(email: Email): string {
+function title(email: Email, hasFailed: boolean): string {
   if (email.decision === "rejected") return "Email rejected, not sent";
-  return email.sent_at
-    ? "Email sent to the test inbox"
+  if (email.sent_at) return "Email sent to the test inbox";
+  // A failed check can still have sent it (ADR 5).
+  return hasFailed
+    ? "Email approved, but we could not confirm that it was sent"
     : "Email approved, not sent yet";
 }
