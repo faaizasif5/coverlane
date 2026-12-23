@@ -11,7 +11,6 @@ from coverlane.domain.rules import (
     Requirements,
     Rule,
     check_certificate,
-    general_liability_in_force,
 )
 
 EFFECTIVE = date(2026, 7, 1)
@@ -242,7 +241,3 @@ def test_a_missing_limit_fails_even_if_the_minimum_is_zero() -> None:
     finding = check(Rule.GENERAL_LIABILITY_AGGREGATE, missing, expected=expected)
 
     assert finding.outcome is Outcome.ISSUE
-
-
-def test_the_first_rule_can_run_alone() -> None:
-    assert general_liability_in_force(COMPLETE, IN_FORCE).outcome is Outcome.PASS

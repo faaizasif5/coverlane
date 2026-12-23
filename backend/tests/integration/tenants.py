@@ -26,7 +26,7 @@ def create_tenant(admin: psycopg.Connection, name: str) -> Tenant:
     vendor_id = insert(
         """
         INSERT INTO app.vendors (organization_id, name, contact_email)
-        VALUES (%s, 'Example Roofing', 'office@example.com') RETURNING id
+        VALUES (%s, 'Northwind Example Roofing LLC', 'office@example.com') RETURNING id
         """,
         organization_id,
     )

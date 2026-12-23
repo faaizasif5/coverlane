@@ -40,6 +40,7 @@ from tenants import Tenant
 from coverlane.application.approvals import Decision, decide
 from coverlane.application.email import OutgoingEmail
 from coverlane.application.jobs import ClaimedJob, LeaseLostError, claim_job
+from coverlane.domain.rules import Rule
 from coverlane.infrastructure.checkpoints import create_checkpointer
 from coverlane.infrastructure.database import create_pool, organization_transaction
 from coverlane.infrastructure.fake_inbox import FakeInbox
@@ -95,7 +96,7 @@ def test_a_certificate_without_issues_finishes_without_a_person(
     Worker(worker_pool, run_check).run_next_job()
 
     assert run_status(admin, run_id) == "completed"
-    assert outcomes(admin, run_id) == ["pass"]
+    assert outcomes(admin, run_id) == ["pass"] * len(Rule)
     assert drafts(admin, run_id) == []
     assert events(admin, run_id) == ["certificate_evaluated", "check_completed"]
 
@@ -196,7 +197,8 @@ def test_a_worker_killed_before_approval_is_replaced(
     with process([*TEST_WORKER, worker_url]):
         wait_until(lambda: run_status(admin, run_id) == "awaiting_approval")
 
-    assert len(outcomes(admin, run_id)) == len(drafts(admin, run_id)) == 1
+    assert len(outcomes(admin, run_id)) == len(Rule)
+    assert len(drafts(admin, run_id)) == 1
     assert events(admin, run_id) == UNTIL_PAUSED
 
 
@@ -410,7 +412,8 @@ def test_a_stale_worker_that_saves_progress_late_only_repeats_work(
     worker.run_next_job()
 
     assert run_status(admin, run_id) == "completed"
-    assert len(outcomes(admin, run_id)) == len(drafts(admin, run_id)) == 1
+    assert len(outcomes(admin, run_id)) == len(Rule)
+    assert len(drafts(admin, run_id)) == 1
     assert events(admin, run_id) == [*UNTIL_PAUSED, *AFTER_APPROVAL]
 
 

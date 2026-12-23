@@ -83,7 +83,7 @@ def check_certificate(fields: Fields, expected: Expected, as_of: date) -> list[F
     """Apply every rule, in order."""
     requirements = expected.requirements
     return [
-        general_liability_in_force(fields, as_of),
+        _in_force(Rule.GENERAL_LIABILITY_IN_FORCE, _GENERAL_LIABILITY, fields, as_of),
         _limit(
             Rule.GENERAL_LIABILITY_EACH_OCCURRENCE,
             "General liability per occurrence",
@@ -116,10 +116,6 @@ def check_certificate(fields: Fields, expected: Expected, as_of: date) -> list[F
         ),
         _additional_insured(fields, is_required=requirements.additional_insured),
     ]
-
-
-def general_liability_in_force(fields: Fields, as_of: date) -> Finding:
-    return _in_force(Rule.GENERAL_LIABILITY_IN_FORCE, _GENERAL_LIABILITY, fields, as_of)
 
 
 def _in_force(rule: Rule, policy: _Policy, fields: Fields, as_of: date) -> Finding:

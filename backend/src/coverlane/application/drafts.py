@@ -2,6 +2,7 @@ import psycopg
 
 from coverlane.application.audit import SYSTEM, record_event
 from coverlane.application.jobs import ClaimedJob, require_lease
+from coverlane.domain.rules import Rule
 
 _SUBJECT = "Your insurance certificate needs an update"
 # Fixed wording until an LLM writes the draft.
@@ -22,9 +23,9 @@ def draft_email(connection: psycopg.Connection, job: ClaimedJob) -> None:
         """
         SELECT reason FROM app.findings
         WHERE organization_id = %s AND check_run_id = %s AND outcome = 'issue'
-        ORDER BY rule
+        ORDER BY array_position(%s::text[], rule)
         """,
-        [job.organization_id, job.check_run_id],
+        [job.organization_id, job.check_run_id, list(Rule)],
     ).fetchall()
     saved = connection.execute(
         """
