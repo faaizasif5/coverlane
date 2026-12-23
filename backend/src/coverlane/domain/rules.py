@@ -120,7 +120,7 @@ def check_certificate(fields: Fields, expected: Expected, as_of: date) -> list[F
 
 def _in_force(rule: Rule, policy: _Policy, fields: Fields, as_of: date) -> Finding:
     problem = _date_problem(policy, fields, as_of)
-    passed = f"{policy.label.capitalize()} is in force until {fields[policy.dates[1]]}."
+    passed = f"The certificate shows {policy.label} in force until {fields[policy.dates[1]]}."
     return _finding(rule, problem, passed, policy.dates)
 
 
@@ -129,7 +129,10 @@ def _auto_liability(fields: Fields, minimum: int, as_of: date) -> Finding:
     problems = [_date_problem(policy, fields, as_of)]
     if policy.is_listed(fields):
         problems.append(_limit_problem("Auto liability", fields[limit], minimum))
-    passed = f"Auto liability is in force until {fields[policy.dates[1]]} and meets the minimum."
+    passed = (
+        f"The certificate shows auto liability in force until {fields[policy.dates[1]]}, "
+        f"with a limit that meets the ${minimum:,} minimum."
+    )
     problem = " ".join(problem for problem in problems if problem)
     return _finding(Rule.AUTO_LIABILITY, problem, passed, (*policy.dates, limit))
 
@@ -158,7 +161,7 @@ def _additional_insured(fields: Fields, *, is_required: bool) -> Finding:
     elif is_required and not answer:
         problem = "The certificate says the holder is not an additional insured."
     passed = (
-        "The holder is an additional insured."
+        "The certificate says the holder is an additional insured."
         if answer
         else "The holder does not have to be an additional insured."
     )

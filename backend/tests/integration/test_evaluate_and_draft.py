@@ -94,6 +94,52 @@ def test_each_finding_names_the_fields_it_used(
     ]
 
 
+def test_a_check_uses_the_requirements_stored_for_it(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, tenant: Tenant
+) -> None:
+    run_id = add_queued_run(admin, tenant, IN_FORCE)
+    # Every value differs from the others and from the defaults, so none can be mixed up.
+    admin.execute(
+        """
+        WITH stored AS (
+          INSERT INTO app.requirement_sets
+            (organization_id, version, general_liability_each_occurrence,
+             general_liability_aggregate, auto_liability, additional_insured)
+          VALUES (%s, 2, 3000000, 4000000, 5000000, false) RETURNING id
+        )
+        UPDATE app.check_runs SET requirement_set_id = stored.id FROM stored
+        WHERE check_runs.id = %s
+        """,
+        [tenant.organization_id, run_id],
+    )
+    admin.execute(
+        """
+        UPDATE app.field_confirmations
+        SET field_values = field_values || '{"additional_insured": "no"}'
+        WHERE check_run_id = %s
+        """,
+        [run_id],
+    )
+    job = claim(worker_pool)
+
+    with organization_transaction(worker_pool, job.organization_id) as connection:
+        evaluate_certificate(connection, job)
+
+    issues = admin.execute(
+        "SELECT rule, reason FROM app.findings WHERE check_run_id = %s AND outcome = 'issue'",
+        [run_id],
+    ).fetchall()
+    assert dict(issues) == {
+        "general_liability_each_occurrence": (
+            "General liability per occurrence is $1,000,000, below the $3,000,000 minimum."
+        ),
+        "general_liability_aggregate": (
+            "General liability aggregate is $2,000,000, below the $4,000,000 minimum."
+        ),
+        "auto_liability": "Auto liability is $1,000,000, below the $5,000,000 minimum.",
+    }
+
+
 def test_new_requirements_do_not_change_a_check_that_has_started(
     admin: psycopg.Connection, worker_pool: ConnectionPool, tenant: Tenant
 ) -> None:

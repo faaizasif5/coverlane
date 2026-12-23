@@ -16,6 +16,11 @@ from coverlane.domain.names import is_same_company
         ("Smith&Sons", "Smith and Sons"),
         ("O'Example Roofing", "O\N{RIGHT SINGLE QUOTATION MARK}Example Roofing"),
         ("Tri-State Example", "Tri State Example"),
+        ("Example Roofing Co.LLC", "Example Roofing Company, L.L.C."),
+        ("Example Roofing Co. of Texas", "Example Roofing Company of Texas"),
+        ("Co-op Builders", "Coop Builders"),
+        ("Co\N{HYPHEN}op Builders", "Coop Builders"),
+        ("A+ Roofing", "A Plus Roofing"),
         ("CAFÉ EXAMPLE", "Cafe\N{COMBINING ACUTE ACCENT} Example"),
     ],
 )
@@ -33,6 +38,8 @@ def test_the_same_name_written_differently_matches(one: str, other: str) -> None
         ("Example Roofing 1", "Example Roofing 2"),
         ("Example Roofing LLC", "Example Roofing LLC dba Other Name"),
         ("Example Roofing", "Exampel Roofing"),
+        ("A+ Roofing LLC", "A Roofing LLC"),
+        ("C.O. Example Roofing", "Company Example Roofing"),
         # Nothing is left to compare.
         ("---", "..."),
     ],

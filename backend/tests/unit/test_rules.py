@@ -177,6 +177,23 @@ def test_an_umbrella_does_not_count_toward_another_limit() -> None:
     )
 
 
+def test_a_pass_reports_what_the_certificate_says_not_that_a_vendor_is_covered() -> None:
+    reasons = {
+        finding.rule: finding.reason for finding in check_certificate(COMPLETE, EXPECTED, IN_FORCE)
+    }
+
+    assert reasons[Rule.ADDITIONAL_INSURED] == (
+        "The certificate says the holder is an additional insured."
+    )
+    assert reasons[Rule.GENERAL_LIABILITY_IN_FORCE] == (
+        "The certificate shows general liability in force until 2027-06-30."
+    )
+    assert reasons[Rule.AUTO_LIABILITY] == (
+        "The certificate shows auto liability in force until 2027-06-30, "
+        "with a limit that meets the $750,000 minimum."
+    )
+
+
 def test_auto_liability_reports_every_problem() -> None:
     finding = check(
         Rule.AUTO_LIABILITY, {FieldName.AUTO_LIABILITY_LIMIT: 500_000}, as_of=date(2027, 7, 1)

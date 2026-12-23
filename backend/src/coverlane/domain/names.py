@@ -9,9 +9,9 @@ _LONG_FORMS = {
     "corp": "corporation",
     "ltd": "limited",
 }
-# Dropped without splitting a word, so L.L.C. equals LLC.
-_INSIDE_WORDS = re.compile(r"[.'\N{RIGHT SINGLE QUOTATION MARK}]")
-_BETWEEN_WORDS = re.compile(r"[\W_]+")
+# A whole word, but not the start of a hyphenated one such as Co-op.
+_SHORT_FORM = re.compile(r"(?<!\w)(?:inc|co|corp|ltd)(?![\w\-\N{HYPHEN}])")
+_PUNCTUATION_AND_SPACES = re.compile(r"[\W_]+")
 
 
 def is_same_company(one: str, other: str) -> bool:
@@ -21,6 +21,8 @@ def is_same_company(one: str, other: str) -> bool:
 
 
 def _tidy(name: str) -> str:
-    text = unicodedata.normalize("NFKC", name).casefold().replace("&", " and ")
-    words = _BETWEEN_WORDS.split(_INSIDE_WORDS.sub("", text))
-    return "".join(_LONG_FORMS.get(word, word) for word in words)
+    text = unicodedata.normalize("NFKC", name).casefold()
+    # These two are part of a name: A+ Roofing is not A Roofing.
+    text = text.replace("&", " and ").replace("+", " plus ")
+    text = _SHORT_FORM.sub(lambda match: _LONG_FORMS[match[0]], text)
+    return _PUNCTUATION_AND_SPACES.sub("", text)

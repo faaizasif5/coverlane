@@ -9,7 +9,7 @@ The rules compare a certificate with an organization's minimum limits and with t
 ## Decision
 
 - **Requirements are versioned rows that never change.** A check records the newest version when it starts, just as it records `as_of`. It uses that version to the end.
-- **Two names match if they are the same after tidying.** Capitals, punctuation and spacing are ignored. "Inc", "Co", "Corp" and "Ltd" equal their long forms, and "&" equals "and".
+- **Two names match if they are the same after tidying.** Capitals, punctuation and spacing are ignored. "Inc", "Co", "Corp" and "Ltd" equal their long forms, "&" equals "and", and "+" equals "plus", because "A+ Roofing" is not "A Roofing".
 - **A missing or different legal form does not match.** "Example Roofing" and "Example Roofing LLC" can be different companies.
 - **An umbrella policy never counts toward another limit.** A certificate does not show whether it covers the gap.
 
