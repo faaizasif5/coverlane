@@ -3,17 +3,18 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { CheckStatus } from "@/components/check-status";
+import { LocalTime } from "@/components/local-time";
 import { Loading, LoadProblem } from "@/components/notice";
+import { RefreshWhileChecking } from "@/components/refresh-while-checking";
+import { RetryButton } from "@/components/retry-button";
 import { Button } from "@/components/ui/button";
 import type { Check } from "@/lib/api/vendors";
 import { brand } from "@/lib/brand";
+import { formatDate } from "@/lib/dates";
 import { explainFailure } from "@/lib/failure-reasons";
 
 import { loadVendor } from "./load-vendor";
-import { RefreshWhileChecking } from "./refresh-while-checking";
-import { RetryButton } from "./retry-button";
 import { UploadForm } from "./upload-form";
-import { UploadTime } from "./upload-time";
 
 export const metadata: Metadata = { title: `Vendor | ${brand.name}` };
 
@@ -83,8 +84,13 @@ function Checks({ checks }: { checks: Check[] }) {
             <li key={check.id} className="space-y-2 px-5 py-4">
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
                 <div>
-                  <p>Coverage on {formatDate(check.as_of)}</p>
-                  <UploadTime value={check.created_at} />
+                  <Link
+                    href={`/checks/${check.id}`}
+                    className="text-primary underline-offset-4 hover:underline"
+                  >
+                    Coverage on {formatDate(check.as_of)}
+                  </Link>
+                  <LocalTime label="Uploaded" value={check.created_at} />
                 </div>
                 {/* Announces the newest check's progress to screen readers. */}
                 <div role={index === 0 ? "status" : undefined}>
@@ -107,12 +113,4 @@ function Failure({ check }: { check: Check }) {
       {check.can_retry && <RetryButton checkId={check.id} />}
     </div>
   );
-}
-
-function formatDate(date: string): string {
-  // A date without a time is read as UTC, so it must be shown in UTC too.
-  return new Date(date).toLocaleDateString("en-US", {
-    dateStyle: "medium",
-    timeZone: "UTC",
-  });
 }

@@ -7,9 +7,10 @@ import { getOrganization } from "@/lib/api/organization";
 
 export default function SignedInLayout({ children }: { children: ReactNode }) {
   return (
-    <>
+    // A page can ask for more room, for example to show a document next to its fields.
+    <div className="[--page-width:64rem] has-data-wide:[--page-width:80rem]">
       <header className="border-b bg-card">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-6 py-3">
+        <div className="mx-auto flex max-w-(--page-width) flex-wrap items-center justify-between gap-x-6 gap-y-2 px-6 py-3">
           <BrandLink href="/dashboard" />
           <div className="flex min-w-0 items-center gap-4">
             <Suspense>
@@ -23,8 +24,10 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-6 py-10">{children}</main>
-    </>
+      <main className="mx-auto max-w-(--page-width) px-6 py-10">
+        {children}
+      </main>
+    </div>
   );
 }
 

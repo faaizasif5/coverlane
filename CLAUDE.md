@@ -62,6 +62,7 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - `supabase db start` applies migrations only to a new database. A change to `supabase/config.jsonc` needs `pnpm exec supabase stop` first. `pnpm dev` also runs `supabase db push --include-seed` for existing ones. That runs new seed files but never changed ones, so add a file instead of editing one.
 - Backend tests build their own `coverlane_test` database from the migrations, so a running worker cannot take their jobs. Two runs at once clash unless one sets a different `TEST_DATABASE`.
 - Ruff runs with `--no-cache` in `pnpm check`. Its cache keeps an old import order for a test written before the module it imports, and CI then fails.
+- `pdfjs-dist` must be exactly the version that `react-pdf` depends on, or the certificate does not load. Update both together.
 - Starlette's test client uses `httpx2`, not `httpx`.
 - The shadcn CLI fails under pnpm (seen with 4.24). Copy component source from its registry: `https://ui.shadcn.com/r/styles/new-york-v4/<name>.json`.
 - Git hooks block commits and pushes to `main` and `dev`. Do not bypass them with `--no-verify`.

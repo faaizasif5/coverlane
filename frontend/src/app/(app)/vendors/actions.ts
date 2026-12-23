@@ -3,22 +3,17 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
-import type { ApiProblem } from "@/lib/api/client";
 import {
   addVendor,
-  retryCheck,
   updateVendor,
   uploadCertificate,
   type VendorDetails,
 } from "@/lib/api/vendors";
+import { type ActionResult, explain } from "@/lib/explain-problem";
 
 export interface VendorFormState {
   // Shown again after a failed attempt, so nothing must be retyped.
   details: VendorDetails;
-  error?: string;
-}
-
-export interface ActionResult {
   error?: string;
 }
 
@@ -28,7 +23,8 @@ export async function saveNewVendor(
 ): Promise<VendorFormState> {
   const details = readDetails(form);
   const result = await addVendor(details);
-  if (result.status !== "ok") return { details, error: explain(result) };
+  if (result.status !== "ok")
+    return { details, error: explain(result, DETAILS_NEEDED) };
   redirect(`/vendors/${result.data.id}`);
 }
 
@@ -39,7 +35,8 @@ export async function saveVendor(
 ): Promise<VendorFormState> {
   const details = readDetails(form);
   const result = await updateVendor(vendorId, details);
-  if (result.status !== "ok") return { details, error: explain(result) };
+  if (result.status !== "ok")
+    return { details, error: explain(result, DETAILS_NEEDED) };
   redirect(`/vendors/${vendorId}`);
 }
 
@@ -53,22 +50,10 @@ export async function upload(
   const asOf = String(form.get("as_of") ?? "");
   const result = await uploadCertificate(vendorId, asOf, file);
   if (result.status !== "ok") {
-    return {
-      error:
-        result.status === "refused" && result.code === "invalid_request"
-          ? "Enter a valid date."
-          : explain(result),
-    };
+    return { error: explain(result, "Enter a valid date.") };
   }
   refresh();
   return {};
-}
-
-export async function retry(checkId: string): Promise<ActionResult> {
-  const result = await retryCheck(checkId);
-  // Someone else may have tried again already, so show the current state either way.
-  refresh();
-  return result.status === "ok" ? {} : { error: explain(result) };
 }
 
 function readDetails(form: FormData): VendorDetails {
@@ -78,21 +63,5 @@ function readDetails(form: FormData): VendorDetails {
   };
 }
 
-const EXPLANATIONS: Record<string, string> = {
-  invalid_request:
-    "Enter a name of up to 200 characters and one email address, such as office@example.com.",
-  not_found: "This no longer exists.",
-  no_organization: "Your account has no organization.",
-  no_requirements:
-    "Your organization has no requirements to check a certificate against.",
-  not_a_pdf: "This is not a PDF. Choose a certificate in PDF format.",
-  file_too_large: "The file is larger than 4 MB.",
-  cannot_retry: "This check cannot be tried again.",
-};
-
-function explain(problem: ApiProblem): string {
-  return (
-    (problem.status === "refused" && EXPLANATIONS[problem.code]) ||
-    "This did not work. Please try again in a moment."
-  );
-}
+const DETAILS_NEEDED =
+  "Enter a name of up to 200 characters and one email address, such as office@example.com.";

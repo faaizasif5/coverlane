@@ -6,9 +6,10 @@ import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { ActionResult } from "@/lib/explain-problem";
 import { useHydrated } from "@/lib/use-hydrated";
 
-import { type ActionResult, upload } from "../actions";
+import { upload } from "../actions";
 
 // The API has the same limit. Checked here too, because our web server refuses to pass on a
 // larger request at all.

@@ -2,14 +2,14 @@
 
 import { useHydrated } from "@/lib/use-hydrated";
 
-/** Shows when a certificate was uploaded, in the user's own time zone. */
-export function UploadTime({ value }: { value: string }) {
+/** Shows when something happened, in the user's own time zone. */
+export function LocalTime({ label, value }: { label: string; value: string }) {
   const hydrated = useHydrated();
   return (
     <p className="min-h-5 text-sm text-muted-foreground">
       {hydrated && (
         <>
-          Uploaded{" "}
+          {label}{" "}
           <time dateTime={value}>
             {new Date(value).toLocaleString("en-US", {
               dateStyle: "medium",
