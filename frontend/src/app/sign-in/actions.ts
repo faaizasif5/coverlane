@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { callbackUrl, isGoogleEnabled } from "@/lib/sign-up-options";
 import { AuthUnavailableError } from "@/lib/supabase/client";
 import { createServerAuthClient } from "@/lib/supabase/server";
 
@@ -46,6 +47,22 @@ function messageFor(code: string | undefined): string {
       console.warn("Sign-in failed", code ?? "no error code");
       return "Signing in is not possible right now. Please try again in a moment.";
   }
+}
+
+export async function signInWithGoogle() {
+  if (!isGoogleEnabled()) redirect("/sign-in");
+
+  const { auth } = await createServerAuthClient();
+  // Only makes an address and a cookie. The browser visits Supabase, which sends it to Google.
+  const { data, error } = await auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: callbackUrl() },
+  });
+  if (error) {
+    console.warn("Google sign-in failed", error.code ?? "no error code");
+    redirect("/sign-in?reason=not_finished");
+  }
+  redirect(data.url);
 }
 
 export async function signOut() {

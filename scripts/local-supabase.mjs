@@ -2,11 +2,11 @@
 import { spawnSync } from "node:child_process";
 import { parseEnv } from "node:util";
 
-// Everything that `supabase start` offers except Postgres, Auth, Storage and the gateway in front of them.
+// Everything that `supabase start` offers except Postgres, Auth, Storage, the gateway in front of
+// them, and Mailpit, which catches every email that Auth sends.
 const UNUSED_SERVICES = [
   "realtime",
   "imgproxy",
-  "mailpit",
   "postgrest",
   "postgres-meta",
   "studio",
@@ -15,6 +15,9 @@ const UNUSED_SERVICES = [
   "vector",
   "supavisor",
 ];
+
+/** Where Mailpit shows the emails that Auth sends on this computer. */
+export const MAIL_URL = "http://127.0.0.1:54324";
 
 function requireTool(name, helpUrl) {
   if (spawnSync(name, ["--version"], { stdio: "ignore" }).error) {
@@ -47,8 +50,8 @@ export function readLocalSupabase() {
 
 async function areServicesRunning(url) {
   try {
-    const paths = ["auth/v1/health", "storage/v1/status"];
-    const replies = await Promise.all(paths.map((path) => fetch(`${url}/${path}`)));
+    const urls = [`${url}/auth/v1/health`, `${url}/storage/v1/status`, `${MAIL_URL}/livez`];
+    const replies = await Promise.all(urls.map((address) => fetch(address)));
     return replies.every(({ ok }) => ok);
   } catch {
     return false;
