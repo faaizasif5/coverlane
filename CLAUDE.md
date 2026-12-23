@@ -13,6 +13,7 @@ Checks subcontractors' insurance certificates and drafts follow-up emails for a 
 | `pnpm dev` | Start Postgres, apply migrations, and run the API, worker and web app. Needs Docker. |
 | `pnpm check` | Every check CI runs except secret scanning and API type drift. Needs Postgres running. |
 | `pnpm api:types` | Regenerate the web app's API types. Run after any API change and commit the result. |
+| `pnpm eval` | Measure extraction per field and email drafts with live Groq calls. Never tune anything on the held-out results. |
 | `pnpm exec supabase db start` | Start only Postgres |
 | `cd backend && uv run pytest tests/unit` | Fast backend tests, no Postgres |
 
