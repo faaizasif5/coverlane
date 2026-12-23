@@ -1,4 +1,4 @@
-"""Draws synthetic certificates in three layouts of our own, and records where each value went."""
+"""Draws synthetic certificates in five layouts of our own, and records where each value went."""
 
 # reportlab leaves some of its own types incomplete.
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false
@@ -228,7 +228,98 @@ def two_pages(page: Page, certificate: Certificate) -> None:
     page.write(40, 160, holder, {"certificate_holder": certificate.holder})
 
 
-LAYOUTS: dict[str, Layout] = {"table": table, "cards": cards, "two_pages": two_pages}
+def grid(page: Page, certificate: Certificate) -> None:
+    """One column per policy, so every line holds a value of each policy."""
+    titles = {
+        "general_liability": "GL",
+        "auto_liability": "AUTO",
+        "workers_compensation": "WC / EL",
+        "umbrella": "UMB",
+    }
+    page.write(40, 50, "COVERAGE GRID")
+    page.write(40, 74, "Insd")
+    page.write(110, 74, certificate.insured, {"insured_name": certificate.insured})
+    page.write(40, 88, "Cert holder")
+    page.write(110, 88, certificate.holder, {"certificate_holder": certificate.holder})
+    rows = ["Line", "Carrier", "Pol #", "Eff", "Exp", "Occ / CSL", "Gen agg"]
+    for index, label in enumerate(rows):
+        page.write(40, 120 + 16 * index, label)
+
+    for index, (name, policy) in enumerate(certificate.policies()):
+        effective, expires = f"{policy.effective:%m/%d/%Y}", f"{policy.expires:%m/%d/%Y}"
+        cells = [
+            (titles[name], None),
+            (policy.insurer, f"{name}_insurer"),
+            (policy.number, f"{name}_policy_number"),
+            (effective, f"{name}_effective_date"),
+            (expires, f"{name}_expiry_date"),
+            ("Stat" if policy.limit is None else f"{policy.limit:,}", _limit_field(name)),
+            (
+                "-" if policy.aggregate is None else f"{policy.aggregate:,}",
+                f"{name}_aggregate_limit",
+            ),
+        ]
+        for row, (text, field_name) in enumerate(cells):
+            is_value = field_name is not None and text not in ("Stat", "-")
+            values = {field_name: text} if field_name and is_value else None
+            page.write(110 + 122 * index, 120 + 16 * row, text, values)
+
+    _write_flags(page, certificate, 250, "Addl insd: {}", "Subr wvd: {}", ("Y", "N"))
+    for index, remark in enumerate(certificate.remarks):
+        page.write(40, 280 + 14 * index, remark)
+
+
+def prose(page: Page, certificate: Certificate) -> None:
+    """A letter that states every value in a sentence.
+
+    No name or number comes before a comma or period, because the checks would keep it.
+    """
+    titles = {
+        "general_liability": "general liability",
+        "auto_liability": "automobile liability",
+        "workers_compensation": "workers compensation",
+        "umbrella": "umbrella liability",
+    }
+    page.write(40, 60, f"To {certificate.holder}", {"certificate_holder": certificate.holder})
+    text = f"We confirm that {certificate.insured} holds the insurance described in this letter."
+    page.write(40, 84, text, {"insured_name": certificate.insured})
+
+    top = 112
+    for name, policy in certificate.policies():
+        text = f"Policy {policy.number} from {policy.insurer} provides {titles[name]}."
+        page.write(
+            40,
+            top,
+            text,
+            {f"{name}_insurer": policy.insurer, f"{name}_policy_number": policy.number},
+        )
+        effective, expires = _full_date(policy.effective), _full_date(policy.expires)
+        dates = {f"{name}_effective_date": effective, f"{name}_expiry_date": expires}
+        page.write(40, top + 14, f"It started on {effective} and ends on {expires}.", dates)
+        if policy.limit is not None:
+            limit = f"${policy.limit:,}"
+            text, limits = f"It pays up to {limit} for each occurrence", {_limit_field(name): limit}
+            if policy.aggregate is not None:
+                aggregate = f"${policy.aggregate:,}"
+                text += f" and {aggregate} in total"
+                limits[f"{name}_aggregate_limit"] = aggregate
+            page.write(40, top + 28, f"{text}.", limits)
+        top += 56
+
+    _write_flags(
+        page, certificate, top + 10, "Holder is an additional insured: {}", "Subrogation waived: {}"
+    )
+    for index, remark in enumerate(certificate.remarks):
+        page.write(40, top + 40 + 14 * index, remark)
+
+
+LAYOUTS: dict[str, Layout] = {
+    "table": table,
+    "cards": cards,
+    "two_pages": two_pages,
+    "grid": grid,
+    "prose": prose,
+}
 
 
 def _limit_field(policy_name: str) -> str:
@@ -241,8 +332,17 @@ def _long_date(day: date) -> str:
     return f"{day:%b} {day.day}, {day.year}"
 
 
+def _full_date(day: date) -> str:
+    return f"{day:%B} {day.day}, {day.year}"
+
+
 def _write_flags(
-    page: Page, certificate: Certificate, top: float, additional_insured: str, waiver: str
+    page: Page,
+    certificate: Certificate,
+    top: float,
+    additional_insured: str,
+    waiver: str,
+    answers: tuple[str, str] = ("Yes", "No"),
 ) -> None:
     flags = [
         (40, additional_insured, certificate.additional_insured, "additional_insured"),
@@ -250,5 +350,5 @@ def _write_flags(
     ]
     for x, label, answer, field_name in flags:
         if answer is not None:
-            text = label.format("Yes" if answer else "No")
+            text = label.format(answers[0] if answer else answers[1])
             page.write(x, top, text, {field_name: text})

@@ -1,0 +1,231 @@
+{
+  "synthetic": true,
+  "layout": "prose",
+  "fields": {
+    "insured_name": {
+      "status": "found",
+      "value": "Quarry Hill Example Drywall LLC",
+      "quote": "Quarry Hill Example Drywall LLC",
+      "page": 1,
+      "box": [
+        105.5,
+        84,
+        236.5,
+        93
+      ]
+    },
+    "certificate_holder": {
+      "status": "found",
+      "value": "Mockingbird Test Developers Inc.",
+      "quote": "Mockingbird Test Developers Inc.",
+      "page": 1,
+      "box": [
+        53.0,
+        60,
+        186.5,
+        69
+      ]
+    },
+    "general_liability_insurer": {
+      "status": "missing"
+    },
+    "general_liability_policy_number": {
+      "status": "missing"
+    },
+    "general_liability_effective_date": {
+      "status": "missing"
+    },
+    "general_liability_expiry_date": {
+      "status": "missing"
+    },
+    "general_liability_each_occurrence_limit": {
+      "status": "missing"
+    },
+    "general_liability_aggregate_limit": {
+      "status": "missing"
+    },
+    "auto_liability_insurer": {
+      "status": "found",
+      "value": "Sample Road Mutual",
+      "quote": "Sample Road Mutual",
+      "page": 1,
+      "box": [
+        135.5,
+        112,
+        219.6,
+        121
+      ]
+    },
+    "auto_liability_policy_number": {
+      "status": "found",
+      "value": "BAP-30518",
+      "quote": "BAP-30518",
+      "page": 1,
+      "box": [
+        66.5,
+        112,
+        112.5,
+        121
+      ]
+    },
+    "auto_liability_effective_date": {
+      "status": "found",
+      "value": "2026-10-01",
+      "quote": "October 1, 2026",
+      "page": 1,
+      "box": [
+        90.0,
+        126,
+        154.6,
+        135
+      ]
+    },
+    "auto_liability_expiry_date": {
+      "status": "found",
+      "value": "2027-09-30",
+      "quote": "September 30, 2027",
+      "page": 1,
+      "box": [
+        209.1,
+        126,
+        290.7,
+        135
+      ]
+    },
+    "auto_liability_limit": {
+      "status": "found",
+      "value": 1000000,
+      "quote": "$1,000,000",
+      "page": 1,
+      "box": [
+        91.5,
+        140,
+        136.6,
+        149
+      ]
+    },
+    "workers_compensation_insurer": {
+      "status": "found",
+      "value": "Test Labor Fund",
+      "quote": "Test Labor Fund",
+      "page": 1,
+      "box": [
+        146.5,
+        168,
+        212.6,
+        177
+      ]
+    },
+    "workers_compensation_policy_number": {
+      "status": "found",
+      "value": "WCP-0094-26",
+      "quote": "WCP-0094-26",
+      "page": 1,
+      "box": [
+        66.5,
+        168,
+        123.5,
+        177
+      ]
+    },
+    "workers_compensation_effective_date": {
+      "status": "found",
+      "value": "2026-02-08",
+      "quote": "February 8, 2026",
+      "page": 1,
+      "box": [
+        90.0,
+        182,
+        158.6,
+        191
+      ]
+    },
+    "workers_compensation_expiry_date": {
+      "status": "found",
+      "value": "2027-02-07",
+      "quote": "February 7, 2027",
+      "page": 1,
+      "box": [
+        213.1,
+        182,
+        281.6,
+        191
+      ]
+    },
+    "umbrella_insurer": {
+      "status": "found",
+      "value": "Fabled Surety Co.",
+      "quote": "Fabled Surety Co.",
+      "page": 1,
+      "box": [
+        129.5,
+        224,
+        202.1,
+        233
+      ]
+    },
+    "umbrella_policy_number": {
+      "status": "found",
+      "value": "XS-61177",
+      "quote": "XS-61177",
+      "page": 1,
+      "box": [
+        66.5,
+        224,
+        106.5,
+        233
+      ]
+    },
+    "umbrella_effective_date": {
+      "status": "found",
+      "value": "2026-04-20",
+      "quote": "April 20, 2026",
+      "page": 1,
+      "box": [
+        90.0,
+        238,
+        145.6,
+        247
+      ]
+    },
+    "umbrella_expiry_date": {
+      "status": "found",
+      "value": "2027-04-19",
+      "quote": "April 19, 2027",
+      "page": 1,
+      "box": [
+        200.1,
+        238,
+        255.6,
+        247
+      ]
+    },
+    "umbrella_limit": {
+      "status": "found",
+      "value": 6000000,
+      "quote": "$6,000,000",
+      "page": 1,
+      "box": [
+        91.5,
+        252,
+        136.6,
+        261
+      ]
+    },
+    "additional_insured": {
+      "status": "missing"
+    },
+    "waiver_of_subrogation": {
+      "status": "found",
+      "value": false,
+      "quote": "Subrogation waived: No",
+      "page": 1,
+      "box": [
+        320.0,
+        290,
+        415.5,
+        299
+      ]
+    }
+  }
+}
