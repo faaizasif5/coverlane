@@ -11,6 +11,7 @@ import psycopg
 class Tenant:
     organization_id: UUID
     vendor_id: UUID
+    user_id: UUID
     requirement_set_id: UUID
     certificate_id: UUID
     check_run_id: UUID
@@ -23,6 +24,13 @@ def create_tenant(admin: psycopg.Connection, name: str) -> Tenant:
         return row[0]
 
     organization_id = insert("INSERT INTO app.organizations (name) VALUES (%s) RETURNING id", name)
+    user_id = insert(
+        """
+        INSERT INTO app.organization_members (user_id, organization_id)
+        VALUES (gen_random_uuid(), %s) RETURNING user_id
+        """,
+        organization_id,
+    )
     vendor_id = insert(
         """
         INSERT INTO app.vendors (organization_id, name, contact_email)
@@ -137,4 +145,6 @@ def create_tenant(admin: psycopg.Connection, name: str) -> Tenant:
         organization_id,
         check_run_id,
     )
-    return Tenant(organization_id, vendor_id, requirement_set_id, certificate_id, check_run_id)
+    return Tenant(
+        organization_id, vendor_id, user_id, requirement_set_id, certificate_id, check_run_id
+    )

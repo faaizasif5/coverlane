@@ -8,6 +8,7 @@ WORKER = "coverlane_worker"
 
 TABLE_GRANTS = {
     (API, "organizations", "SELECT"),
+    (API, "organization_members", "SELECT"),
     (API, "vendors", "SELECT"),
     (API, "requirement_sets", "SELECT"),
     (API, "certificates", "SELECT"),

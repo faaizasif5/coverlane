@@ -48,6 +48,14 @@ def organization_transaction(
         yield connection
 
 
+@contextmanager
+def user_transaction(pool: ConnectionPool, user_id: UUID) -> Generator[psycopg.Connection]:
+    """Run one transaction that can only see which organization this user belongs to."""
+    with pool.connection() as connection:
+        connection.execute("SELECT set_config('app.user_id', %s, true)", [str(user_id)])
+        yield connection
+
+
 def is_database_reachable(database_url: str) -> bool:
     try:
         with psycopg.connect(
