@@ -31,8 +31,8 @@ export default function DashboardPage() {
 const GROUPS = [
   { standing: "issues_found", title: "Issues found" },
   { standing: "expiring_soon", title: "Expiring soon" },
-  { standing: undefined, title: "Not checked yet" },
   { standing: "no_issues_found", title: "No issues found, please review" },
+  { standing: undefined, title: "Not checked yet" },
 ] as const;
 
 async function Vendors() {
