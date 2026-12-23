@@ -95,7 +95,7 @@ Every table except `organizations` has `organization_id`. Composite foreign keys
 | `requirement_sets` | Versioned limits and flags, never changed; each run records the version that was newest when it started (ADR 12) |
 | `vendors` | Name and contact email |
 | `certificates` | Storage path or name of a sample, SHA-256, `supersedes_id` |
-| `check_runs` | Status, `as_of`, `previous_run_id`, a fixed `failure_reason` code; its ID is the LangGraph thread ID |
+| `check_runs` | Status, `as_of`, `previous_run_id`, a fixed `failure_reason` code, the `fault` a visitor chose and when it happened (ADR 20); its ID is the LangGraph thread ID |
 | `extracted_fields` | What the LLM reported: value, status, page, box, quote. Never changed. |
 | `field_confirmations` | Person, time and the exact field values they confirmed; one per run |
 | `findings` | Outcome, reason, evidence; unique per run and rule |
@@ -184,7 +184,7 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 
 **LLM quota.** Samples use saved LLM replies, are clearly labeled, and never call the LLM. When the quota runs out, uploads show a "try again later" state (ADR 19).
 
-**Break it panel.** A tool timeout, corrupted LLM output, an email that sends but times out, and a mid-run crash. In the hosted demo a fault aborts only that visitor's run, never the shared worker.
+**Break it panel.** A tool timeout, corrupted LLM output, an email that sends but times out, and a mid-run crash. Each starts a new check of a sample, happens once, and aborts only that visitor's run, never the shared worker (ADR 20).
 
 **Design.** Calm and professional, one accent color, consistent spacing, accessible, responsive, with real loading, empty and error states. No fake testimonials, customer logos or usage numbers.
 
