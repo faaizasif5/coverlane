@@ -7,7 +7,17 @@ from psycopg.rows import class_row
 
 from coverlane.application.audit import SYSTEM, record_event
 from coverlane.application.jobs import ClaimedJob, enqueue_job, require_lease
+from coverlane.application.pdf import PdfProblem
+from coverlane.application.storage import FileProblem
 from coverlane.application.vendors import VendorNotFoundError
+
+
+class CheckNotFoundError(Exception):
+    """The check does not exist in this organization."""
+
+
+class CannotRetryError(Exception):
+    """The check has not failed, or it would fail again because of its file."""
 
 
 class PreviousRunNotFoundError(Exception):
@@ -16,6 +26,10 @@ class PreviousRunNotFoundError(Exception):
 
 class RequirementsNotFoundError(Exception):
     """This organization has no requirements to check a certificate against."""
+
+
+# Trying again cannot help, because the same file would be read.
+_NEEDS_ANOTHER_FILE = frozenset[str]({*PdfProblem, FileProblem.MISSING, FileProblem.CHANGED})
 
 
 @dataclass(frozen=True)
@@ -81,6 +95,29 @@ class Check:
     as_of: date
     created_at: datetime
 
+    @property
+    def can_retry(self) -> bool:
+        return self.status == "failed" and self.failure_reason not in _NEEDS_ANOTHER_FILE
+
+
+def get_check(connection: psycopg.Connection, organization_id: UUID, check_run_id: UUID) -> Check:
+    with connection.cursor(row_factory=class_row(Check)) as cursor:
+        check = cursor.execute(
+            """
+            SELECT run.id, certificate.vendor_id, run.status, run.failure_reason, run.as_of,
+                   run.created_at
+            FROM app.check_runs AS run
+            JOIN app.certificates AS certificate
+              ON certificate.organization_id = run.organization_id
+              AND certificate.id = run.certificate_id
+            WHERE run.organization_id = %s AND run.id = %s
+            """,
+            [organization_id, check_run_id],
+        ).fetchone()
+    if check is None:
+        raise CheckNotFoundError
+    return check
+
 
 def vendor_checks(
     connection: psycopg.Connection, organization_id: UUID, vendor_id: UUID
@@ -140,6 +177,38 @@ def _earlier_certificate(
     if certificate is None:
         raise PreviousRunNotFoundError
     return certificate[0]
+
+
+def latest_completed_check(
+    connection: psycopg.Connection, organization_id: UUID, vendor_id: UUID
+) -> UUID | None:
+    """Return the check that a new certificate from this vendor follows, if there is one."""
+    completed = (
+        check.id
+        for check in vendor_checks(connection, organization_id, vendor_id)
+        if check.status == "completed"
+    )
+    return next(completed, None)
+
+
+def retry_check(
+    connection: psycopg.Connection, organization_id: UUID, check_run_id: UUID, *, actor: str
+) -> None:
+    """Queue a failed check again. It continues after the last step it finished."""
+    if not get_check(connection, organization_id, check_run_id).can_retry:
+        raise CannotRetryError
+    # This also locks the run, so a second attempt waits here and is then refused.
+    run = connection.execute(
+        """
+        UPDATE app.check_runs SET status = 'queued', failure_reason = NULL
+        WHERE organization_id = %s AND id = %s AND status = 'failed'
+        """,
+        [organization_id, check_run_id],
+    )
+    if run.rowcount == 0:
+        raise CannotRetryError
+    enqueue_job(connection, organization_id, check_run_id)
+    record_event(connection, organization_id, check_run_id, actor=actor, action="check_retried")
 
 
 def finish_check(connection: psycopg.Connection, job: ClaimedJob) -> None:

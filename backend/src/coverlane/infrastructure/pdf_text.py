@@ -1,6 +1,5 @@
 from collections.abc import Generator
 from contextlib import contextmanager
-from enum import StrEnum
 from io import BytesIO
 from operator import itemgetter
 from typing import Any
@@ -13,7 +12,7 @@ from pdfplumber.page import Page
 from pdfplumber.utils.clustering import cluster_objects
 from pdfplumber.utils.exceptions import PdfminerException
 
-from coverlane.application.errors import CheckError
+from coverlane.application.pdf import PdfProblem, UnsupportedPdfError
 from coverlane.domain.document import Box, Document, Line, Word
 
 MAX_BYTES = 5_000_000
@@ -29,27 +28,6 @@ _LINE_TOLERANCE = 3
 # A scan can have a little real text, such as a fax header.
 _MIN_WORDS_OVER_IMAGE = 20
 _LARGE_IMAGE = 0.5
-
-
-class PdfProblem(StrEnum):
-    TOO_LARGE = "too_large"
-    TOO_LONG = "too_long"
-    ENCRYPTED = "encrypted"
-    SCANNED = "scanned"
-    # We can read the labels of a PDF form, but not what was typed into it.
-    FILLED_FORM = "filled_form"
-    NO_TEXT = "no_text"
-    # Reading it would take too much time or memory.
-    TOO_COMPLEX = "too_complex"
-    UNREADABLE = "unreadable"
-
-
-class UnsupportedPdfError(CheckError):
-    """We cannot read this file."""
-
-    def __init__(self, problem: PdfProblem) -> None:
-        super().__init__(problem, can_retry=False)
-        self.problem = problem
 
 
 def read_pdf(data: bytes) -> Document:
