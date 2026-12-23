@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { Loading, LoadProblem } from "@/components/notice";
+import { LoadProblem } from "@/components/load-problem";
+import { Loading } from "@/components/notice";
 import { Button } from "@/components/ui/button";
 import { getOrganization } from "@/lib/api/organization";
 import { brand } from "@/lib/brand";

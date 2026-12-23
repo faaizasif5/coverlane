@@ -36,4 +36,7 @@ export function explain(problem: ApiProblem, invalidRequest?: string): string {
   return "This did not work. Please try again in a moment.";
 }
 
+export const BOT_CHECK_FAILED =
+  "We could not check that you are not a bot. Please try again, or turn off anything that blocks challenges.cloudflare.com.";
+
 export const NAME_NEEDED = "Enter a company name of up to 200 characters.";

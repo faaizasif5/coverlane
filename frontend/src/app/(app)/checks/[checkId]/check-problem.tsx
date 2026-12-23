@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { LoadProblem } from "@/components/notice";
+import { LoadProblem } from "@/components/load-problem";
 import type { ApiProblem } from "@/lib/api/client";
 
 /** Says why a check could not be loaded. An address that is not an ID means the same as a wrong one. */

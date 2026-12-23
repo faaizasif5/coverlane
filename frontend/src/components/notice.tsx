@@ -15,15 +15,6 @@ export function Notice({
   );
 }
 
-/** Says that a page's data could not be loaded. */
-export function LoadProblem() {
-  return (
-    <Notice title="This could not be loaded">
-      Please reload the page in a moment.
-    </Notice>
-  );
-}
-
 export function Loading() {
   return (
     <p role="status" className="text-muted-foreground">
