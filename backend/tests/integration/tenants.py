@@ -11,6 +11,7 @@ import psycopg
 class Tenant:
     organization_id: UUID
     vendor_id: UUID
+    requirement_set_id: UUID
     certificate_id: UUID
     check_run_id: UUID
 
@@ -25,7 +26,16 @@ def create_tenant(admin: psycopg.Connection, name: str) -> Tenant:
     vendor_id = insert(
         """
         INSERT INTO app.vendors (organization_id, name, contact_email)
-        VALUES (%s, 'Example Roofing', 'office@example.com') RETURNING id
+        VALUES (%s, 'Northwind Example Roofing LLC', 'office@example.com') RETURNING id
+        """,
+        organization_id,
+    )
+    requirement_set_id = insert(
+        """
+        INSERT INTO app.requirement_sets
+          (organization_id, version, general_liability_each_occurrence, general_liability_aggregate,
+           auto_liability, additional_insured)
+        VALUES (%s, 1, 1000000, 2000000, 1000000, true) RETURNING id
         """,
         organization_id,
     )
@@ -39,16 +49,36 @@ def create_tenant(admin: psycopg.Connection, name: str) -> Tenant:
     )
     check_run_id = insert(
         """
-        INSERT INTO app.check_runs (organization_id, certificate_id, as_of)
-        VALUES (%s, %s, '2027-01-15') RETURNING id
+        INSERT INTO app.check_runs (organization_id, certificate_id, requirement_set_id, as_of)
+        VALUES (%s, %s, %s, '2027-01-15') RETURNING id
         """,
         organization_id,
         certificate_id,
+        requirement_set_id,
     )
     insert(
         """
-        INSERT INTO app.findings (organization_id, check_run_id, rule, outcome, reason)
-        VALUES (%s, %s, 'example_rule', 'issue', 'Example reason') RETURNING id
+        INSERT INTO app.extracted_fields
+          (organization_id, check_run_id, name, status, value, quote, page,
+           box_left, box_top, box_right, box_bottom)
+        VALUES (%s, %s, 'insured_name', 'found', 'Example', 'Example', 1, 0, 0, 1, 1) RETURNING id
+        """,
+        organization_id,
+        check_run_id,
+    )
+    insert(
+        """
+        INSERT INTO app.field_confirmations
+          (organization_id, check_run_id, field_values, confirmed_by)
+        VALUES (%s, %s, '{"insured_name": "Example"}', 'test') RETURNING id
+        """,
+        organization_id,
+        check_run_id,
+    )
+    insert(
+        """
+        INSERT INTO app.findings (organization_id, check_run_id, rule, outcome, reason, fields)
+        VALUES (%s, %s, 'example_rule', 'issue', 'Example reason', '{insured_name}') RETURNING id
         """,
         organization_id,
         check_run_id,
@@ -56,8 +86,9 @@ def create_tenant(admin: psycopg.Connection, name: str) -> Tenant:
     email_draft_id = insert(
         """
         INSERT INTO app.email_drafts
-          (organization_id, check_run_id, version, recipient, subject, body)
-        VALUES (%s, %s, 1, 'office@example.com', 'Example subject', 'Example body') RETURNING id
+          (organization_id, check_run_id, version, recipient, subject, body, written_by)
+        VALUES (%s, %s, 1, 'office@example.com', 'Example subject', 'Example body', 'llm')
+        RETURNING id
         """,
         organization_id,
         check_run_id,
@@ -106,4 +137,4 @@ def create_tenant(admin: psycopg.Connection, name: str) -> Tenant:
         organization_id,
         check_run_id,
     )
-    return Tenant(organization_id, vendor_id, certificate_id, check_run_id)
+    return Tenant(organization_id, vendor_id, requirement_set_id, certificate_id, check_run_id)

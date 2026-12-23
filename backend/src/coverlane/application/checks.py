@@ -16,6 +16,10 @@ class PreviousRunNotFoundError(Exception):
     """This vendor has no such run in this organization."""
 
 
+class RequirementsNotFoundError(Exception):
+    """This organization has no requirements to check a certificate against."""
+
+
 @dataclass(frozen=True)
 class NewCheck:
     vendor_id: UUID
@@ -51,13 +55,18 @@ def start_check(connection: psycopg.Connection, organization_id: UUID, check: Ne
         raise VendorNotFoundError
 
     check_run_id = uuid4()
-    connection.execute(
+    # The run keeps these requirements, even if they change before its rules run (ADR 12).
+    run = connection.execute(
         """
-        INSERT INTO app.check_runs (id, organization_id, certificate_id, as_of, previous_run_id)
-        VALUES (%s, %s, %s, %s, %s)
+        INSERT INTO app.check_runs
+          (id, organization_id, requirement_set_id, certificate_id, as_of, previous_run_id)
+        SELECT %s, organization_id, id, %s, %s, %s FROM app.requirement_sets
+        WHERE organization_id = %s ORDER BY version DESC LIMIT 1
         """,
-        [check_run_id, organization_id, certificate_id, check.as_of, check.previous_run_id],
+        [check_run_id, certificate_id, check.as_of, check.previous_run_id, organization_id],
     )
+    if run.rowcount == 0:
+        raise RequirementsNotFoundError
     enqueue_job(connection, organization_id, check_run_id)
     record_event(
         connection, organization_id, check_run_id, actor=check.actor, action="check_started"
@@ -88,6 +97,11 @@ def _earlier_certificate(
 def finish_check(connection: psycopg.Connection, job: ClaimedJob) -> None:
     """Mark the job's run as completed. Safe to repeat."""
     _leave_queue(connection, job, status="completed", action="check_completed")
+
+
+def request_confirmation(connection: psycopg.Connection, job: ClaimedJob) -> None:
+    """Mark the job's run as waiting for a person to confirm its fields. Safe to repeat."""
+    _leave_queue(connection, job, status="awaiting_confirmation", action="confirmation_requested")
 
 
 def request_approval(connection: psycopg.Connection, job: ClaimedJob) -> None:

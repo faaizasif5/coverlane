@@ -13,6 +13,7 @@ Checks subcontractors' insurance certificates and drafts follow-up emails for a 
 | `pnpm dev` | Start Postgres, apply migrations, and run the API, worker and web app. Needs Docker. |
 | `pnpm check` | Every check CI runs except secret scanning and API type drift. Needs Postgres running. |
 | `pnpm api:types` | Regenerate the web app's API types. Run after any API change and commit the result. |
+| `pnpm eval` | Measure extraction per field and email drafts with live Groq calls. Never tune anything on the held-out results. |
 | `pnpm exec supabase db start` | Start only Postgres |
 | `cd backend && uv run pytest tests/unit` | Fast backend tests, no Postgres |
 
@@ -47,6 +48,8 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - **Every write made for a job calls `require_lease()` first,** in the same transaction. Otherwise a worker that lost its lease could overwrite newer work.
 - **A workflow node can run more than once.** Keep each side effect in its own node with an idempotency key (ADRs 3 and 5).
 - **Workflow nodes use the database only inside `_step()`.** LangGraph saves the text of a node's error, which could contain customer data.
+- **A person confirms every certificate before the rules run** (ADR 9). One eval run met our pass mark, but only on simple synthetic layouts, so never skip this when all fields look certain.
+- **The worker reads PDFs only through `read_pdf_safely`** (ADR 10). `read_pdf` has no time or memory limit.
 - **Decisions are read from `approvals`, not passed to LangGraph** with `Command(resume=...)` (ADR 3).
 
 ## Gotchas
@@ -56,4 +59,5 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - Starlette's test client uses `httpx2`, not `httpx`.
 - The shadcn CLI fails under pnpm (seen with 4.24). Copy component source from its registry: `https://ui.shadcn.com/r/styles/new-york-v4/<name>.json`.
 - Git hooks block commits and pushes to `main` and `dev`. Do not bypass them with `--no-verify`.
+- If the extraction prompt or PDF text changes, tests fail with `NoRecordingError`. `tests/integration/recorded.py` explains how to record replies again.
 - `.env` is never read or printed. Add new settings to `.env.example` and `settings.py`.

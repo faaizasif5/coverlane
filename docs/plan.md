@@ -1,6 +1,6 @@
 # Delivery plan
 
-One phase at a time, stopping for approval at the end of each. Phases 0 and 1 are released together as `v0.1.0`, because Phase 0 has nothing to show on its own. Phases 2 to 5 are split into pull requests when they start.
+One phase at a time, stopping for approval at the end of each. Phases 0 and 1 are released together as `v0.1.0`, because Phase 0 has nothing to show on its own. Phases 3 to 5 are split into pull requests when they start.
 
 ## Phase 0: Foundation
 
@@ -38,9 +38,19 @@ Synthetic data, extraction with evidence, the rules engine, LLM-written email dr
 
 **Done when** one command runs the evals and saves accuracy per field.
 
+| Status | Branch | Delivers |
+|---|---|---|
+| Done | `feat/extraction-trial` | Synthetic PDFs, PDF reading, evidence checks, Groq adapter, a measured trial and a model decision |
+| Done | `feat/certificate-extraction` | Extraction in the workflow, files read from a local folder, `extracted_fields`, a pause until a person confirms the fields, recorded responses for CI. PDFs are read with time and memory limits, because a small file can expand enormously. |
+| Done | `feat/openrouter-trial` | Ten more synthetic certificates and a script that compares paid models with the current one. The trial could not finish without credits, so we stay with Groq (ADR 11). |
+| Done | `feat/requirement-rules` | Requirements stored per organization, all eight rules, company names compared (ADR 12). Removes the `needs_review` outcome, which confirmed fields make unnecessary (ADR 9). |
+| Done | `feat/drafts-and-evals` | LLM-written drafts, about 30 PDFs with a held-out set, one eval command, changelog. Tries to reduce what a person must correct, starting with the limits listed in ADR 9. |
+
+The screen for confirming fields arrives in Phase 3. Until then, only tests can confirm them.
+
 ## Phase 3: Review experience
 
-Starts with login-token verification and organization lookup, because the review screen needs a real identity. Then the review screen with draft editing, field-correction pause, a retry for failed runs, live run page, vendor pages and dashboard.
+Starts with login-token verification and organization lookup, because the review screen needs a real identity. Then uploads to Supabase Storage, and the review screen with draft editing, confirming and correcting fields, a retry for failed runs, live run page, vendor pages and dashboard.
 
 **Done when** the full workflow can be completed in the browser.
 

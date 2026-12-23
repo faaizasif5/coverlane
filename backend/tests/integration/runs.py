@@ -5,25 +5,85 @@ from typing import LiteralString
 from uuid import UUID
 
 import psycopg
+from psycopg.types.json import Jsonb
 from tenants import Tenant
 
-# The hardcoded policy is in force on the first date and has expired by the second.
+from coverlane.domain.certificate import FieldName
+
+# Every policy is in force on the first date. Only general liability has expired by the second.
 IN_FORCE = date(2027, 1, 15)
 EXPIRED = date(2027, 7, 15)
 
 
 def add_run(
-    admin: psycopg.Connection, tenant: Tenant, *, as_of: date, status: str = "queued"
+    admin: psycopg.Connection,
+    tenant: Tenant,
+    *,
+    as_of: date,
+    status: str = "queued",
+    confirmed: bool = True,
 ) -> UUID:
+    """Add a run. By default a person has already confirmed its fields."""
     row = admin.execute(
         """
-        INSERT INTO app.check_runs (organization_id, certificate_id, as_of, status)
-        VALUES (%s, %s, %s, %s) RETURNING id
+        INSERT INTO app.check_runs
+          (organization_id, certificate_id, requirement_set_id, as_of, status)
+        VALUES (%s, %s, %s, %s, %s) RETURNING id
         """,
-        [tenant.organization_id, tenant.certificate_id, as_of, status],
+        [
+            tenant.organization_id,
+            tenant.certificate_id,
+            tenant.requirement_set_id,
+            as_of,
+            status,
+        ],
     ).fetchone()
     assert row is not None
+    if confirmed:
+        _add_confirmed_fields(admin, tenant, row[0])
     return row[0]
+
+
+def _add_confirmed_fields(admin: psycopg.Connection, tenant: Tenant, run_id: UUID) -> None:
+    names = admin.execute(
+        """
+        SELECT vendor.name, organization.name FROM app.vendors AS vendor
+        JOIN app.organizations AS organization ON organization.id = vendor.organization_id
+        WHERE vendor.id = %s
+        """,
+        [tenant.vendor_id],
+    ).fetchone()
+    assert names is not None
+    # Meets the tenant's requirements exactly.
+    values = dict.fromkeys(FieldName) | {
+        FieldName.INSURED_NAME: names[0],
+        FieldName.CERTIFICATE_HOLDER: names[1],
+        FieldName.GENERAL_LIABILITY_EFFECTIVE_DATE: "2026-07-01",
+        FieldName.GENERAL_LIABILITY_EXPIRY_DATE: "2027-06-30",
+        FieldName.GENERAL_LIABILITY_EACH_OCCURRENCE_LIMIT: "1000000",
+        FieldName.GENERAL_LIABILITY_AGGREGATE_LIMIT: "2000000",
+        FieldName.AUTO_LIABILITY_EFFECTIVE_DATE: "2026-09-15",
+        FieldName.AUTO_LIABILITY_EXPIRY_DATE: "2027-09-14",
+        FieldName.AUTO_LIABILITY_LIMIT: "1000000",
+        FieldName.WORKERS_COMPENSATION_EFFECTIVE_DATE: "2026-08-01",
+        FieldName.WORKERS_COMPENSATION_EXPIRY_DATE: "2027-07-31",
+        FieldName.ADDITIONAL_INSURED: "yes",
+    }
+    admin.execute(
+        """
+        INSERT INTO app.extracted_fields (organization_id, check_run_id, name, status)
+        SELECT %s, %s, unnest(%s::text[]), 'missing'
+        """,
+        [tenant.organization_id, run_id, list(FieldName)],
+    )
+    admin.execute(
+        """
+        INSERT INTO app.field_confirmations
+          (organization_id, check_run_id, field_values, confirmed_by)
+        VALUES (%s, %s, %s, 'Sam')
+        """,
+        [tenant.organization_id, run_id, Jsonb(values)],
+    )
 
 
 def add_decision(
@@ -57,8 +117,8 @@ def add_draft(
     row = admin.execute(
         """
         INSERT INTO app.email_drafts
-          (organization_id, check_run_id, version, recipient, subject, body)
-        VALUES (%s, %s, %s, %s, 'Subject', 'Body') RETURNING id
+          (organization_id, check_run_id, version, recipient, subject, body, written_by)
+        VALUES (%s, %s, %s, %s, 'Subject', 'Body', 'llm') RETURNING id
         """,
         [tenant.organization_id, run_id, version, recipient],
     ).fetchone()
@@ -82,7 +142,9 @@ def job_statuses(admin: psycopg.Connection, run_id: UUID) -> list[object]:
 
 
 def outcomes(admin: psycopg.Connection, run_id: UUID) -> list[object]:
-    return read(admin, "SELECT outcome FROM app.findings WHERE check_run_id = %s", run_id)
+    return read(
+        admin, "SELECT outcome FROM app.findings WHERE check_run_id = %s ORDER BY outcome", run_id
+    )
 
 
 def drafts(admin: psycopg.Connection, run_id: UUID) -> list[object]:

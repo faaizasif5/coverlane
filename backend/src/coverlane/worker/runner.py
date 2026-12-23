@@ -4,12 +4,14 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from contextvars import copy_context
 from datetime import timedelta
+from functools import partial
 from threading import Event, Thread
 
 import psycopg
 import structlog
 from psycopg_pool import ConnectionPool
 
+from coverlane.application.errors import CheckError
 from coverlane.application.jobs import (
     MAX_ATTEMPTS,
     ClaimedJob,
@@ -95,11 +97,14 @@ class Worker:
                 outcome = self._handler(self._pool, job)
         except LeaseLostError:
             raise
-        except Exception as error:  # noqa: BLE001 - any failure is retried, then given up
+        except Exception as error:  # noqa: BLE001 - most failures are retried, then given up
             # Only the type: the message could contain customer data.
-            error_type = str(error) if isinstance(error, StepFailedError) else type(error).__name__
-            if job.attempt == MAX_ATTEMPTS:
-                self._settle(job, fail_job)
+            known = isinstance(error, CheckError | StepFailedError)
+            error_type = str(error) if known else type(error).__name__
+            reason = error.reason if isinstance(error, CheckError) else None
+            can_retry = not isinstance(error, CheckError) or error.can_retry
+            if job.attempt == MAX_ATTEMPTS or not can_retry:
+                self._settle(job, partial(fail_job, reason=reason))
                 _logger.error("job_failed", error_type=error_type)
             else:
                 self._settle(job, retry_job)

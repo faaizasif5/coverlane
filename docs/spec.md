@@ -10,7 +10,7 @@ General contractors must confirm that each subcontractor has valid insurance bef
 
 It is a portfolio project showing production-grade agent engineering. Constraints:
 
-- The budget is $0: free tiers and open-source tools only.
+- The budget is $0: free tiers and open-source tools only. The one exception was a trial of paid models, capped at $1 and not finished (ADR 11).
 - The code should be easy to follow, well tested and free of unnecessary cleverness.
 - The name, tagline and logo live in one config source.
 
@@ -18,9 +18,9 @@ It is a portfolio project showing production-grade agent engineering. Constraint
 
 1. The user uploads a certificate PDF or picks a sample.
 2. Extract the fields, each with the page and bounding box it came from.
-3. Check the fields against the organization's requirements in deterministic code. The LLM never decides whether a rule passes.
-4. If any result is `needs_review`, pause for a person to confirm or correct the fields behind it, even if other rules found issues. Then run the rules again.
-5. If there are issues, an LLM drafts an email asking the vendor for a fix.
+3. Pause for a person to confirm or correct the fields. This happens for every certificate, with unclear and missing fields highlighted (ADR 9).
+4. Check the confirmed fields against the organization's requirements in deterministic code. The LLM never decides whether a rule passes.
+5. If there are issues, an LLM drafts an email asking the vendor for a fix. Code checks its facts, and fixed wording is used if there is no usable draft (ADR 13).
 6. Pause for a person to approve, edit or reject the draft.
 7. On approval, send it to a fake in-app inbox.
 8. When a corrected certificate arrives, start a new check linked to the earlier one.
@@ -31,13 +31,15 @@ Upload -> API: save certificate + run + job in one transaction
                        |
                  Postgres queue -> worker runs the graph
                        v
-load -> extract -> verify evidence -> evaluate rules
+load -> extract -> verify evidence -> PAUSE: confirm fields
+                       v
+                 evaluate rules
                        |
-      +----------------+-----------------+
- needs review        issues          no issues
-      v                 v                v
- PAUSE: fix fields   draft email       finish
-      +-> rules again   v
+                       +-----------------+
+                     issues          no issues
+                        v                v
+                   draft email         finish
+                        v
                      PAUSE: approval -- reject -> finish
                         | approve (exact draft version)
                         v
@@ -50,7 +52,7 @@ load -> extract -> verify evidence -> evaluate rules
 |---|---|
 | Backend | Python, FastAPI, Pydantic, LangGraph with the Postgres checkpointer |
 | Frontend | Next.js, TypeScript, Tailwind, shadcn/ui |
-| Database, auth, files | Supabase |
+| Database, auth, files | Supabase. Files are in a local folder until uploading is built. |
 | LLM | Groq, behind one interface |
 | Live updates | Server-sent events |
 | PDF text and coordinates | pdfplumber |
@@ -76,9 +78,9 @@ Interfaces exist only for what we expect to swap or must fake in tests: LLM, ema
 2. **Checkpoints are customer data.** Checkpoint tables are never exposed through a public API.
 3. **Requirements are data**, stored per organization.
 4. **Runs happen in the worker** through a Postgres-backed queue, never inside a web request.
-5. **Side effects are safe to retry.** An approval or correction and the job that resumes the run are saved in one transaction. Side effects sit in their own node after approval and use an outbox with a unique idempotency key per approved email.
+5. **Side effects are safe to retry.** An approval or a confirmation of the fields and the job that resumes the run are saved in one transaction. Side effects sit in their own node after approval and use an outbox with a unique idempotency key per approved email.
 6. **The hard case is covered.** A crash after sending but before saving must not send twice. The fake inbox enforces the key.
-7. **Everything important is audited**: each finding, edit, approval and send, with who and when.
+7. **Everything important is audited**: each finding, correction, confirmation, edit, approval and send, with who and when.
 8. **Demo features are switchable.** Guest mode and fault injection sit behind config flags that default to off.
 9. **Documents are untrusted.** Text inside a PDF is data, never instructions. Prompt injection is tested.
 
@@ -90,13 +92,14 @@ Every table except `organizations` has `organization_id`. Composite foreign keys
 |---|---|
 | `organizations` | Name, `is_demo`, `expires_at` |
 | `organization_members` | Links a user to an organization |
-| `requirement_sets` | Versioned limits and flags; each run records the version used |
+| `requirement_sets` | Versioned limits and flags, never changed; each run records the version that was newest when it started (ADR 12) |
 | `vendors` | Name and contact email |
 | `certificates` | Storage path, SHA-256, `supersedes_id` |
-| `check_runs` | Status, `as_of`, `previous_run_id`; its ID is the LangGraph thread ID |
-| `extracted_fields` | Value, status, page, box, quote, source (LLM or human) |
+| `check_runs` | Status, `as_of`, `previous_run_id`, a fixed `failure_reason` code; its ID is the LangGraph thread ID |
+| `extracted_fields` | What the LLM reported: value, status, page, box, quote. Never changed. |
+| `field_confirmations` | Person, time and the exact field values they confirmed; one per run |
 | `findings` | Outcome, reason, evidence; unique per run and rule |
-| `email_drafts` | Versioned text; unique per run and version |
+| `email_drafts` | Versioned text and who wrote it; unique per run and version |
 | `approvals` | Decision, person, exact draft; one per run |
 | `outbox_emails` | Unique `approval_id` and unique idempotency key |
 | `inbox_messages` | The fake provider's own store; unique idempotency key |
@@ -125,7 +128,7 @@ Every table except `organizations` has `organization_id`. Composite foreign keys
 | Integration | Real Postgres for repositories, queue, outbox, RLS and checkpoints |
 | Recovery | Kill a real worker process and prove that it resumes |
 | End to end | One Playwright test of the full workflow |
-| Evals | Extraction accuracy per field, run separately |
+| Evals | Extraction accuracy per field and drafts that pass the checks, run separately |
 
 Test behavior, not implementation details. Never weaken, skip or delete a test to make it pass. CI uses recorded LLM responses and never calls a live LLM.
 
@@ -134,10 +137,11 @@ Test behavior, not implementation details. Never weaken, skip or delete a test t
 Fields: insured name, certificate holder, insurers, policy numbers, effective and expiry dates, general liability limits, auto limit, workers' compensation, umbrella limit, additional insured, waiver of subrogation.
 
 - Each field has a value, evidence location and status: `found`, `missing` or `unclear`.
-- The LLM returns a value, a quote and a line number, never coordinates. Our code finds the quote at that line, computes the box, and parses the value from the quote itself. If the quote is not there, or its value differs from the LLM's, the field is `unclear`.
-- Unclear values go to a person. A missing value is never guessed, and the reviewer sees that `missing` is the LLM's unverified claim.
-- After a person confirms a field, including confirming that it is missing, its rules must return `pass` or `issue`, so a run cannot loop in review.
-- PDFs need a text layer. Scans get a clear "not supported yet" message.
+- The LLM lists every place that states a field, each with a value, a quote and a line number, never coordinates. Our code finds the value at that line, computes the box, and parses the value from the document's own words. For dates, amounts and yes/no answers, the value on that line is enough if the quote is worded differently.
+- A field is `unclear` if any place cannot be confirmed, if places disagree, or if the document has a date, amount or yes/no label of that kind that the LLM did not list. If the line with that date or amount names a policy, this affects only that policy's fields and any the LLM reported missing. A line about all policies, or about excess cover, still affects every policy.
+- A person confirms or corrects every field before any rule runs. A missing value is never guessed, and the reviewer sees that `missing` is the LLM's unverified claim.
+- PDFs need a text layer. Scans and filled-in PDF forms get a clear "not supported yet" message.
+- PDFs are read in a separate process with time and memory limits. A 2 KB file can need 500 MB.
 
 ### Rules
 
@@ -150,7 +154,7 @@ Fields: insured name, certificate holder, insurers, policy numbers, effective an
 7. Certificate holder matches the organization
 8. Additional insured is indicated when required
 
-Each returns `pass`, `issue` or `needs_review`, plus a reason and evidence. Rules take an explicit `as_of` date. A policy is in force when its effective date is on or before `as_of` and its expiry date is on or after it. "Expiring" is calculated when viewed, because a passing certificate can expire later. Default limits are sample settings, not advice.
+Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason and the names of the fields it used, which lead to their evidence. Rules take an explicit `as_of` date. A policy is in force when its effective date is on or before `as_of` and its expiry date is on or after it. "Expiring" is calculated when viewed, because a passing certificate can expire later. Names match if they differ only in capitals, punctuation, spacing or common short forms such as "Inc." (ADR 12). An umbrella policy never counts toward another limit. Default limits are sample settings, not advice.
 
 **Wording:** say "issues found" or "no issues found, please review". Never say a vendor is safe, covered or guaranteed compliant. A certificate alone does not prove coverage.
 
@@ -169,7 +173,7 @@ Each returns `pass`, `issue` or `needs_review`, plus a reason and evidence. Rule
 | Landing page | "Try the demo" and "Sign up" |
 | Dashboard | Vendors with issues, expiring, or no issues found |
 | Vendor page | Certificates, issues and history |
-| Review screen | Document with highlighted evidence on the left, findings on the right, email approval below |
+| Review screen | Document with highlighted evidence on the left. On the right, the fields to confirm or correct, then the findings. Email approval below. |
 | Agent run page | Live steps and a "Break it" panel |
 | Settings | Editable requirements |
 

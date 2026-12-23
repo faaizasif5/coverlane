@@ -1,0 +1,295 @@
+{
+  "synthetic": true,
+  "layout": "table",
+  "fields": {
+    "insured_name": {
+      "status": "found",
+      "value": "Harbor Sample Electric Co.",
+      "quote": "Harbor Sample Electric Co.",
+      "page": 1,
+      "box": [
+        40.0,
+        94,
+        149.0,
+        103
+      ]
+    },
+    "certificate_holder": {
+      "status": "found",
+      "value": "Demo Ridge Construction LLC",
+      "quote": "Demo Ridge Construction LLC",
+      "page": 1,
+      "box": [
+        40.0,
+        484,
+        162.0,
+        493
+      ]
+    },
+    "general_liability_insurer": {
+      "status": "found",
+      "value": "Placeholder Casualty Group",
+      "quote": "Placeholder Casualty Group",
+      "page": 1,
+      "box": [
+        361.5,
+        94,
+        474.1,
+        103
+      ]
+    },
+    "general_liability_policy_number": {
+      "status": "found",
+      "value": "GL-SYN-7310",
+      "quote": "GL-SYN-7310",
+      "page": 1,
+      "box": [
+        180.0,
+        190,
+        236.5,
+        199
+      ]
+    },
+    "general_liability_effective_date": {
+      "status": "found",
+      "value": "2026-05-10",
+      "quote": "05/10/2026",
+      "page": 1,
+      "box": [
+        280.0,
+        190,
+        325.0,
+        199
+      ]
+    },
+    "general_liability_expiry_date": {
+      "status": "found",
+      "value": "2027-05-09",
+      "quote": "05/09/2027",
+      "page": 1,
+      "box": [
+        345.0,
+        190,
+        390.0,
+        199
+      ]
+    },
+    "general_liability_each_occurrence_limit": {
+      "status": "found",
+      "value": 2000000,
+      "quote": "$2,000,000",
+      "page": 1,
+      "box": [
+        480.0,
+        190,
+        525.1,
+        199
+      ]
+    },
+    "general_liability_aggregate_limit": {
+      "status": "found",
+      "value": 4000000,
+      "quote": "$4,000,000",
+      "page": 1,
+      "box": [
+        487.5,
+        204,
+        532.6,
+        213
+      ]
+    },
+    "auto_liability_insurer": {
+      "status": "found",
+      "value": "Example Mutual Insurance Co.",
+      "quote": "Example Mutual Insurance Co.",
+      "page": 1,
+      "box": [
+        361.5,
+        108,
+        484.6,
+        117
+      ]
+    },
+    "auto_liability_policy_number": {
+      "status": "found",
+      "value": "AU-SYN-7420",
+      "quote": "AU-SYN-7420",
+      "page": 1,
+      "box": [
+        180.0,
+        230,
+        237.0,
+        239
+      ]
+    },
+    "auto_liability_effective_date": {
+      "status": "found",
+      "value": "2026-02-15",
+      "quote": "02/15/2026",
+      "page": 1,
+      "box": [
+        280.0,
+        230,
+        325.0,
+        239
+      ]
+    },
+    "auto_liability_expiry_date": {
+      "status": "found",
+      "value": "2027-02-14",
+      "quote": "02/14/2027",
+      "page": 1,
+      "box": [
+        345.0,
+        230,
+        390.0,
+        239
+      ]
+    },
+    "auto_liability_limit": {
+      "status": "found",
+      "value": 1500000,
+      "quote": "$1,500,000",
+      "page": 1,
+      "box": [
+        498.0,
+        230,
+        543.1,
+        239
+      ]
+    },
+    "workers_compensation_insurer": {
+      "status": "found",
+      "value": "Placeholder Casualty Group",
+      "quote": "Placeholder Casualty Group",
+      "page": 1,
+      "box": [
+        362.0,
+        122,
+        474.6,
+        131
+      ]
+    },
+    "workers_compensation_policy_number": {
+      "status": "found",
+      "value": "WC-SYN-7530",
+      "quote": "WC-SYN-7530",
+      "page": 1,
+      "box": [
+        180.0,
+        270,
+        239.5,
+        279
+      ]
+    },
+    "workers_compensation_effective_date": {
+      "status": "found",
+      "value": "2026-04-01",
+      "quote": "04/01/2026",
+      "page": 1,
+      "box": [
+        280.0,
+        270,
+        325.0,
+        279
+      ]
+    },
+    "workers_compensation_expiry_date": {
+      "status": "found",
+      "value": "2027-03-31",
+      "quote": "03/31/2027",
+      "page": 1,
+      "box": [
+        345.0,
+        270,
+        390.0,
+        279
+      ]
+    },
+    "umbrella_insurer": {
+      "status": "found",
+      "value": "Example Mutual Insurance Co.",
+      "quote": "Example Mutual Insurance Co.",
+      "page": 1,
+      "box": [
+        362.0,
+        136,
+        485.1,
+        145
+      ]
+    },
+    "umbrella_policy_number": {
+      "status": "found",
+      "value": "UM-SYN-7640",
+      "quote": "UM-SYN-7640",
+      "page": 1,
+      "box": [
+        180.0,
+        310,
+        238.5,
+        319
+      ]
+    },
+    "umbrella_effective_date": {
+      "status": "found",
+      "value": "2026-05-10",
+      "quote": "05/10/2026",
+      "page": 1,
+      "box": [
+        280.0,
+        310,
+        325.0,
+        319
+      ]
+    },
+    "umbrella_expiry_date": {
+      "status": "found",
+      "value": "2027-05-09",
+      "quote": "05/09/2027",
+      "page": 1,
+      "box": [
+        345.0,
+        310,
+        390.0,
+        319
+      ]
+    },
+    "umbrella_limit": {
+      "status": "found",
+      "value": 3000000,
+      "quote": "$3,000,000",
+      "page": 1,
+      "box": [
+        480.0,
+        310,
+        525.1,
+        319
+      ]
+    },
+    "additional_insured": {
+      "status": "unclear",
+      "value": null,
+      "quote": "Additional insured: Yes",
+      "page": 1,
+      "box": [
+        40.0,
+        370,
+        132.0,
+        379
+      ],
+      "restated": "not an additional insured"
+    },
+    "waiver_of_subrogation": {
+      "status": "found",
+      "value": true,
+      "quote": "Waiver of subrogation: Yes",
+      "page": 1,
+      "box": [
+        320.0,
+        370,
+        428.0,
+        379
+      ]
+    }
+  }
+}

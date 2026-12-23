@@ -74,4 +74,4 @@ def worker_pool(worker_url: str) -> Iterator[ConnectionPool]:
 
 @pytest.fixture
 def tenant(admin: psycopg.Connection) -> Tenant:
-    return create_tenant(admin, "Example Construction")
+    return create_tenant(admin, "Sample General Contractors Inc.")

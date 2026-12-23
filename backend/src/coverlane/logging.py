@@ -44,5 +44,7 @@ def configure_logging(level: LogLevel) -> None:
         library_logger.setLevel(logging.NOTSET)
         library_logger.propagate = True
 
-    # The driver and its pool log messages that can include the host and user. We log our own.
-    logging.getLogger("psycopg").setLevel(logging.CRITICAL)
+    # The driver and its pool log messages that can include the host and user. The PDF parser logs
+    # parts of files, and Groq's client logs whole requests at debug level. We log our own.
+    for name in ("psycopg", "pdfminer", "groq"):
+        logging.getLogger(name).setLevel(logging.CRITICAL)

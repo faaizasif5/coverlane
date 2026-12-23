@@ -11,6 +11,7 @@ from tenants import Tenant, create_tenant
 from coverlane.application.checks import (
     NewCheck,
     PreviousRunNotFoundError,
+    RequirementsNotFoundError,
     VendorNotFoundError,
     start_check,
 )
@@ -143,5 +144,61 @@ def test_an_earlier_check_must_be_for_the_same_vendor(
             organization_transaction(api_pool, tenant.organization_id) as connection,
         ):
             start_check(connection, tenant.organization_id, corrected)
+
+    assert saved_checks(admin) == []
+
+
+def test_a_check_keeps_the_requirements_that_were_newest_when_it_started(
+    admin: psycopg.Connection, api_pool: ConnectionPool, tenant: Tenant, new_check: NewCheck
+) -> None:
+    create_tenant(admin, "Other")
+
+    def start() -> object:
+        with organization_transaction(api_pool, tenant.organization_id) as connection:
+            return start_check(connection, tenant.organization_id, new_check)
+
+    before = start()
+    admin.execute(
+        """
+        INSERT INTO app.requirement_sets
+          (organization_id, version, general_liability_each_occurrence, general_liability_aggregate,
+           auto_liability, additional_insured)
+        VALUES (%s, 2, 9, 9, 9, false)
+        """,
+        [tenant.organization_id],
+    )
+    after = start()
+
+    versions = admin.execute(
+        """
+        SELECT run.id, requirements.version FROM app.check_runs AS run
+        JOIN app.requirement_sets AS requirements ON requirements.id = run.requirement_set_id
+        WHERE run.id = ANY(%s)
+        """,
+        [[before, after]],
+    ).fetchall()
+    assert dict(versions) == {before: 1, after: 2}
+
+
+def test_a_check_without_requirements_is_rejected(
+    admin: psycopg.Connection, api_pool: ConnectionPool, new_check: NewCheck
+) -> None:
+    row = admin.execute(
+        """
+        WITH organization AS (
+          INSERT INTO app.organizations (name) VALUES ('New') RETURNING id
+        )
+        INSERT INTO app.vendors (organization_id, name, contact_email)
+        SELECT id, 'Vendor', 'office@example.com' FROM organization RETURNING organization_id, id
+        """
+    ).fetchone()
+    assert row is not None
+    organization_id, vendor_id = row
+
+    with (
+        pytest.raises(RequirementsNotFoundError),
+        organization_transaction(api_pool, organization_id) as connection,
+    ):
+        start_check(connection, organization_id, replace(new_check, vendor_id=vendor_id))
 
     assert saved_checks(admin) == []

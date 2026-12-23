@@ -29,13 +29,13 @@ def add_job(admin: psycopg.Connection, tenant: Tenant) -> UUID:
     row = admin.execute(
         """
         WITH run AS (
-          INSERT INTO app.check_runs (organization_id, certificate_id, as_of)
-          VALUES (%s, %s, '2027-01-15') RETURNING organization_id, id
+          INSERT INTO app.check_runs (organization_id, certificate_id, requirement_set_id, as_of)
+          VALUES (%s, %s, %s, '2027-01-15') RETURNING organization_id, id
         )
         INSERT INTO app.jobs (organization_id, check_run_id)
         SELECT organization_id, id FROM run RETURNING id
         """,
-        [tenant.organization_id, tenant.certificate_id],
+        [tenant.organization_id, tenant.certificate_id, tenant.requirement_set_id],
     ).fetchone()
     assert row is not None
     return row[0]

@@ -1,6 +1,7 @@
+from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, PostgresDsn, SecretStr, TypeAdapter
+from pydantic import AfterValidator, Field, PostgresDsn, SecretStr, TypeAdapter
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
@@ -27,8 +28,15 @@ class ApiSettings(_Settings):
     api_database_url: PostgresUrl
 
 
-class WorkerSettings(_Settings):
+class LlmSettings(_Settings):
+    groq_api_key: SecretStr = Field(min_length=1)
+    groq_model: str = "openai/gpt-oss-120b"
+
+
+class WorkerSettings(LlmSettings):
     worker_database_url: PostgresUrl
+    # Relative to the folder the worker starts in.
+    certificates_folder: Path = Path("certificates")
 
 
 def load_api_settings() -> ApiSettings:
@@ -39,3 +47,8 @@ def load_api_settings() -> ApiSettings:
 def load_worker_settings() -> WorkerSettings:
     """Read the worker's settings from the environment, failing if any are missing or invalid."""
     return WorkerSettings()  # pyright: ignore[reportCallIssue]
+
+
+def load_llm_settings() -> LlmSettings:
+    """Read the LLM's settings from the environment, failing if any are missing or invalid."""
+    return LlmSettings()  # pyright: ignore[reportCallIssue]

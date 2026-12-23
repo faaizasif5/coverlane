@@ -36,6 +36,9 @@ CLAUDE.local.md
 .DS_Store
 Thumbs.db
 
+# Certificates the worker reads locally
+backend/certificates/
+
 # Intermediate file for generating API types
 backend/openapi.json
 

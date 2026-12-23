@@ -1,0 +1,258 @@
+{
+  "synthetic": true,
+  "layout": "cards",
+  "fields": {
+    "insured_name": {
+      "status": "found",
+      "value": "Lakeside Placeholder Plumbing Inc.",
+      "quote": "Lakeside Placeholder Plumbing Inc.",
+      "page": 1,
+      "box": [
+        106.0,
+        94,
+        249.1,
+        103
+      ]
+    },
+    "certificate_holder": {
+      "status": "found",
+      "value": "Fictional Tower Builders LP",
+      "quote": "Fictional Tower Builders LP",
+      "page": 1,
+      "box": [
+        81.5,
+        80,
+        191.1,
+        89
+      ]
+    },
+    "general_liability_insurer": {
+      "status": "found",
+      "value": "Invented National Assurance",
+      "quote": "Invented National Assurance",
+      "page": 1,
+      "box": [
+        72.5,
+        144,
+        187.6,
+        153
+      ]
+    },
+    "general_liability_policy_number": {
+      "status": "found",
+      "value": "GL-SYN-8811",
+      "quote": "GL-SYN-8811",
+      "page": 1,
+      "box": [
+        84.0,
+        158,
+        140.5,
+        167
+      ]
+    },
+    "general_liability_effective_date": {
+      "status": "found",
+      "value": "2026-03-03",
+      "quote": "Mar 3, 2026",
+      "page": 1,
+      "box": [
+        66.0,
+        172,
+        114.0,
+        181
+      ]
+    },
+    "general_liability_expiry_date": {
+      "status": "found",
+      "value": "2027-03-02",
+      "quote": "Mar 2, 2027",
+      "page": 1,
+      "box": [
+        55.5,
+        186,
+        103.5,
+        195
+      ]
+    },
+    "general_liability_each_occurrence_limit": {
+      "status": "found",
+      "value": 1250000,
+      "quote": "USD 1,250,000",
+      "page": 1,
+      "box": [
+        126.5,
+        200,
+        188.1,
+        209
+      ]
+    },
+    "general_liability_aggregate_limit": {
+      "status": "found",
+      "value": 2500000,
+      "quote": "USD 2,500,000",
+      "page": 1,
+      "box": [
+        86.5,
+        214,
+        148.1,
+        223
+      ]
+    },
+    "auto_liability_insurer": {
+      "status": "found",
+      "value": "Imaginary Fire & Marine",
+      "quote": "Imaginary Fire & Marine",
+      "page": 1,
+      "box": [
+        352.5,
+        144,
+        448.5,
+        153
+      ]
+    },
+    "auto_liability_policy_number": {
+      "status": "found",
+      "value": "AU-SYN-8822",
+      "quote": "AU-SYN-8822",
+      "page": 1,
+      "box": [
+        364.0,
+        158,
+        421.0,
+        167
+      ]
+    },
+    "auto_liability_effective_date": {
+      "status": "found",
+      "value": "2026-06-20",
+      "quote": "Jun 20, 2026",
+      "page": 1,
+      "box": [
+        346.0,
+        172,
+        398.0,
+        181
+      ]
+    },
+    "auto_liability_expiry_date": {
+      "status": "found",
+      "value": "2027-06-19",
+      "quote": "Jun 19, 2027",
+      "page": 1,
+      "box": [
+        335.5,
+        186,
+        387.5,
+        195
+      ]
+    },
+    "auto_liability_limit": {
+      "status": "found",
+      "value": 750000,
+      "quote": "USD 750,000",
+      "page": 1,
+      "box": [
+        406.5,
+        200,
+        460.6,
+        209
+      ]
+    },
+    "workers_compensation_insurer": {
+      "status": "missing"
+    },
+    "workers_compensation_policy_number": {
+      "status": "missing"
+    },
+    "workers_compensation_effective_date": {
+      "status": "missing"
+    },
+    "workers_compensation_expiry_date": {
+      "status": "missing"
+    },
+    "umbrella_insurer": {
+      "status": "found",
+      "value": "Invented National Assurance",
+      "quote": "Invented National Assurance",
+      "page": 1,
+      "box": [
+        72.5,
+        264,
+        187.6,
+        273
+      ]
+    },
+    "umbrella_policy_number": {
+      "status": "found",
+      "value": "UM-SYN-8844",
+      "quote": "UM-SYN-8844",
+      "page": 1,
+      "box": [
+        84.0,
+        278,
+        142.5,
+        287
+      ]
+    },
+    "umbrella_effective_date": {
+      "status": "found",
+      "value": "2026-03-05",
+      "quote": "Mar 5, 2026",
+      "page": 1,
+      "box": [
+        66.0,
+        292,
+        114.0,
+        301
+      ]
+    },
+    "umbrella_expiry_date": {
+      "status": "found",
+      "value": "2027-03-04",
+      "quote": "Mar 4, 2027",
+      "page": 1,
+      "box": [
+        55.5,
+        306,
+        103.5,
+        315
+      ]
+    },
+    "umbrella_limit": {
+      "status": "found",
+      "value": 4000000,
+      "quote": "USD 4,000,000",
+      "page": 1,
+      "box": [
+        126.5,
+        320,
+        188.1,
+        329
+      ]
+    },
+    "additional_insured": {
+      "status": "found",
+      "value": false,
+      "quote": "Holder is additional insured? No",
+      "page": 1,
+      "box": [
+        40.0,
+        390,
+        167.5,
+        399
+      ]
+    },
+    "waiver_of_subrogation": {
+      "status": "found",
+      "value": true,
+      "quote": "Subrogation waived? Yes",
+      "page": 1,
+      "box": [
+        320.0,
+        390,
+        422.1,
+        399
+      ]
+    }
+  }
+}

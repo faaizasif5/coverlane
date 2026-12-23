@@ -5,6 +5,7 @@ from collections.abc import Iterator
 import psycopg
 import pytest
 from psycopg import errors, sql
+from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 from tenants import Tenant, create_tenant
 from test_schema import API, TABLE_GRANTS, UPDATABLE_COLUMNS, WORKER
@@ -91,7 +92,7 @@ def test_rows_cannot_be_added_to_another_organization(
     )
     assert cursor.description is not None
     columns = [column.name for column in cursor.description if column.name != "id"]
-    row = dict(
+    row: dict[str, object] = dict(
         zip([column.name for column in cursor.description], cursor.fetchone() or (), strict=True)
     )
     insert = sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
@@ -104,7 +105,10 @@ def test_rows_cannot_be_added_to_another_organization(
         pytest.raises(errors.InsufficientPrivilege, match="row-level security"),
         organization_transaction(pools[role], ours.organization_id) as connection,
     ):
-        connection.execute(insert, [row[name] for name in columns])
+        connection.execute(
+            insert,
+            [Jsonb(value) if isinstance(value := row[name], dict) else value for name in columns],
+        )
 
 
 @pytest.mark.parametrize(("role", "table", "column"), sorted(UPDATABLE_COLUMNS))
@@ -125,19 +129,23 @@ def test_another_organizations_rows_cannot_be_changed(
         assert connection.execute(update, [ours.organization_id]).rowcount == 1
 
 
-def test_a_run_cannot_reference_another_organizations_certificate(
-    pools: dict[str, ConnectionPool], ours: Tenant, theirs: Tenant
+@pytest.mark.parametrize("theirs_is", ["certificate", "requirements"])
+def test_a_run_cannot_reference_another_organizations_rows(
+    pools: dict[str, ConnectionPool], ours: Tenant, theirs: Tenant, theirs_is: str
 ) -> None:
+    certificate_id = (theirs if theirs_is == "certificate" else ours).certificate_id
+    requirement_set_id = (theirs if theirs_is == "requirements" else ours).requirement_set_id
     with (
         pytest.raises(errors.ForeignKeyViolation),
         organization_transaction(pools[API], ours.organization_id) as connection,
     ):
         connection.execute(
             """
-            INSERT INTO app.check_runs (organization_id, certificate_id, as_of)
-            VALUES (%s, %s, '2027-01-15')
+            INSERT INTO app.check_runs
+              (organization_id, certificate_id, requirement_set_id, as_of)
+            VALUES (%s, %s, %s, '2027-01-15')
             """,
-            [ours.organization_id, theirs.certificate_id],
+            [ours.organization_id, certificate_id, requirement_set_id],
         )
 
 
@@ -148,10 +156,11 @@ def test_a_failed_transaction_saves_nothing_and_clears_the_organization(
         with organization_transaction(pools[API], ours.organization_id) as connection:
             connection.execute(
                 """
-                INSERT INTO app.check_runs (organization_id, certificate_id, as_of)
-                VALUES (%s, %s, '2027-01-15')
+                INSERT INTO app.check_runs
+                  (organization_id, certificate_id, requirement_set_id, as_of)
+                VALUES (%s, %s, %s, '2027-01-15')
                 """,
-                [ours.organization_id, ours.certificate_id],
+                [ours.organization_id, ours.certificate_id, ours.requirement_set_id],
             )
             raise RuntimeError
 

@@ -97,16 +97,19 @@ def retry_job(connection: psycopg.Connection, job: ClaimedJob) -> None:
     _release(connection, job, status="queued", delay=retry_delay(job.attempt))
 
 
-def fail_job(connection: psycopg.Connection, job: ClaimedJob) -> None:
-    """Give up on the job, and mark its run as failed unless an attempt already finished it."""
+def fail_job(connection: psycopg.Connection, job: ClaimedJob, *, reason: str | None = None) -> None:
+    """Give up on the job, and mark its run as failed unless an attempt already finished it.
+
+    The reason is a fixed code, never the text of an error.
+    """
     require_lease(connection, job)
     _release(connection, job, status="failed")
     run = connection.execute(
         """
-        UPDATE app.check_runs SET status = 'failed'
+        UPDATE app.check_runs SET status = 'failed', failure_reason = %s
         WHERE organization_id = %s AND id = %s AND status = 'queued'
         """,
-        [job.organization_id, job.check_run_id],
+        [reason, job.organization_id, job.check_run_id],
     )
     if run.rowcount > 0:
         record_event(
