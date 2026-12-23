@@ -21,7 +21,7 @@
     "check:tooling": "node --test \"scripts/*.test.mjs\"",
     "check:licenses": "node scripts/check-licenses.mjs",
     "eval": "cd backend && uv run --env-file ../.env python -m evals.run",
-    "api:types": "cd backend && uv run --env-file ../.env.example python scripts/export_openapi.py openapi.json && cd ../frontend && pnpm exec openapi-typescript ../backend/openapi.json --output src/lib/api/schema.d.ts"
+    "api:types": "cd backend && uv run python scripts/export_openapi.py openapi.json && cd ../frontend && pnpm exec openapi-typescript ../backend/openapi.json --output src/lib/api/schema.d.ts"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",
