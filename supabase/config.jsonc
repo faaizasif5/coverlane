@@ -14,6 +14,10 @@
       "http://localhost:3100/auth/callback"
     ],
     "enable_signup": true,
+    // Guests of the demo (ADR 19).
+    "enable_anonymous_sign_ins": true,
+    // Per hour. All guests share it, because Supabase sees only our web server.
+    "rate_limit": { "anonymous_users": 1000 },
     "minimum_password_length": 8,
     "email": {
       // Otherwise anyone could take an address that is not theirs.
