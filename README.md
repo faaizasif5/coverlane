@@ -99,8 +99,8 @@ On the real hosts on 2026-12-24, reading one certificate took 5.2 seconds and wr
 
 ## Known limitations
 
-- **Accuracy on real certificates is unknown.** That is one reason why a person confirms every field.
-- **Only PDFs with real text work.** Scans and filled-in PDF forms are refused with a message.
+- **It does not read real certificates well enough yet.** In a first test with 20 public ones, it handled 19% of the fields correctly and left most of the rest to a person. [What fails and why](docs/evals.md)
+- **Only PDFs with real text work.** Scans without text and filled-in PDF forms are refused with a message. Scans with recognized text are accepted, but that text often has mistakes.
 - **Emails are never really sent.** They go to a test inbox.
 - **It is a demo, not a service.** It runs on free plans that sleep, without backups or monitoring. One worker handles one check at a time, and all users share one free AI quota.
 - **Memory on the real host is unmeasured,** because the free plan does not show it. In a local test on 2026-12-22, before the final container was built, the API and worker used at most 377 MB of 512 MB.
