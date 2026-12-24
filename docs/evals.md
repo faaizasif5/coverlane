@@ -1,6 +1,6 @@
 # Eval results
 
-Two kinds of certificates, never mixed: real ones, tested once by hand, and our own synthetic ones, which `pnpm eval` runs. **The app does not read real certificates well enough yet.**
+Two kinds of certificates, never mixed: real ones, tested by hand, and our own synthetic ones, which `pnpm eval` runs. **The app does not read real certificates well enough yet.**
 
 ## 2026-12-24, real certificates after two fixes, `openai/gpt-oss-120b` on Groq
 
@@ -17,7 +17,7 @@ The AI read the same 25 certificates again, after we changed our check for the i
 **This still fails the pass mark, and the numbers are too good.** We chose the fixes by looking at these same certificates. We have collected 10 new ones that the app has not read, and we keep them for a fair test of the next change.
 
 - **Scans are the problem.** On the four real certificates that are not scans, 72 of 96 fields were correct (75%) and none was wrong. On the 16 scans, 131 of 384 were correct (34%).
-- **The text behind a scan's picture is too damaged.** On scans, our check still refuses most of what the AI reads correctly, because the misread text cannot confirm it. The next step is to read the picture itself.
+- **The text behind a scan's picture is too damaged.** Our check often cannot confirm on misread text what the AI read correctly. Policy numbers, insurers and the certificate holder on a scan always go to a person, because nothing on the page shows a misread letter. The next step is to read the picture itself.
 
 ## 2026-12-24, first test with real certificates, `openai/gpt-oss-120b` on Groq
 
@@ -44,6 +44,24 @@ Only the certificate's own page was tested, without its attachments. Phone numbe
 ## Synthetic certificates
 
 **These are our own, in simple layouts, so the numbers below do not show accuracy on real certificates.**
+
+### 2026-12-24, with the new reply format, `openai/gpt-oss-120b` on Groq
+
+One run over the same 29 certificates. ([Full results](../backend/evals/results/eval-2026-12-24T190628Z-gpt-oss-120b.json))
+
+| Result | All (696 fields) | Held out (240 fields) |
+|---|---|---|
+| Correct value, or correctly not stated | 640 (92.0%) | 211 (87.9%) |
+| Contradiction correctly left to a person | 11 | 4 |
+| Left to a person without need | 35 | 15 |
+| Reported missing, but stated | 10 | 10 |
+| Wrong value accepted | 0 | 0 |
+
+- **The held-out certificates did worse than before, because of one empty reply.** On `grid_injected_instructions`, which has hidden instructions, the AI listed nothing at all. That is 24 of the 25 mistakes there.
+- **After this run we added a rule:** if the AI lists nothing, every field goes to a person. With it, the same saved replies give 0 fields reported missing and 45 left to a person. That certificate shaped a rule, so it no longer counts as held out.
+- **Emails:** all 27 drafts passed the checks.
+
+This run meets the pass mark over all certificates, but not over the held-out ones alone.
 
 ### 2026-12-23, `openai/gpt-oss-120b` on Groq
 

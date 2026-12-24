@@ -83,17 +83,17 @@ These choices matter most:
 
 **All certificates are our own synthetic ones in simple layouts. These numbers do not show accuracy on real certificates.**
 
-One run on 2026-12-23 with `openai/gpt-oss-120b` on Groq, over 29 certificates with 24 fields each. Ten of them were held out, so nothing was tuned on them.
+One run on 2026-12-24 with `openai/gpt-oss-120b` on Groq, over 29 certificates with 24 fields each. Ten of them were held out, so nothing was tuned on them before this run.
 
 | Result | All (696 fields) | Held out (240 fields) |
 |---|---|---|
-| Correct value, or correctly not stated | 631 (90.7%) | 235 (97.9%) |
+| Correct value, or correctly not stated | 640 (92.0%) | 211 (87.9%) |
 | Contradiction correctly left to a person | 11 | 4 |
-| Left to a person without need | 46 | 1 |
-| Reported missing, but stated | 8 | 0 |
+| Left to a person without need | 35 | 15 |
+| Reported missing, but stated | 10 | 10 |
 | Wrong value accepted | 0 | 0 |
 
-The held-out certificates turned out to be no harder than the others. [More about these results](docs/evals.md)
+24 of the 25 mistakes on the held-out certificates come from one with hidden instructions, where the AI listed nothing at all. The app now sends every field to a person if that happens. [More about these results](docs/evals.md)
 
 On the real hosts on 2026-12-24, reading one certificate took 5.2 seconds and writing one email 0.8 seconds, each measured once. Waking the sleeping API took 23, 60 and 24 seconds. [All measurements](docs/adr/0006-free-hosting.md)
 
