@@ -1,5 +1,6 @@
 "use client";
 
+import { Wrench } from "lucide-react";
 import { useActionState } from "react";
 
 import { FormError } from "@/components/form-error";
@@ -19,25 +20,24 @@ export function BreakIt({ vendorId }: { vendorId: string }) {
   return (
     <section
       aria-labelledby="break-it"
-      className="space-y-5 rounded-lg border bg-card p-6"
+      className="rounded-lg border-2 border-dashed border-input/60 p-5"
     >
-      <div className="space-y-1">
-        <h2 id="break-it" className="font-medium">
-          Break it
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Start a new check of the expired sample and watch it recover. The
-          fault is simulated and affects only that check. The recovery is real,
-          with a shorter wait after a crash.
-        </p>
-      </div>
-      <form action={submit} className="space-y-4">
-        <ul className="space-y-4">
+      <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+        <Wrench aria-hidden className="size-3.5" />
+        Demo tools
+      </p>
+      <h2 id="break-it" className="mt-2 font-semibold">
+        Break it
+      </h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Start a new check of the expired sample and watch it recover. The fault
+        is simulated and affects only that check. The recovery is real, with a
+        shorter wait after a crash.
+      </p>
+      <form action={submit} className="mt-4 flex flex-col gap-4">
+        <ul className="divide-y border-t">
           {Object.entries(FAULTS).map(([fault, { name, promise }]) => (
-            <li
-              key={fault}
-              className="space-y-2 sm:flex sm:items-center sm:justify-between sm:gap-6 sm:space-y-0"
-            >
+            <li key={fault} className="space-y-2.5 py-4 last:pb-0">
               <div>
                 <h3 id={`fault-${fault}`} className="text-sm font-medium">
                   {name}
