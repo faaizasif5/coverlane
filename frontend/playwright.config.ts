@@ -15,6 +15,8 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   // A test that passes only sometimes points to a real problem.
   retries: 0,
+  // One worker reads every certificate, so more browsers would only wait for each other.
+  workers: 2,
   timeout: 90_000,
   expect: { timeout: 15_000 },
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
