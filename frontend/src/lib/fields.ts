@@ -159,12 +159,17 @@ export interface Reading {
   open: number;
 }
 
-/** Whether the field still has a value that nothing else on the certificate confirms. */
+/**
+ * Whether the field still has a value that nothing else on the certificate confirms. Writing the
+ * same value differently, such as 1000000 for 1,000,000, does not change it.
+ */
 export function mustCompare(
   { name, status, value }: ReviewedField,
   text: string,
 ): boolean {
-  return status === "unconfirmed" && text === editable(name, value);
+  if (status !== "unconfirmed") return false;
+  const typed = readTyped(name, text);
+  return "value" in typed && typed.value === value;
 }
 
 /**

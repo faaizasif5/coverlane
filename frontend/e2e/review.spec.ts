@@ -201,6 +201,34 @@ test("missing fields need one tick for their group, or their values", () => {
   expect(partly.notOnCertificate).toHaveLength(4);
 });
 
+test("a value to check stays one until it really changes", () => {
+  const limit: ReviewedField = {
+    name: "umbrella_limit",
+    value: "5000000",
+    status: "unconfirmed",
+    evidence: null,
+    confirmed_value: null,
+  };
+  const read = (text: string, ticked: string[] = []) =>
+    readAnswers([limit], {
+      texts: { umbrella_limit: text },
+      absent: new Set(["umbrella_limit"]),
+      compared: new Set(ticked),
+    });
+
+  // Written differently, it is still the value that nobody has compared.
+  for (const text of ["5,000,000", "5000000", " $5,000,000 "]) {
+    expect(read(text).errors["umbrella_limit"]).toContain("Compare it");
+    expect(read(text, ["umbrella_limit"]).compared).toEqual(["umbrella_limit"]);
+  }
+  for (const text of ["4,000,000", ""]) {
+    expect(read(text, ["umbrella_limit"]).errors["umbrella_limit"]).toBe(
+      undefined,
+    );
+    expect(read(text, ["umbrella_limit"]).compared).toEqual([]);
+  }
+});
+
 test("a finished review compares the confirmed dates with the day", async ({
   page,
 }) => {

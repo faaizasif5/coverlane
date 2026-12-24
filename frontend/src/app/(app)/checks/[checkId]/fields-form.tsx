@@ -438,14 +438,15 @@ const STATES: Record<
 };
 
 function stateOf(
-  { name, value, status }: ReviewedField,
+  field: ReviewedField,
   text: string,
   isAbsent: boolean,
   isCompared: boolean,
 ): State {
+  const { name, value, status } = field;
   if (isAbsent) return "absent";
+  if (mustCompare(field, text)) return isCompared ? "compared" : "unconfirmed";
   if (text !== editable(name, value)) return "changed";
-  if (status === "unconfirmed" && isCompared) return "compared";
   return status === "found" ? "read" : status;
 }
 
