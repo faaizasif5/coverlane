@@ -25,12 +25,13 @@ export function BrandLink({
       <Image
         src={brand.logo}
         alt=""
-        width={28}
-        height={28}
+        width={32}
+        height={32}
         priority
-        className={cn("shrink-0", isOnDark && "size-8 rounded-md bg-white p-1")}
+        className="shrink-0"
       />
-      <span className="text-lg font-semibold tracking-tight rail:sr-only">
+      {/* The wordmark of the logo, as text so that it uses our font. */}
+      <span className="text-xl font-[650] tracking-[-0.04em] lowercase rail:sr-only">
         {brand.name}
       </span>
     </Link>
