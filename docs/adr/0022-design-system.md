@@ -15,6 +15,10 @@ The first screens used one narrow column, the system font and one accent color. 
 - **A menu with three items:** Overview, Vendors and Settings. It shrinks to icons on a tablet, or when a page needs the width, and is behind a button on a phone.
 - **Vendors is a page of its own** with search and a filter. Overview keeps the vendors grouped by urgency. Both use the list that the API already returned.
 - **Searching happens in the browser,** and the text is not put in the address, so names do not end up in server logs.
+- **Review progress counts answers, never a review.** "23 of 24 filled in, 1 needs you" is something the app knows. Whether a person compared a value with the document is not, so it never says "checked". The count and the confirmation use the same function, so they cannot disagree.
+- **A small screen hides the document or the fields and keeps both loaded.** Nothing typed is lost, and the document is not loaded again.
+- **An enlarged page is drawn with at most 4 million pixels.** Five sharp pages at 200% would otherwise use too much memory.
+- **Durations are shown only for automatic steps.** The time before a person's step is waiting, not work.
 
 ## Alternatives
 
