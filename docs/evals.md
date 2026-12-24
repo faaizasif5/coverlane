@@ -19,10 +19,10 @@ This run fails the pass mark in [ADR 9](adr/0009-person-confirms-extraction.md).
 - **Our own check rejects most correct readings.** Before it, the model had 287 of the 432 fields right on the 18 real certificates it answered. The check marks dates, amounts and yes/no answers unclear if the page has others that belong to no field. The form always has some, such as its issue date and the limit for medical expenses.
 - **Some replies are unusable.** On 6 of the 20 real certificates, the first reply could not be used. Where we recorded the reason, it had left out required fields, so Groq rejected it. A second or third attempt helped for 4. One of the other two also failed all five attempts in the app.
 - **16 of the 20 real certificates are scans with recognized text behind the picture.** The app accepts them as text. Only 192 of the 259 values that we looked for were in that text without mistakes, compared with 57 of 57 in the other four. Misread letters, such as 0 for O, caused half of the 20 wrong values.
-- **Opening files worked** for all 25 pages. Two of the five samples are refused as a complete file, because they have too much text.
+- **The app opened every certificate page, but would refuse most of the complete files.** 17 of the 20 real certificates and 2 of the 5 samples were inside a file with more than five pages, such as a whole contract. We cut out the certificate's page first.
 - **The steps after a person confirms worked.** We took three real certificates through the local app. One could not be read. For the other two, the app filled in only 3 and 5 of the 24 fields. After the right answers were entered, the findings and the drafted emails were right.
 
-Only the certificate's own page was tested, without its attachments. Phone numbers and email addresses were removed before the text went to Groq. With 20 real certificates, 9 of them from one county, this shows causes better than exact rates.
+Only the certificate's own page was tested, without its attachments. Phone numbers and email addresses were removed before the text went to Groq, also in the local app, which does not do that by itself. With 20 real certificates, 9 of them from one county, this shows causes better than exact rates.
 
 ## Synthetic certificates
 
