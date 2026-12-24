@@ -25,6 +25,6 @@ ADR 6 puts the API and the worker into one free container. That leaves open what
 ## Consequences
 
 - Splitting the settings prevents accidents, such as a key in the wrong log. It does not stop code that already runs in the container, because both processes have the same user.
-- If one process fails, the other restarts too, and the app is away for about a minute.
+- If one process fails, the other restarts too, and the app is away until both have started.
 - The daily call makes it less likely that Supabase pauses the project. Supabase does not promise what counts as activity.
 - `pnpm container:test` runs the real image with 512 MB. It needs Docker, so `pnpm check` leaves it out and CI has its own job.
