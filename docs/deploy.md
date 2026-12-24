@@ -34,12 +34,14 @@ The worker's address starts with `coverlane_worker.PROJECT`. The app refuses to 
 ## First setup
 
 1. **Supabase project.** Create it in US East. Turn off the Data API, and turn on SSL enforcement. Download the certificate from the database settings. If it differs from `backend/supabase-ca.crt`, replace that file and commit it before you deploy. It is public.
-2. **Tables.** Run these commands in the repository, with the project's reference in place of `PROJECT`. The first opens the browser to sign in. The second only lists what the third applies. Without `--remote`, `db push` changes the database on your computer. Never add `--include-seed`, because the seed sets public passwords.
+2. **Tables.** Run this in PowerShell in the repository. Fill in the project and host. The first line asks for the database password without showing it. The preview lists what the last command applies. Without `--remote`, `db push` changes the database on your computer. Never add `--include-seed`, because the seed sets public passwords.
 
-   ```sh
-   pnpm exec supabase login
-   pnpm exec supabase db push --remote=PROJECT --dry-run
-   pnpm exec supabase db push --remote=PROJECT
+   ```powershell
+   $env:PGPASSWORD = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString)).Password
+   $db = 'postgresql://postgres.PROJECT@HOST.pooler.supabase.com:5432/postgres?sslmode=verify-full&sslrootcert=backend/supabase-ca.crt'
+   pnpm exec supabase db push --remote=$db --dry-run
+   pnpm exec supabase db push --remote=$db
+   Remove-Item Env:PGPASSWORD
    ```
 
 3. **Passwords for the two restricted roles.** `\password` encrypts them before they leave your computer. It needs local Supabase running. The first command gives it the certificate that proves who answers. Fill in the project and host in the second.
@@ -61,7 +63,7 @@ Never run `supabase config push`. `supabase/config.jsonc` has the settings for t
 
 ## Changing it
 
-- **New migration:** run `pnpm exec supabase db push --remote=PROJECT` before you merge the release to `main`. Look at what `--dry-run` lists first.
+- **New migration:** apply it as in step 2 of the setup, before you merge the release to `main`.
 - **Undo a deployment:** Vercel has "Instant Rollback", and Render has "Rollback" on an earlier deployment. Neither undoes a migration. Write a new one instead.
 - **Replace a secret:** create the new one, enter it on the host, wait for the deployment, and then delete the old one. A new role password stops the running app until the host has the new address.
 
