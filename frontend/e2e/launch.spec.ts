@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+
 import { expect, type Page, test } from "@playwright/test";
 
 const VENDOR = "Northwind Example Roofing LLC";
@@ -165,6 +167,32 @@ test("only the host can make the daily call that wakes the app", async ({
   expect(
     await call({ authorization: `Bearer ${process.env.CRON_SECRET}` }),
   ).toBe(200);
+});
+
+test("the daily call waits until the API has woken up", async ({ request }) => {
+  let isDone = false;
+  const answer = request
+    .get(`${WITHOUT_API}/api/keep-awake`, {
+      headers: { authorization: `Bearer ${process.env.CRON_SECRET}` },
+    })
+    .finally(() => {
+      isDone = true;
+    });
+  await new Promise((resolve) => setTimeout(resolve, 2_000));
+  expect(isDone).toBe(false);
+
+  const asked: (string | undefined)[] = [];
+  const api = createServer((incoming, response) => {
+    asked.push(incoming.url);
+    // Render's own answers while it starts the container are no success either.
+    response.writeHead(asked.length === 1 ? 503 : 200).end();
+  }).listen(8199, "127.0.0.1");
+  try {
+    expect((await answer).status()).toBe(200);
+    expect(asked).toEqual(["/health", "/health"]);
+  } finally {
+    api.close();
+  }
 });
 
 /** The file that the browser chose, once it is loaded. */

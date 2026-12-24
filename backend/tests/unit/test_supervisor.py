@@ -15,17 +15,26 @@ def python(code: str) -> Program:
     return Program("test", [sys.executable, "-c", code], {})
 
 
-WAITS = python("import time; time.sleep(60)")
-
-
 @pytest.mark.parametrize("code", [0, 3])
-def test_stops_everything_when_one_program_ends(code: int) -> None:
-    started = time.monotonic()
+def test_stops_everything_when_one_program_ends(tmp_path: Path, code: int) -> None:
+    signs = tmp_path / "signs"
+    keeps_running = python(
+        "import time\n"
+        "for _ in range(600):\n"
+        f"    open({str(signs)!r}, 'a').write('.')\n"
+        "    time.sleep(0.1)"
+    )
+    ends = python(
+        "import pathlib, time\n"
+        f"while not pathlib.Path({str(signs)!r}).exists(): time.sleep(0.1)\n"
+        f"raise SystemExit({code})"
+    )
 
-    is_clean = supervise([python(f"raise SystemExit({code})"), WAITS], Event(), SECONDS_TO_STOP)
+    assert not supervise([keeps_running, ends], Event(), SECONDS_TO_STOP)
 
-    assert not is_clean
-    assert time.monotonic() - started < 30
+    signs_so_far = signs.read_text()
+    time.sleep(1)
+    assert signs.read_text() == signs_so_far, "it is still running"
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot ask to stop. CI runs this.")
