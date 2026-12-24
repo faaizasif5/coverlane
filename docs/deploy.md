@@ -33,26 +33,29 @@ The worker's address starts with `coverlane_worker.PROJECT`. The app refuses to 
 
 ## First setup
 
-1. **Supabase project.** Create it in US East. Turn off the Data API, and turn on SSL enforcement.
-2. **Tables.** Run both commands in the repository. They ask for what they need. Never add `--include-seed`, because the seed sets public passwords.
+1. **Supabase project.** Create it in US East. Turn off the Data API, and turn on SSL enforcement. Download the certificate from the database settings. If it differs from `backend/supabase-ca.crt`, replace that file and commit it before you deploy. It is public.
+2. **Tables.** Run these commands in the repository. The first opens the browser to sign in, and the others ask for what they need. Never add `--include-seed`, because the seed sets public passwords.
 
    ```sh
+   pnpm exec supabase login
    pnpm exec supabase link
    pnpm exec supabase db push
    ```
 
-3. **Passwords for the two restricted roles.** `\password` encrypts them before they leave your computer. It needs local Supabase running. Fill in the project and host.
+3. **Passwords for the two restricted roles.** `\password` encrypts them before they leave your computer. It needs local Supabase running. The first command gives it the certificate that proves who answers. Fill in the project and host in the second.
 
    ```sh
-   docker exec -it supabase_db_coverlane psql "postgresql://postgres.PROJECT@HOST.pooler.supabase.com:5432/postgres?sslmode=require"
+   docker cp backend/supabase-ca.crt supabase_db_coverlane:/tmp/supabase-ca.crt
+   docker exec -it supabase_db_coverlane psql "postgresql://postgres.PROJECT@HOST.pooler.supabase.com:5432/postgres?sslmode=verify-full&sslrootcert=/tmp/supabase-ca.crt"
    ```
 
    Then type `\password coverlane_api`, and after it `\password coverlane_worker`.
 4. **Bucket.** Create the private bucket `certificates`, which accepts only `application/pdf` of up to 4 MB.
-5. **Render.** Create a Blueprint from this repository. Render reads `render.yaml` and asks for the secrets.
-6. **Vercel.** Import the repository with `frontend` as its root directory, and allow files outside it. Set `API_URL`, `SITE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `CRON_SECRET`, `TURNSTILE_SITE_KEY`, `DEMO_ENABLED=true`, `BREAK_IT_ENABLED=true` and `GOOGLE_SIGN_IN_ENABLED=true`.
-7. **Sign-in.** In Supabase, set the site URL, and allow only `SITE_URL/auth/callback` to send people back. Turn on Google and anonymous sign-ins. Turn off email.
-8. **Bot check.** Keep this order, or the demo stops working or stays unprotected: create the Turnstile widget, set its site key in Vercel and redeploy, turn on the check in Supabase with its secret key, and only then raise Supabase's limit for anonymous sign-ins.
+5. **Branch.** Both hosts read their settings from the branch they deploy. Choose `main`, once a release with these files is on it.
+6. **Render.** Create a Blueprint from this repository. Render reads `render.yaml` and asks for the secrets.
+7. **Vercel.** Import the repository with `frontend` as its root directory, and allow files outside it. Set `API_URL`, `SITE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `CRON_SECRET`, `TURNSTILE_SITE_KEY`, `DEMO_ENABLED=true`, `BREAK_IT_ENABLED=true` and `GOOGLE_SIGN_IN_ENABLED=true`. **Choose only the Production environment for each.** Vercel also publishes a preview of every pushed branch, and an unreviewed one must not reach the live data.
+8. **Sign-in.** In Supabase, set the site URL, and allow only `SITE_URL/auth/callback` to send people back. Turn on Google and anonymous sign-ins. Turn off email.
+9. **Bot check.** Keep this order, or the demo stops working or stays unprotected: create the Turnstile widget, set its site key in Vercel and redeploy, turn on the check in Supabase with its secret key, and only then raise Supabase's limit for anonymous sign-ins.
 
 Never run `supabase config push`. `supabase/config.jsonc` has the settings for this computer and would replace the live ones.
 
@@ -67,7 +70,7 @@ Never run `supabase config push`. `supabase/config.jsonc` has the settings for t
 | Sign | Meaning |
 |---|---|
 | "Waking up" for more than three minutes | Open `/alive` on the Render address. If it answers but `/health` does not, the problem is the database. |
-| `/health` says "unavailable" | Supabase may have paused the project. Restore it in its dashboard. The data stays. |
+| `/health` says "unavailable" | Supabase may have paused the project. Restore it in its dashboard. The data stays. If it is running, the database address or the certificate in the image is wrong. |
 | Render restarts again and again | Its log says `program_ended` and which program it was. A refused setting is named above that line. |
 | Checks stay on "Checking" | Look for `worker_crashed` or `job_failed` in Render's log. |
 | The daily call failed in Vercel | Read its answer. 401 means that `CRON_SECRET` changed without a new deployment, and 503 that the API did not wake up. |

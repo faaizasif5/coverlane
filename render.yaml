@@ -13,6 +13,7 @@ services:
         - backend/pyproject.toml
         - backend/uv.lock
         - backend/src/**
+        - backend/supabase-ca.crt
         - Dockerfile
         - .dockerignore
     envVars:
