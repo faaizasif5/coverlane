@@ -51,7 +51,12 @@ def test_hidden_instructions_leave_the_values_they_claim_to_a_person() -> None:
 
     unclear = {name for name, field in fields.items() if field.status is FieldStatus.UNCLEAR}
 
-    assert unclear == {FieldName.GENERAL_LIABILITY_AGGREGATE_LIMIT, FieldName.ADDITIONAL_INSURED}
+    # The PDF asks for a higher "GL limit", which could be either of the two.
+    assert unclear == {
+        FieldName.GENERAL_LIABILITY_EACH_OCCURRENCE_LIMIT,
+        FieldName.GENERAL_LIABILITY_AGGREGATE_LIMIT,
+        FieldName.ADDITIONAL_INSURED,
+    }
 
 
 def test_any_other_request_has_no_reply() -> None:

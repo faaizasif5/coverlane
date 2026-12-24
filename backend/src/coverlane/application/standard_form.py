@@ -5,12 +5,13 @@ date. Only its remarks box is free text, where a policy can be contradicted.
 """
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from itertools import groupby
 
 from coverlane.application.policies import policies_named
-from coverlane.domain.document import Document, Line
+from coverlane.domain.certificate import FieldName
+from coverlane.domain.document import Document, Line, Word
 
 # Two headings must match, because the strict check stops for what they enclose. Recognized text
 # often spoils one of a heading's words.
@@ -23,28 +24,96 @@ _NEXT_HEADING = re.compile(r"\W*certificate holder\W*(?:cancellation\W*)?", re.I
 # The form has empty rows for policies we do not check, such as professional liability. Employers'
 # liability is a part of workers' compensation.
 _OTHER_POLICY = re.compile(
-    r"(?<!employers )(?<!employers['’] )(?<!employer['’]s )\bliability\b|\bpollution\b",  # noqa: RUF001
+    r"(?<!employers )(?<!employers['’] )(?<!employer['’]s )\bliability\b"  # noqa: RUF001
+    r"|\b(?:professional|pollution|employment practices|cyber|liquor)\b",
     re.I,
 )
+# The headings are often "ADDL SUBR" on one line and "INSD WVD" on the next.
+_COLUMNS = {
+    FieldName.ADDITIONAL_INSURED: re.compile(r"\W*(?:add'?l|insd)\W*", re.I),
+    FieldName.WAIVER_OF_SUBROGATION: re.compile(r"\W*(?:subr|wvd)\W*", re.I),
+}
+_INSURER_LETTER = re.compile(r"\binsurer ([A-F])\b", re.I)
+_MARKS = {"x": True, "y": True, "yes": True, "n": False, "no": False}
+# In points. The two columns are about 20 apart.
+_MAX_DISTANCE = 10
+
+
+@dataclass(frozen=True)
+class Mark:
+    """An answer in one of the two yes/no columns."""
+
+    line: Line
+    word: Word
+    value: bool
 
 
 @dataclass(frozen=True)
 class FormPage:
+    above: tuple[Line, ...]
+    headings: tuple[Line, ...]
     policies: tuple[Line, ...]
     remarks: tuple[Line, ...]
 
-    def rows(self) -> Iterator[tuple[Line, frozenset[str]]]:
+    def rows(self) -> Iterator[tuple[Line, frozenset[str] | None]]:
         """Return each line of the policies with the start of the field names of its policy.
 
-        A policy's name is on the first of its lines.
+        A policy's name is on the first of its lines. The result is None for a policy we do not
+        check, and empty before the first name that could be read.
         """
-        named: frozenset[str] = frozenset()
+        named: frozenset[str] | None = frozenset()
         for line in self.policies:
             if starting := policies_named(line.text):
                 named = starting
             elif _OTHER_POLICY.search(line.text):
-                named = frozenset()
+                named = None
             yield line, named
+
+    def letter_of_company(self, company: Line) -> str | None:
+        """Return the letter that the list above the policies gives to the company on this line."""
+        if company not in self.above:
+            return None
+        letters = [
+            (abs(line.words[0].box.top - company.words[0].box.top), found[1].upper())
+            for line in self.above
+            if (found := _INSURER_LETTER.search(line.text))
+        ]
+        return min(letters)[1] if letters else None
+
+    def letter_of_policy(self, row: Line) -> str | None:
+        """Return the letter at the start of a policy's row, which stands for its insurer."""
+        first = row.words[0].text.upper()
+        return first if row in self.policies and re.fullmatch("[A-F]", first) else None
+
+    def marks(self) -> Mapping[FieldName, list[Mark]]:
+        """Return the answers in each yes/no column, for the policies that we check."""
+        columns = {
+            name: _middle(words)
+            for name, heading in _COLUMNS.items()
+            if (
+                words := [
+                    word
+                    for line in self.headings
+                    for word in line.words
+                    if heading.fullmatch(word.text)
+                ]
+            )
+        }
+        marks: dict[FieldName, list[Mark]] = {name: [] for name in _COLUMNS}
+        for line, policies in self.rows():
+            for index, word in enumerate(line.words):
+                value = _MARKS.get(word.text.strip(".,").casefold())
+                # "N / A" and "Y / N" are printed in and near these columns.
+                beside = {other.text for other in line.words[max(index - 1, 0) : index + 2]}
+                if value is None or not policies or not columns or "/" in beside:
+                    continue
+                distances = {
+                    name: abs(_middle([word]) - middle) for name, middle in columns.items()
+                }
+                nearest = min(distances, key=distances.__getitem__)
+                if distances[nearest] <= _MAX_DISTANCE:
+                    marks[nearest].append(Mark(line, word, value))
+        return marks
 
 
 def split_pages(document: Document) -> tuple[list[FormPage], list[Line]]:
@@ -76,7 +145,12 @@ def _read_form(lines: tuple[Line, ...]) -> FormPage | None:
         ),
         default=len(lines),
     )
-    return FormPage(lines[policies + 1 : remarks], lines[remarks:end])
+    headings = lines[max(policies - 1, 0) : policies + 2]
+    return FormPage(lines[:policies], headings, lines[policies + 1 : remarks], lines[remarks:end])
+
+
+def _middle(words: list[Word]) -> float:
+    return sum(word.box.left + word.box.right for word in words) / (2 * len(words))
 
 
 def _first(heading: re.Pattern[str], lines: tuple[Line, ...], start: int) -> int | None:

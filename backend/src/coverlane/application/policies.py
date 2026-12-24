@@ -15,6 +15,8 @@ _POLICIES = {
     "umbrella_": re.compile(r"\bumb(?:rella)?\b", re.I),
 }
 
+POLICIES = tuple(_POLICIES)
+
 
 def policies_named(text: str) -> frozenset[str]:
     """Return the start of the field names of each policy the text names."""

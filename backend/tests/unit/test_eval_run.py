@@ -24,8 +24,7 @@ class EmptyLlm:
     """Reports that certificates state nothing, and writes a bad email."""
 
     def complete(self, request: LlmRequest) -> LlmReply:
-        nothing: dict[str, list[object]] = {name.value: [] for name in FieldName}
-        text = json.dumps(nothing) if request.schema_name == "certificate" else "not JSON"
+        text = '{"places": []}' if request.schema_name == "certificate" else "not JSON"
         return LlmReply(text, input_tokens=100, output_tokens=10)
 
 

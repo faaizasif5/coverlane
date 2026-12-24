@@ -9,13 +9,12 @@ import pytest
 from test_extraction import Place, document, extract, place
 
 from coverlane.domain.certificate import ExtractedField, FieldName, FieldStatus
-from coverlane.domain.document import Document, Line
+from coverlane.domain.document import Box, Document, Line, Word
 
 GL_EACH = FieldName.GENERAL_LIABILITY_EACH_OCCURRENCE_LIMIT
 GL_AGGREGATE = FieldName.GENERAL_LIABILITY_AGGREGATE_LIMIT
 GL_NUMBER = FieldName.GENERAL_LIABILITY_POLICY_NUMBER
 GL_EXPIRY = FieldName.GENERAL_LIABILITY_EXPIRY_DATE
-GL_INSURER = FieldName.GENERAL_LIABILITY_INSURER
 AUTO_EXPIRY = FieldName.AUTO_LIABILITY_EXPIRY_DATE
 AUTO_LIMIT = FieldName.AUTO_LIABILITY_LIMIT
 UMBRELLA_NUMBER = FieldName.UMBRELLA_POLICY_NUMBER
@@ -121,6 +120,7 @@ def test_a_policy_number_alone_is_not_the_heading_of_the_table() -> None:
 
 
 UMBRELLA_ROW = "UMBRELLA UM-300 07/01/2026 07/01/2027 EACH OCCURRENCE $5,000,000"
+OTHER_ROW = "PROFESSIONAL LIABILITY PL-400 09/01/2026 09/01/2027 $4,000,000"
 
 
 @pytest.mark.parametrize(
@@ -134,10 +134,11 @@ UMBRELLA_ROW = "UMBRELLA UM-300 07/01/2026 07/01/2027 EACH OCCURRENCE $5,000,000
         pytest.param(GL_EXPIRY, place("2027-08-01", "08/01/2027", 9), id="date of the auto policy"),
         pytest.param(GL_EXPIRY, place("2026-06-01", "06/01/2026", 1), id="issue date"),
         pytest.param(GL_NUMBER, place("CA-200", "CA-200", 9), id="number of the auto policy"),
+        pytest.param(GL_NUMBER, place("PL-400", "PL-400", 12), id="number of another policy"),
     ],
 )
 def test_a_value_from_the_wrong_place_is_unclear(name: FieldName, answer: Place) -> None:
-    source = document(*FORM[: REMARK - 1], UMBRELLA_ROW, *FORM[REMARK - 1 :])
+    source = document(*FORM[: REMARK - 1], UMBRELLA_ROW, OTHER_ROW, *FORM[REMARK - 1 :])
     assert extract(source, ANSWERS)[name].status is FieldStatus.FOUND
 
     assert extract(source, ANSWERS | {name: [answer]})[name].status is FieldStatus.UNCLEAR
@@ -191,4 +192,169 @@ def test_a_policy_number_on_a_scan_goes_to_a_person() -> None:
     assert fields[GL_NUMBER] == ExtractedField(FieldStatus.UNCLEAR)
     assert fields[GL_EXPIRY].status is FieldStatus.FOUND
     # Nothing was read, so there is nothing to doubt.
-    assert fields[GL_INSURER].status is FieldStatus.MISSING
+    assert fields[UMBRELLA_NUMBER].status is FieldStatus.MISSING
+
+
+def test_insurers_and_the_holder_on_a_scan_go_to_a_person() -> None:
+    """Recognized text spoils their letters, or puts them beside another name."""
+    source = document("INSURED Example Roofing LLC", "INSURER A : Acme Surety", *FORM)
+    source_of = {
+        FieldName.INSURED_NAME: [place("Example Roofing LLC", "Example Roofing LLC", 1)],
+        FieldName.GENERAL_LIABILITY_INSURER: [place("Acme Surety", "Acme Surety", 2)],
+        GL_NUMBER: [place("GL-100", "GL-100", 5)],
+        FieldName.CERTIFICATE_HOLDER: [place("Example Builders Inc.", "Example Builders Inc.", 16)],
+    }
+    names = set(source_of) - {GL_NUMBER}
+
+    fields = extract(source, source_of)
+    assert {name for name in names if fields[name].status is FieldStatus.FOUND} == names
+    fields = extract(replace(source, scanned=True), source_of)
+    assert {name for name in names if fields[name].status is FieldStatus.UNCLEAR} == names - {
+        FieldName.INSURED_NAME
+    }
+
+
+def test_a_policy_with_some_values_is_unclear_about_the_others() -> None:
+    """Each row of the form has a number, dates and an insurer, so the LLM forgot them."""
+    fields = extract(document(*FORM), ANSWERS)
+
+    unclear = {name for name, field in fields.items() if field.status is FieldStatus.UNCLEAR}
+    assert unclear == {
+        # A certificate always names both companies.
+        FieldName.INSURED_NAME,
+        FieldName.CERTIFICATE_HOLDER,
+        FieldName.GENERAL_LIABILITY_INSURER,
+        FieldName.AUTO_LIABILITY_INSURER,
+        FieldName.AUTO_LIABILITY_POLICY_NUMBER,
+    }
+
+
+def test_an_insurer_alone_is_not_a_policy() -> None:
+    source = document("INSURER A: Acme Surety", *FORM)
+    insurer = FieldName.UMBRELLA_INSURER
+
+    fields = extract(source, {insurer: [place("Acme Surety", "Acme Surety", 1)]})
+
+    assert fields[insurer].status is FieldStatus.UNCLEAR
+
+
+FLAG = FieldName.ADDITIONAL_INSURED
+WAIVER = FieldName.WAIVER_OF_SUBROGATION
+ADDITIONAL_COLUMN = 200
+WAIVER_COLUMN = 222
+
+
+def form_with_columns(*marks: tuple[int, str, int]) -> Document:
+    """Add the two columns, and a mark at a line and a distance from the left."""
+    headings = [(2, "INSD", ADDITIONAL_COLUMN), (2, "WVD", WAIVER_COLUMN)]
+    form = document(FORM[0], FORM[1].replace("ADDL SUBR ", ""), *FORM[2:])
+    lines = [
+        replace(
+            line,
+            words=line.words
+            + tuple(
+                Word(text, Box(left, line.number * 10, left + 5, line.number * 10 + 9))
+                for number, text, left in (*headings, *marks)
+                if number == line.number
+            ),
+        )
+        for line in form.lines
+    ]
+    return Document(tuple(lines))
+
+
+@pytest.mark.parametrize(("mark", "value"), [("X", True), ("Y", True), ("N", False)])
+def test_a_mark_in_a_yes_no_column_is_an_answer(mark: str, value: bool) -> None:
+    source = form_with_columns((3, mark, ADDITIONAL_COLUMN), (3, "Y", WAIVER_COLUMN))
+    answer = "yes" if value else "no"
+
+    fields = extract(source, {FLAG: [place(answer, mark, 3)], WAIVER: [place("yes", "Y", 3)]})
+
+    assert (fields[FLAG].value, fields[WAIVER].value) == (value, True)
+    evidence = fields[FLAG].evidence
+    assert evidence is not None
+    assert evidence.box.left == ADDITIONAL_COLUMN
+
+
+@pytest.mark.parametrize(
+    ("marks", "answer"),
+    [
+        pytest.param([(3, "X", WAIVER_COLUMN)], place("yes", "X", 3), id="the other column"),
+        pytest.param([(3, "X", 150)], place("yes", "X", 3), id="no column"),
+        pytest.param([(3, "N", ADDITIONAL_COLUMN)], place("yes", "N", 3), id="opposite answer"),
+        pytest.param([(12, "X", ADDITIONAL_COLUMN)], place("yes", "X", 12), id="below the table"),
+        pytest.param(
+            [(3, "N", ADDITIONAL_COLUMN), (9, "Y", ADDITIONAL_COLUMN)],
+            place("yes", "Y", 9),
+            id="policies differ",
+        ),
+    ],
+)
+def test_a_doubtful_mark_is_unclear(marks: list[tuple[int, str, int]], answer: Place) -> None:
+    assert extract(form_with_columns(*marks), {FLAG: [answer]})[FLAG].status is FieldStatus.UNCLEAR
+
+
+def test_not_applicable_is_not_a_no() -> None:
+    """The form prints "N / A" in this column for workers' compensation."""
+    source = form_with_columns(
+        (3, "Y", ADDITIONAL_COLUMN),
+        (9, "N", ADDITIONAL_COLUMN),
+        (9, "/", ADDITIONAL_COLUMN + 6),
+        (9, "A", ADDITIONAL_COLUMN + 8),
+    )
+
+    assert extract(source, {FLAG: [place("yes", "Y", 3)]})[FLAG].value is True
+
+
+def test_a_mark_that_the_llm_left_out_is_unclear() -> None:
+    source = form_with_columns((3, "Y", ADDITIONAL_COLUMN))
+
+    fields = extract(source, {})
+
+    assert fields[FLAG].status is FieldStatus.UNCLEAR
+    assert fields[WAIVER].status is FieldStatus.MISSING
+
+
+LETTERS = [
+    "INSURER A : Acme Surety",
+    "INSURER B : Example Mutual",
+]
+
+
+@pytest.mark.parametrize(
+    ("company", "line", "status"),
+    [
+        ("Acme Surety", 1, FieldStatus.FOUND),
+        ("Example Mutual", 2, FieldStatus.UNCLEAR),
+    ],
+)
+def test_an_insurer_must_have_the_letter_of_its_policy(
+    company: str, line: int, status: FieldStatus
+) -> None:
+    source = document(*LETTERS, *FORM[:2], f"A {FORM[2]}", *FORM[3:])
+    insurer = FieldName.GENERAL_LIABILITY_INSURER
+
+    fields = extract(
+        source,
+        {insurer: [place(company, company, line)], GL_NUMBER: [place("GL-100", "GL-100", 5)]},
+    )
+
+    assert fields[insurer].status is status
+
+
+def test_the_nearest_letter_belongs_to_the_company() -> None:
+    """A company is often a little above or below its letter, on a line of its own."""
+    form = document("INSURER A :", "Acme Surety", "INSURER B :", FORM[1], f"B {FORM[2]}", *FORM[3:])
+    moved = [replace(word, box=replace(word.box, top=12)) for word in form.lines[1].words]
+    lines = (form.lines[0], replace(form.lines[1], words=tuple(moved)), *form.lines[2:])
+    insurer = FieldName.GENERAL_LIABILITY_INSURER
+
+    fields = extract(
+        Document(lines),
+        {
+            insurer: [place("Acme Surety", "Acme Surety", 2)],
+            GL_NUMBER: [place("GL-100", "GL-100", 5)],
+        },
+    )
+
+    assert fields[insurer].status is FieldStatus.UNCLEAR
