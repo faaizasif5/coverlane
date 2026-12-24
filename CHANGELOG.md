@@ -2,6 +2,32 @@
 
 Notable changes to Coverlane, one entry per release.
 
+## v0.5.0 - 2026-12-24
+
+Coverlane is online at <https://coverlane-beta.vercel.app>, with a landing page and a new design. It runs on free hosts.
+
+### Added
+
+- A landing page and a privacy page
+- One container for the API and worker on Render, the web app on Vercel, and a hosted Supabase project, with a [deployment guide](docs/deploy.md)
+- A "waking up" message while the sleeping API starts, and a daily call that keeps the database in use
+- A bot check with Cloudflare Turnstile before a new demo
+- A menu, a Vendors page with search and filters, and an overview that counts what needs attention
+- On the review screen: zoom and page buttons, a bar that leads to the next field that needs a person, and a view for phones
+- A README with diagrams, measured results and known limitations
+
+### Changed
+
+- A new design for every screen
+- The steps of a run are a timeline with technical details
+- A database on another computer needs an encrypted connection with a checked certificate, or the app does not start
+- Google sign-in now works with a real account
+
+### Known gaps
+
+- Accuracy on real certificates is unknown, and memory on the real host is unmeasured.
+- No real person has been timed in the demo yet.
+
 ## v0.4.0 - 2026-12-23
 
 Accounts, and a demo that anyone can try and break without one. It still runs only locally.
