@@ -108,6 +108,45 @@ test("the demo says so if the bot check never loads", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("the demo says why a slow bot check takes long", async ({ page }) => {
+  await page.clock.install();
+  const message = page.getByText("Checking that you are not a bot");
+  await replaceBotCheck(page, "window.botCheck = options");
+  await page.goto(`${WITH_BOT_CHECK}/`);
+
+  // A quick answer shows no message, also not later.
+  await startCheck();
+  await expect(message).toHaveCount(0);
+  await failCheck();
+  await page.clock.runFor("00:04");
+  await expect(message).toHaveCount(0);
+
+  await startCheck();
+  await page.clock.fastForward("00:03");
+  await expect(message).toBeVisible();
+  await failCheck();
+  await expect(message).toHaveCount(0);
+
+  await startCheck();
+  await page.clock.fastForward("00:03");
+  await expect(message).toBeVisible();
+  await page.evaluate("botCheck.callback('a-token')");
+  await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
+
+  async function startCheck() {
+    await page.evaluate("delete window.botCheck");
+    await page.getByRole("button", { name: "Try the demo" }).click();
+    await page.waitForFunction("window.botCheck");
+  }
+
+  async function failCheck() {
+    await page.evaluate("botCheck['error-callback']('110200')");
+    await expect(
+      page.getByText("We could not check that you are not a bot"),
+    ).toBeVisible();
+  }
+});
+
 test("anyone can read the privacy page", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Privacy" }).click();
