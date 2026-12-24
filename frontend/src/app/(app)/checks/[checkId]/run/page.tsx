@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { Loading } from "@/components/notice";
+import { Page } from "@/components/page";
 import { SampleNote } from "@/components/sample-note";
 import { getRun } from "@/lib/api/checks";
 import { brand } from "@/lib/brand";
@@ -18,7 +18,13 @@ export default function RunPage({
   params,
 }: PageProps<"/checks/[checkId]/run">) {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense
+      fallback={
+        <Page>
+          <Loading />
+        </Page>
+      }
+    >
       <Run params={params} />
     </Suspense>
   );
@@ -29,29 +35,38 @@ async function Run({
 }: Pick<PageProps<"/checks/[checkId]/run">, "params">) {
   const { checkId } = await params;
   const result = await getRun(checkId);
-  if (result.status !== "ok") return <CheckProblem problem={result} />;
+  if (result.status !== "ok") {
+    return (
+      <Page>
+        <CheckProblem problem={result} />
+      </Page>
+    );
+  }
 
   const run = result.data;
   return (
-    <div className="space-y-6">
-      <div className="space-y-4">
-        <Link
-          href={`/checks/${run.id}`}
-          className="text-sm text-primary underline-offset-4 hover:underline"
-        >
-          Back to the check
-        </Link>
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Steps</h1>
-          <p className="break-words text-muted-foreground">
+    <Page
+      crumbs={[
+        { label: "Vendors", href: "/vendors" },
+        { label: run.vendor.name, href: `/vendors/${run.vendor.id}` },
+        {
+          label: `Coverage on ${formatDate(run.as_of)}`,
+          href: `/checks/${run.id}`,
+        },
+      ]}
+      title="Steps"
+      description={
+        <>
+          <p>
             {run.vendor.name}, coverage on {formatDate(run.as_of)}
           </p>
           {run.sample && <SampleNote />}
-        </div>
-      </div>
+        </>
+      }
+    >
       {/* Breaking a check opens another run on this same page. */}
       <LiveRun key={run.id} loaded={run} />
       {run.can_break && <BreakIt vendorId={run.vendor.id} />}
-    </div>
+    </Page>
   );
 }

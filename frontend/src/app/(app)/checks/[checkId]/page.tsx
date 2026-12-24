@@ -5,9 +5,11 @@ import { Suspense } from "react";
 import { CheckStatus } from "@/components/check-status";
 import { LocalTime } from "@/components/local-time";
 import { Loading, Notice } from "@/components/notice";
+import { Page } from "@/components/page";
 import { RefreshWhileChecking } from "@/components/refresh-while-checking";
 import { RetryButton } from "@/components/retry-button";
 import { SampleNote } from "@/components/sample-note";
+import { Button } from "@/components/ui/button";
 import { getCheck, type Review } from "@/lib/api/checks";
 import { brand } from "@/lib/brand";
 import { formatDate } from "@/lib/dates";
@@ -26,12 +28,15 @@ export const metadata: Metadata = { title: `Check | ${brand.name}` };
 
 export default function CheckPage({ params }: PageProps<"/checks/[checkId]">) {
   return (
-    // The layout gives this page more room.
-    <div data-wide>
-      <Suspense fallback={<Loading />}>
-        <Check params={params} />
-      </Suspense>
-    </div>
+    <Suspense
+      fallback={
+        <Page isWide>
+          <Loading />
+        </Page>
+      }
+    >
+      <Check params={params} />
+    </Suspense>
   );
 }
 
@@ -40,42 +45,47 @@ async function Check({
 }: Pick<PageProps<"/checks/[checkId]">, "params">) {
   const { checkId } = await params;
   const result = await getCheck(checkId);
-  if (result.status !== "ok") return <CheckProblem problem={result} />;
+  if (result.status !== "ok") {
+    return (
+      <Page isWide>
+        <CheckProblem problem={result} />
+      </Page>
+    );
+  }
 
   const review = result.data;
   return (
-    <div className="space-y-6">
-      <div className="space-y-4">
-        <Link
-          href={`/vendors/${review.vendor.id}`}
-          className="text-sm break-words text-primary underline-offset-4 hover:underline"
-        >
-          {review.vendor.name}
-        </Link>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">
-              Coverage on {formatDate(review.as_of)}
-            </h1>
-            <LocalTime
-              label={review.sample ? "Started" : "Uploaded"}
-              value={review.created_at}
-            />
-            {review.sample && <SampleNote />}
-            <Link
-              href={`/checks/${review.id}/run`}
-              className="text-sm text-primary underline-offset-4 hover:underline"
-            >
+    <Page
+      isWide
+      crumbs={[
+        { label: "Vendors", href: "/vendors" },
+        { label: review.vendor.name, href: `/vendors/${review.vendor.id}` },
+      ]}
+      title={`Coverage on ${formatDate(review.as_of)}`}
+      description={
+        <>
+          <LocalTime
+            label={review.sample ? "Started" : "Uploaded"}
+            value={review.created_at}
+          />
+          {review.sample && <SampleNote />}
+        </>
+      }
+      actions={
+        <>
+          <div role="status">
+            <CheckStatus status={review.status} />
+          </div>
+          <Button variant="outline" size="sm" asChild>
+            <Link href={`/checks/${review.id}/run`}>
               {review.can_break
                 ? "See each step, or break it"
                 : "See each step"}
             </Link>
-          </div>
-          <div role="status">
-            <CheckStatus status={review.status} />
-          </div>
-        </div>
-      </div>
+          </Button>
+        </>
+      }
+    >
       <HighlightProvider fields={review.fields}>
         <div className="grid items-start gap-8 lg:grid-cols-2">
           <CertificatePanel checkId={review.id} />
@@ -84,7 +94,7 @@ async function Check({
           </div>
         </div>
       </HighlightProvider>
-    </div>
+    </Page>
   );
 }
 

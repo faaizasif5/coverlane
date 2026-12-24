@@ -1,51 +1,71 @@
-import Link from "next/link";
+import { LogOut } from "lucide-react";
 import { type ReactNode, Suspense } from "react";
 
 import { signOut } from "@/app/sign-in/actions";
-import { BrandLink } from "@/components/brand-link";
-import { Button } from "@/components/ui/button";
+import { Initials } from "@/components/initials";
 import { getOrganization } from "@/lib/api/organization";
 
+import { PhoneMenu, Sidebar } from "./app-nav";
 import { DemoBanner } from "./demo-banner";
 
 export default function SignedInLayout({ children }: { children: ReactNode }) {
   return (
-    // A page can ask for more room, for example to show a document next to its fields.
-    <div className="[--page-width:64rem] has-data-wide:[--page-width:80rem]">
-      <header className="border-b bg-card">
-        <div className="mx-auto flex max-w-(--page-width) flex-wrap items-center justify-between gap-x-6 gap-y-2 px-6 py-3">
-          <BrandLink href="/dashboard" />
-          <div className="flex min-w-0 items-center gap-4">
-            <Suspense>
-              <OrganizationName />
-            </Suspense>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/settings">Settings</Link>
-            </Button>
-            <form action={signOut}>
-              <Button type="submit" variant="outline" size="sm">
-                Sign out
-              </Button>
-            </form>
-          </div>
+    <>
+      <a
+        href="#content"
+        className="sr-only z-50 rounded-md bg-card px-4 py-2 text-sm font-medium shadow-md outline-none focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:ring-2 focus:ring-ring"
+      >
+        Skip to content
+      </a>
+      <div className="md:flex">
+        <Sidebar account={<Account />} />
+        <PhoneMenu account={<Account />} />
+        <div className="min-w-0 flex-1">
+          <Suspense>
+            <DemoBanner />
+          </Suspense>
+          <main id="content" tabIndex={-1} className="outline-none">
+            {children}
+          </main>
         </div>
-      </header>
+      </div>
+    </>
+  );
+}
+
+function Account() {
+  return (
+    <div className="space-y-1">
       <Suspense>
-        <DemoBanner />
+        <Company />
       </Suspense>
-      <main className="mx-auto max-w-(--page-width) px-6 py-10">
-        {children}
-      </main>
+      <form action={signOut}>
+        <button
+          type="submit"
+          title="Sign out"
+          className="flex h-9 w-full items-center gap-3 rounded-md px-3 text-sm font-medium text-sidebar-muted transition-colors outline-none hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-white"
+        >
+          <LogOut aria-hidden className="size-4 shrink-0" />
+          <span className="rail:sr-only">Sign out</span>
+        </button>
+      </form>
     </div>
   );
 }
 
-async function OrganizationName() {
+async function Company() {
   const result = await getOrganization();
   if (result.status !== "ok") return null;
+  const { name, demo_ends_at } = result.data;
   return (
-    <span className="truncate text-sm text-muted-foreground">
-      {result.data.name}
-    </span>
+    <div className="flex items-center gap-3 px-1 py-2" title={name}>
+      <Initials name={name} className="size-8" />
+      <div className="min-w-0 text-sm rail:sr-only">
+        <p className="truncate font-medium">{name}</p>
+        {demo_ends_at && (
+          <p className="text-xs text-sidebar-muted">Demo workspace</p>
+        )}
+      </div>
+    </div>
   );
 }

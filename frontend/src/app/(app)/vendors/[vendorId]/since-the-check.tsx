@@ -1,3 +1,6 @@
+import { Clock, TriangleAlert } from "lucide-react";
+import { cn } from "cn";
+
 import type { CheckInHistory, Result } from "@/lib/api/vendors";
 
 /**
@@ -15,23 +18,31 @@ export function SinceTheCheck({
   const known = new Set(check?.issues?.map(({ reason }) => reason));
   const reasons = result.reasons.filter((reason) => !known.has(reason));
   if (reasons.length === 0) return null;
+  const isExpiring = result.standing === "expiring_soon";
+  const Icon = isExpiring ? Clock : TriangleAlert;
   return (
     <section
       aria-labelledby="since-the-check"
-      className="rounded-lg border bg-card px-5 py-4 text-sm"
+      className={cn(
+        "flex items-start gap-3 rounded-lg px-5 py-4 text-sm",
+        isExpiring
+          ? "bg-warning-tint text-warning-text"
+          : "bg-destructive-tint text-destructive-text",
+      )}
     >
-      <h2 id="since-the-check" className="font-medium">
-        {result.standing === "expiring_soon"
-          ? "Expiring soon"
-          : "Expired since the check"}
-      </h2>
-      <ul className="mt-1 space-y-1 text-muted-foreground">
-        {reasons.map((reason) => (
-          <li key={reason} className="break-words">
-            {reason}
-          </li>
-        ))}
-      </ul>
+      <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <div className="min-w-0">
+        <h2 id="since-the-check" className="font-semibold">
+          {isExpiring ? "Expiring soon" : "Expired since the check"}
+        </h2>
+        <ul className="mt-1 space-y-1">
+          {reasons.map((reason) => (
+            <li key={reason} className="break-words">
+              {reason}
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }
