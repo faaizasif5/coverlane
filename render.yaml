@@ -1,0 +1,33 @@
+# The API and the worker in one free container (ADRs 6 and 23). docs/deploy.md explains the setup.
+services:
+  - type: web
+    name: coverlane-api
+    runtime: docker
+    plan: free
+    region: virginia
+    # Not /health: a restart cannot repair the database.
+    healthCheckPath: /alive
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - backend/pyproject.toml
+        - backend/uv.lock
+        - backend/src/**
+        - Dockerfile
+        - .dockerignore
+    envVars:
+      - key: DEMO_ENABLED
+        value: "true"
+      - key: BREAK_IT_ENABLED
+        value: "true"
+      # Render asks for these. They are never written down here.
+      - key: API_DATABASE_URL
+        sync: false
+      - key: WORKER_DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
