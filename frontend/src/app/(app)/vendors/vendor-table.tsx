@@ -8,6 +8,7 @@ import { cn } from "cn";
 
 import { CheckProgress } from "@/components/check-progress";
 import { Initials } from "@/components/initials";
+import { SampleNote } from "@/components/sample-note";
 import {
   StandingBadge,
   type StandingId,
@@ -161,16 +162,17 @@ function Row({ vendor }: { vendor: ListedVendor }) {
           <div className="min-w-0">
             <Link
               href={`/vendors/${id}`}
-              className="rounded-sm font-medium break-words underline-offset-4 outline-none after:absolute after:inset-0 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              className="rounded-sm font-medium wrap-anywhere underline-offset-4 outline-none after:absolute after:inset-0 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
             >
               {name}
             </Link>
             <p className="break-all text-muted-foreground">{contact_email}</p>
+            {latest_result?.sample && <SampleNote />}
             <div className="mt-2 lg:hidden">
               <StandingBadge id={standingOf(vendor)} />
             </div>
             <div className="mt-2 space-y-2 text-muted-foreground md:hidden">
-              {issue && <p className="break-words">{issue}</p>}
+              {issue && <p className="wrap-anywhere">{issue}</p>}
               {!isDone && progress}
             </div>
           </div>
@@ -179,8 +181,9 @@ function Row({ vendor }: { vendor: ListedVendor }) {
       <TableCell className="whitespace-nowrap max-lg:hidden">
         <StandingBadge id={standingOf(vendor)} />
       </TableCell>
-      <TableCell className="max-w-72 break-words text-muted-foreground max-md:hidden">
-        {issue ?? (latest_result ? "No issues found" : "Not known yet")}
+      <TableCell className="max-w-72 wrap-anywhere text-muted-foreground max-md:hidden">
+        {/* The status next to it says "please review". */}
+        {issue ?? (latest_result ? "None" : "Not known yet")}
       </TableCell>
       <TableCell className="text-muted-foreground max-md:hidden">
         {progress}

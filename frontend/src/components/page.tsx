@@ -75,7 +75,7 @@ function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
             )}
             <Link
               href={href}
-              className="rounded-sm break-words text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-w-0 rounded-sm wrap-anywhere text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
             >
               {label}
             </Link>

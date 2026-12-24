@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { LoadProblem } from "@/components/load-problem";
 import { LoadingList } from "@/components/notice";
 import { Page } from "@/components/page";
+import { SampleNote } from "@/components/sample-note";
 import { StandingBadge, standingOf } from "@/components/standing";
 import { Button } from "@/components/ui/button";
 import { getOrganization } from "@/lib/api/organization";
@@ -78,6 +79,7 @@ async function Vendor({
             From the check for {formatDate(latest_result.as_of)}
           </p>
         )}
+        {latest_result?.sample && <SampleNote />}
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-[21rem_minmax(0,1fr)]">
         <div className="min-w-0 space-y-6">

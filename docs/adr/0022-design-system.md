@@ -9,7 +9,7 @@ The first screens used one narrow column, the system font and one accent color. 
 ## Decision
 
 - **All colors are variables in `globals.css`.** Forest is for the sidebar and main actions, teal for links and what is selected. Warning, error, success and information have three colors each: one for icons and bars, a pale one for backgrounds, and a darker one for text.
-- **Text always reaches a contrast of 4.5, and borders of controls reach 3.** The plain teal and amber do not (4.40 and 3.64 on white), which is why there are darker ones for text.
+- **Text always reaches a contrast of 4.5, and borders of form fields reach 3.** The plain teal and amber do not (4.40 and 3.64 on white), which is why there are darker ones for text.
 - **Green means that something was done,** such as saved, sent or fixed. "No issues found, please review" is teal, because green would look like an approval.
 - **Status always has words and an icon** as well as a color.
 - **A menu with three items:** Overview, Vendors and Settings. It shrinks to icons on a tablet, or when a page needs the width, and is behind a button on a phone.

@@ -75,6 +75,13 @@ test("no screen scrolls sideways", async ({ page }) => {
   await expect(page.getByText("Ready to review").first()).toBeVisible();
   const check = new URL(page.url()).pathname;
 
+  // The worst case: a name that has no place to break.
+  const name = "A".repeat(150);
+  await page.goto(`${vendor}/edit`);
+  await page.getByLabel("Company name").fill(name);
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+
   for (const width of [375, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 812 });
     for (const path of [
@@ -94,12 +101,14 @@ test("no screen scrolls sideways", async ({ page }) => {
     ]) {
       await page.goto(path);
       await expect(page.getByRole("heading").first()).toBeVisible();
-      const overflow = await page.evaluate(
-        () =>
-          document.documentElement.scrollWidth -
-          document.documentElement.clientWidth,
+      // Also inside the box of the vendor list, which would cut the rest off.
+      const overflow = await page.evaluate(() =>
+        [
+          document.documentElement,
+          ...document.querySelectorAll(":has(> table)"),
+        ].map((box) => box.scrollWidth - box.clientWidth),
       );
-      expect(overflow, `${path} at ${width} px`).toBe(0);
+      expect(Math.max(...overflow), `${path} at ${width} px`).toBe(0);
     }
   }
 });
