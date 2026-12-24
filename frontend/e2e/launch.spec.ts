@@ -108,6 +108,44 @@ test("anyone can read the privacy page", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
 });
 
+test("every public page has the same frame", async ({ page }) => {
+  for (const path of ["/", "/privacy", "/sign-in", "/demo-ended"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expect(
+      page.getByRole("banner").getByRole("link", { name: "Coverlane" }),
+      path,
+    ).toHaveAttribute("href", "/");
+    const footer = page.getByRole("contentinfo");
+    await expect(footer).toContainText("not insurance or legal advice");
+    await expect(footer.getByRole("link", { name: "Privacy" })).toBeVisible();
+  }
+});
+
+test("the landing page shows the demo and the app at once", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto("/");
+  await expect(
+    page.getByRole("button", { name: "Try the demo" }),
+  ).toBeInViewport({ ratio: 1 });
+  const screen = page.getByRole("img", { name: /^A certificate/ });
+  await expect(screen).toHaveCount(1);
+  const phone = await screen.evaluate(shownFile);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(screen).toBeInViewport();
+  // A phone gets a picture of the phone view, because the wide one would be too small to read.
+  await expect.poll(() => screen.evaluate(shownFile)).not.toBe(phone);
+});
+
+/** The file that the browser chose, once it is loaded. */
+async function shownFile(image: HTMLElement | SVGElement) {
+  const chosen = image as HTMLImageElement;
+  await chosen.decode();
+  return new URL(chosen.currentSrc).searchParams.get("url");
+}
+
 /** Answers in this order, and keeps giving the last one. */
 async function answerStatus(page: Page, answers: boolean[]) {
   let asked = 0;

@@ -82,7 +82,7 @@ test("no screen scrolls sideways", async ({ page }) => {
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("heading", { name })).toBeVisible();
 
-  for (const width of [375, 768, 1024, 1280]) {
+  for (const width of [375, 768, 1024, 1280, 1536]) {
     await page.setViewportSize({ width, height: 812 });
     for (const path of [
       "/",
