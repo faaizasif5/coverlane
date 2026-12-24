@@ -19,6 +19,8 @@ The first screens used one narrow column, the system font and one accent color. 
 - **A small screen hides the document or the fields and keeps both loaded.** Nothing typed is lost, and the document is not loaded again.
 - **An enlarged page is drawn with at most 4 million pixels.** Five sharp pages at 200% would otherwise use too much memory.
 - **Durations are shown only for automatic steps.** The time before a person's step is waiting, not work.
+- **Pages outside the app share one frame,** `PublicPage`, with the notice that this is a demonstration in every footer. On the dark top, `data-on-forest` changes the color variables, so buttons and texts need no second version.
+- **The landing page shows the real review screen,** taken from a sample. A phone gets a picture of the phone view. The pictures avoid date fields, because browsers write dates differently in each country.
 
 ## Alternatives
 
