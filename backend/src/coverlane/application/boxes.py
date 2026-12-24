@@ -23,8 +23,10 @@ POLICY_FIELDS: Mapping[str, str] = {
     "umbrella": "umbrella_",
     "workers": "workers_compensation_",
 }
-# One amount. Words after it are fine, but not a unit or a second amount.
-_AMOUNT = re.compile(r"\D*(\d(?:[\d,. ]*\d)?)(?! ?(?:k|m|mm|mil\w*|thou\w*)\b)\D*", re.I)
+# One amount, maybe with cents. Words after it are fine, but not a unit or a second amount.
+_AMOUNT = re.compile(
+    r"\D*(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d\d)?(?! ?(?:k|m|mm|mil\w*|thou\w*)\b)\D*", re.I
+)
 _ANSWERS = {"Y": "yes", "X": "yes", "YES": "yes", "N": "no", "NO": "no"}
 
 
@@ -100,11 +102,7 @@ def _with_century(day: str | None) -> str | None:
 
 def _digits(text: str | None) -> str:
     amount = _AMOUNT.fullmatch(text or "")
-    return re.sub(r"[^0-9]", "", without_cents(amount[1])) if amount else ""
-
-
-def without_cents(amount: str) -> str:
-    return re.sub(r"\.\d\d$", "", amount.strip())
+    return amount[1].replace(",", "") if amount else ""
 
 
 def _answer(text: str | None) -> str | None:

@@ -38,6 +38,7 @@ def read_pdf(data: bytes) -> Document:
         raise UnsupportedPdfError(PdfProblem.TOO_LARGE)
 
     lines: list[Line] = []
+    widths: list[float] = []
     scanned = False
     with _parser_errors_hidden(), pdfplumber.open(BytesIO(data)) as pdf:
         if len(pdf.pages) > MAX_PAGES:
@@ -45,6 +46,7 @@ def read_pdf(data: bytes) -> Document:
         for page in pdf.pages:
             for words in _lines_of_words(page):
                 lines.append(Line(len(lines) + 1, page.page_number, words))
+            widths.append(float(page.width))
             scanned = scanned or _is_mostly_images(page, _visible_part(page))
             page.close()
 
@@ -55,7 +57,7 @@ def read_pdf(data: bytes) -> Document:
         or sum(len(line.aligned_text) for line in lines) > _MAX_ALIGNED_CHARACTERS
     ):
         raise UnsupportedPdfError(PdfProblem.TOO_LONG)
-    return Document(tuple(lines), scanned)
+    return Document(tuple(lines), scanned, tuple(widths))
 
 
 def _lines_of_words(page: Page) -> list[tuple[Word, ...]]:

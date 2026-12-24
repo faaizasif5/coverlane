@@ -28,7 +28,7 @@ WORKERS_NUMBER = FieldName.WORKERS_COMPENSATION_POLICY_NUMBER
 ADDITIONAL = FieldName.ADDITIONAL_INSURED
 
 
-def document(page: Page, *others: Page) -> Document:
+def document(page: Page, *others: Page, scale: float = 1) -> Document:
     lines: list[Line] = []
     for number, each in enumerate((page, *others), start=1):
         for top, texts in sorted(each.items()):
@@ -36,16 +36,18 @@ def document(page: Page, *others: Page) -> Document:
             for start, text in sorted(texts.items()):
                 left = float(start)
                 for word in text.split():
-                    words.append(Word(word, Box(left, top, left + 4 * len(word), top + 8)))
+                    box = (left, top, left + 4 * len(word), top + 8)
+                    words.append(Word(word, Box(*(scale * side for side in box))))
                     left += 4 * len(word) + 3
             lines.append(Line(len(lines) + 1, number, tuple(words)))
-    return Document(tuple(lines), scanned=True)
+    widths = (612 * scale,) * (1 + len(others))
+    return Document(tuple(lines), scanned=True, page_widths=widths)
 
 
 def fields(
-    copied: Boxes | None = None, page: Page = PAGE, *others: Page
+    copied: Boxes | None = None, page: Page = PAGE, *others: Page, scale: float = 1
 ) -> dict[FieldName, ExtractedField]:
-    return compare(copied or boxes(), document(page, *others), 1)
+    return compare(copied or boxes(), document(page, *others, scale=scale), 1)
 
 
 def test_what_the_picture_and_the_text_agree_on_is_found_with_its_place() -> None:
@@ -116,6 +118,26 @@ def test_a_value_that_the_text_does_not_have_is_for_a_person(name: FieldName, pa
     assert (field.status, field.value) == (UNCONFIRMED, expected)
 
 
+def test_a_large_page_is_compared_like_a_usual_one() -> None:
+    """All distances grow with the page. Otherwise parts of a name or row would count as whole."""
+    longer = changed(192, {40: "Northwind Example Roofing LLC West"})
+    usual, large = fields(page=longer), fields(page=longer, scale=1700 / 612)
+
+    assert large[FieldName.INSURED_NAME].status is UNCONFIRMED
+    assert {name: (field.status, field.value) for name, field in large.items()} == {
+        name: (field.status, field.value) for name, field in usual.items()
+    }
+
+
+def test_a_date_at_the_end_of_time_is_no_problem() -> None:
+    """Some systems print it for a policy without an end."""
+    copied = boxes(GENERAL | {"expiry": "12/31/9999"}, AUTO)
+
+    result = fields(copied, changed(304, {390: "I2/3I/9999"}))
+
+    assert (result[GL_ENDS].status, result[GL_ENDS].value) == (FOUND, date(9999, 12, 31))
+
+
 def test_a_year_can_have_two_digits() -> None:
     copied = boxes(GENERAL | {"effective": "07/01/26"}, AUTO)
 
@@ -140,6 +162,8 @@ def test_dates_with_the_same_strokes_are_not_the_same(year: str) -> None:
         ("1,000,000 CSL", (FOUND, 1_000_000)),
         ("25,000/50,000", (UNCLEAR, None)),
         ("$1M", (UNCLEAR, None)),
+        ("$ 500,000 00", (UNCLEAR, None)),
+        ("100,000 300,000", (UNCLEAR, None)),
     ],
 )
 def test_a_limit_is_one_whole_amount(
@@ -174,19 +198,43 @@ def test_a_value_from_another_policy_is_not_found() -> None:
     assert result[GL_AGGREGATE].status is UNCONFIRMED
 
 
-def test_rows_with_the_wrong_kind_are_not_found() -> None:
+# Scanners often save pages of 1700 by 2200 points.
+@pytest.mark.parametrize("scale", [1, 1700 / 612])
+def test_rows_with_the_wrong_kind_are_not_found(scale: float) -> None:
     """The model copied everything correctly, but took one policy for the other."""
-    result = fields(boxes(GENERAL | {"kind": "auto"}, AUTO | {"kind": "general"}))
+    swapped = boxes(GENERAL | {"kind": "auto"}, AUTO | {"kind": "general"})
+
+    result = fields(swapped, scale=scale)
 
     assert result[GL_NUMBER].value == "AU-SYN-2002"
     for name in (GL_NUMBER, GL_ENDS, GL_INSURER, AUTO_NUMBER, AUTO_ENDS, AUTO_INSURER):
         assert result[name].status is UNCONFIRMED
 
 
-def test_a_policy_that_we_do_not_check_does_not_become_ours() -> None:
+@pytest.mark.parametrize("text", ["$ 3 000.000", "S 3,OOO,000", "3 000 000", "$3,000,000.00"])
+def test_a_limit_may_have_the_usual_mistakes_of_text_recognition(text: str) -> None:
+    assert fields(page=changed(352, {540: text}))[AUTO_LIMIT].status is FOUND
+
+
+def test_a_remark_about_one_policy_does_not_mean_another() -> None:
+    result = fields(page=changed(540, {40: "The general liability deductible is $50,000."}))
+
+    assert result[WORKERS_NUMBER].status is MISSING
+
+
+def test_amounts_are_not_joined_in_the_text() -> None:
+    page = changed(352, {540: "$ 500,000 00"})
+
+    field = fields(boxes(GENERAL, AUTO | {"each_occurrence": "50000000"}), page)[AUTO_LIMIT]
+
+    assert field.status is UNCONFIRMED
+
+
+@pytest.mark.parametrize("name", ["PROFESSIONAL LIABILITY", "POLLUTION", "CYBER"])
+def test_a_policy_that_we_do_not_check_does_not_become_ours(name: str) -> None:
     row = {
         30: "B",
-        60: "PROFESSIONAL LIABILITY",
+        60: name,
         250: "PL-SYN-4",
         340: "01/02/2026",
         390: "01/03/2027",
@@ -313,6 +361,46 @@ def test_a_policy_that_the_model_skipped_is_not_called_missing() -> None:
     assert fields(page=page)[WORKERS_NUMBER].status is UNCLEAR
 
 
+EMPLOYERS = {60: "AND EMPLOYERS' LIABILITY", 250: "WC-12-34-5678"}
+
+
+def test_the_second_line_of_a_name_belongs_to_the_same_policy() -> None:
+    dates = {340: "08/01/2026", 390: "07/31/2027"}
+    umbrella = AUTO | {"kind": "umbrella", "policy_number": "WC-12-34-5678"}
+
+    skipped = fields(page=changed(452, EMPLOYERS | dates))
+    wrong = fields(boxes(GENERAL, AUTO, umbrella), changed(452, EMPLOYERS | dates))
+
+    assert skipped[WORKERS_NUMBER].status is UNCLEAR
+    assert wrong[FieldName.UMBRELLA_POLICY_NUMBER].status is UNCONFIRMED
+
+
+def test_a_number_like_a_date_does_not_make_the_effective_date_an_expiry() -> None:
+    copied = AUTO | {
+        "kind": "workers",
+        "policy_number": "WC-12-34-5678",
+        "effective": None,
+        "expiry": "08/01/2026",
+    }
+
+    result = fields(boxes(GENERAL, AUTO, copied), changed(452, EMPLOYERS | {340: "08/01/2026"}))
+
+    assert result[FieldName.WORKERS_COMPENSATION_EXPIRY_DATE].status is UNCONFIRMED
+
+
+@pytest.mark.parametrize("remark", [False, True])
+def test_a_policy_named_above_its_dates_is_not_called_missing(remark: bool) -> None:
+    umbrella = {40: "UMBRELLA LIABILITY"}, {40: "XS-1001", 340: "07/01/2026", 390: "07/01/2027"}
+    if remark:
+        page = PAGE | {552: {40: "Excess policy, $5,000,000, ends 07/01/2027"}}
+        result = fields(page=page)
+    else:
+        result = fields(None, PAGE, {100: umbrella[0], 112: umbrella[1]})
+
+    assert result[UMBRELLA_LIMIT].status is UNCLEAR
+    assert result[FieldName.UMBRELLA_POLICY_NUMBER].status is UNCLEAR
+
+
 def test_a_skipped_policy_is_noticed_without_the_headings_of_the_form() -> None:
     page = {top: texts for top, texts in PAGE.items() if top != 260}
 
@@ -365,6 +453,14 @@ def test_a_yes_or_no_needs_its_column(
     field = fields(copied, changed(540, {40: text}))[ADDITIONAL]
 
     assert (field.status, field.value) == expected
+
+
+def test_the_insured_is_found_beside_the_insurers_if_its_label_is_unreadable() -> None:
+    page = {top: texts for top, texts in changed(222, {310: "INSURER F :"}).items() if top != 187}
+
+    assert fields(page=page)[FieldName.INSURED_NAME].status is FOUND
+    agency = fields(boxes(insured="Harbor Example Agency"), page)
+    assert agency[FieldName.INSURED_NAME].status is UNCONFIRMED
 
 
 def test_without_a_name_the_field_is_for_a_person() -> None:
