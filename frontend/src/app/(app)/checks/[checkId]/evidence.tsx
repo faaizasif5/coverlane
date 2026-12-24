@@ -14,14 +14,22 @@ import type { FieldName, ReviewedField } from "@/lib/api/checks";
 
 export type Evidence = NonNullable<ReviewedField["evidence"]>;
 
-interface Highlight {
+/** The part that a small screen shows. A large one always shows both. */
+export type Part = "document" | "work";
+
+interface State {
   shown: Evidence[];
+  isRequested: boolean;
+  part: Part;
+}
+
+interface Highlight extends State {
   /** Marks where the document states these fields, or nothing if it states none. */
   show: (names: FieldName[]) => void;
-  /** Also brings the document into view, which a small screen may have scrolled away. */
+  /** Also brings the document into view, which a small screen may have hidden. */
   bringIntoView: (names: FieldName[]) => void;
-  isRequested: boolean;
   evidenceFor: (names: FieldName[]) => Evidence[];
+  open: (part: Part) => void;
 }
 
 const HighlightContext = createContext<Highlight | null>(null);
@@ -40,10 +48,11 @@ export function HighlightProvider({
   fields: ReviewedField[];
   children: ReactNode;
 }) {
-  const [{ shown, isRequested }, setHighlight] = useState<{
-    shown: Evidence[];
-    isRequested: boolean;
-  }>({ shown: [], isRequested: false });
+  const [state, setState] = useState<State>({
+    shown: [],
+    isRequested: false,
+    part: "work",
+  });
   const evidenceFor = useCallback(
     (names: FieldName[]) =>
       fields.flatMap(({ name, evidence }) =>
@@ -53,15 +62,24 @@ export function HighlightProvider({
   );
   const highlight = useMemo(
     () => ({
-      shown,
-      isRequested,
+      ...state,
       evidenceFor,
       show: (names: FieldName[]) =>
-        setHighlight({ shown: evidenceFor(names), isRequested: false }),
+        setState((current) => ({
+          ...current,
+          shown: evidenceFor(names),
+          isRequested: false,
+        })),
       bringIntoView: (names: FieldName[]) =>
-        setHighlight({ shown: evidenceFor(names), isRequested: true }),
+        setState({
+          shown: evidenceFor(names),
+          isRequested: true,
+          part: "document",
+        }),
+      open: (part: Part) =>
+        setState((current) => ({ ...current, part, isRequested: false })),
     }),
-    [shown, isRequested, evidenceFor],
+    [state, evidenceFor],
   );
   return <HighlightContext value={highlight}>{children}</HighlightContext>;
 }

@@ -1,13 +1,23 @@
 "use client";
 
 import {
+  CircleMinus,
+  CircleQuestionMark,
+  type LucideIcon,
+  PenLine,
+  SearchX,
+  Sparkles,
+} from "lucide-react";
+import {
   type ChangeEvent,
+  type ComponentProps,
   type ReactNode,
   startTransition,
   useActionState,
   useRef,
   useState,
 } from "react";
+import { cn } from "cn";
 
 import { FormError } from "@/components/form-error";
 import { Badge } from "@/components/ui/badge";
@@ -17,26 +27,24 @@ import { Label } from "@/components/ui/label";
 import type { FieldName, ReviewedField } from "@/lib/api/checks";
 import type { ActionResult } from "@/lib/explain-problem";
 import {
+  editable,
   FIELD_GROUPS,
   type FieldGroup,
-  groupDigits,
   kindOf,
+  progressOf,
   quoteIfDifferent,
-  readTyped,
+  readAnswers,
 } from "@/lib/fields";
 import { ignoreEnter } from "@/lib/ignore-enter";
 import { useHydrated } from "@/lib/use-hydrated";
 
 import { confirm } from "../actions";
-import { useHighlight } from "./evidence";
+import { ShowEvidenceButton, useHighlight } from "./evidence";
 
 type Texts = Record<string, string>;
 type Errors = Partial<Record<string, string>>;
 
-/**
- * A person checks every field here before any rule runs. A field can only stay empty if they say
- * that it is not on the certificate: one by one, or together for the ones reported as missing.
- */
+/** A person checks every field here before any rule runs (ADR 9). */
 export function FieldsForm({
   checkId,
   fields,
@@ -55,7 +63,6 @@ export function FieldsForm({
       fields.map(({ name, value }) => [name, editable(name, value)]),
     ),
   );
-  // Names of fields, and titles of groups for their missing fields.
   const [absent, setAbsent] = useState<ReadonlySet<string>>(new Set());
   const [errors, setErrors] = useState<Errors>({});
   const [result, submit, pending] = useActionState(
@@ -63,6 +70,8 @@ export function FieldsForm({
       confirm(checkId, confirmation, isBroken),
     {},
   );
+  const reading = readAnswers(fields, { texts, absent });
+  const lastOpened = useRef(-1);
 
   function change(name: FieldName, text: string) {
     setTexts((current) => ({ ...current, [name]: text }));
@@ -80,30 +89,7 @@ export function FieldsForm({
   }
 
   function send() {
-    const found: Errors = {};
-    const values: Record<string, string | null> = {};
-    const notOnCertificate: FieldName[] = [];
-    for (const group of FIELD_GROUPS) {
-      for (const { name } of group.fields) {
-        const text = texts[name] ?? "";
-        if (text.trim()) {
-          const typed = readTyped(name, text);
-          if ("error" in typed) found[name] = typed.error;
-          else values[name] = typed.value;
-          continue;
-        }
-        const isMissing = byName.get(name)?.status === "missing";
-        const key = isMissing ? group.title : name;
-        if (absent.has(key)) {
-          values[name] = null;
-          notOnCertificate.push(name);
-        } else {
-          found[key] = isMissing
-            ? "Look for these on the certificate. Fill them in, or tick this box."
-            : "Enter a value, or tick the box.";
-        }
-      }
-    }
+    const { values, notOnCertificate, errors: found } = reading;
     setErrors(found);
     if (Object.keys(found).length > 0) {
       // After React has marked them.
@@ -122,6 +108,23 @@ export function FieldsForm({
     );
   }
 
+  /** Goes through them one after the other, then starts again. */
+  function openNext() {
+    const open = [
+      ...(formRef.current?.querySelectorAll<HTMLElement>("[data-open]") ?? []),
+    ];
+    const all = [
+      ...(formRef.current?.querySelectorAll<HTMLElement>("input, select") ??
+        []),
+    ];
+    const next =
+      open.find((control) => all.indexOf(control) > lastOpened.current) ??
+      open[0];
+    if (!next) return;
+    lastOpened.current = all.indexOf(next);
+    next.focus();
+  }
+
   const problems = Object.values(errors).filter(Boolean).length;
   return (
     <form
@@ -132,10 +135,10 @@ export function FieldsForm({
       }}
       onKeyDown={ignoreEnter}
       aria-labelledby="fields"
-      className="space-y-6"
+      className="space-y-5"
     >
       <div className="space-y-1">
-        <h2 id="fields" className="font-medium">
+        <h2 id="fields" className="font-semibold">
           Confirm what the certificate says
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -152,20 +155,45 @@ export function FieldsForm({
           texts={texts}
           absent={absent}
           errors={errors}
+          open={reading.errors}
           onChange={change}
           onTick={tick}
         />
       ))}
-      <FormError>
-        {problems > 0
-          ? `${problems === 1 ? "1 thing needs" : `${problems} things need`} your attention above.`
-          : pending
-            ? null
-            : result.error}
-      </FormError>
-      <Button type="submit" disabled={pending || !hydrated}>
-        {pending ? "Confirming…" : "Confirm fields"}
-      </Button>
+      <section
+        aria-label="Progress"
+        // Tells globals.css to keep the focused field above it.
+        data-bottom-bar
+        className="sticky bottom-0 z-10 -mx-4 space-y-3 border-t bg-card px-4 py-3 shadow-[0_-6px_16px_-10px_rgb(23_63_58/0.35)] sm:-mx-6 sm:px-6 lg:mx-0 lg:rounded-t-lg lg:border-x lg:px-5"
+      >
+        <FormError>
+          {problems > 0
+            ? `${problems === 1 ? "1 thing needs" : `${problems} things need`} your attention above.`
+            : pending
+              ? null
+              : result.error}
+        </FormError>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+          <div className="min-w-0 text-sm">
+            <p className="font-medium tabular-nums">{progressOf(reading)}</p>
+            {reading.open === 0 && (
+              <p className="text-muted-foreground">
+                Compare them with the document before you confirm.
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {reading.open > 0 && (
+              <Button type="button" variant="outline" onClick={openNext}>
+                Go to the next one
+              </Button>
+            )}
+            <Button type="submit" disabled={pending || !hydrated}>
+              {pending ? "Confirming…" : "Confirm fields"}
+            </Button>
+          </div>
+        </div>
+      </section>
     </form>
   );
 }
@@ -176,6 +204,7 @@ function Group({
   texts,
   absent,
   errors,
+  open,
   onChange,
   onTick,
 }: {
@@ -184,6 +213,8 @@ function Group({
   texts: Texts;
   absent: ReadonlySet<string>;
   errors: Errors;
+  /** What still needs an answer, whether or not the person was told already. */
+  open: Errors;
   onChange: (name: FieldName, text: string) => void;
   onTick: (key: string, isAbsent: boolean) => void;
 }) {
@@ -192,20 +223,22 @@ function Group({
       byName.get(name)?.status === "missing" && !texts[name]?.trim(),
   );
   return (
-    <fieldset className="space-y-4 rounded-lg border bg-card p-5">
-      <legend className="float-left mb-4 w-full font-medium">
+    <fieldset className="rounded-lg border bg-card">
+      <legend className="float-left w-full border-b px-5 py-3 text-sm font-semibold">
         {group.title}
       </legend>
-      <div className="clear-both grid gap-x-5 gap-y-4 sm:grid-cols-2">
+      <div className="clear-both grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
         {group.fields.map(({ name, label }) => {
           const field = byName.get(name);
+          const isMissing = field?.status === "missing";
           return field ? (
             <Field
               key={name}
               field={field}
               label={label}
               text={texts[name] ?? ""}
-              isAbsent={absent.has(name)}
+              isAbsent={absent.has(isMissing ? group.title : name)}
+              isOpen={Boolean(open[name])}
               error={errors[name]}
               onChange={onChange}
               onTick={onTick}
@@ -214,16 +247,19 @@ function Group({
         })}
       </div>
       {missing.length > 0 && (
-        <Tick
-          id={`absent-${group.fields[0]?.name}-group`}
-          checked={absent.has(group.title)}
-          error={errors[group.title]}
-          onChange={(isAbsent) => onTick(group.title, isAbsent)}
-        >
-          {missing.length === group.fields.length
-            ? group.noneLabel
-            : "The empty “Missing” fields are not on the certificate"}
-        </Tick>
+        <div className="rounded-b-lg border-t bg-muted/60 px-5 py-3">
+          <Tick
+            id={`absent-${group.fields[0]?.name}-group`}
+            checked={absent.has(group.title)}
+            isOpen={Boolean(open[group.title])}
+            error={errors[group.title]}
+            onChange={(isAbsent) => onTick(group.title, isAbsent)}
+          >
+            {missing.length === group.fields.length
+              ? group.noneLabel
+              : "The empty “Missing” fields are not on the certificate"}
+          </Tick>
+        </div>
       )}
     </fieldset>
   );
@@ -234,6 +270,7 @@ function Field({
   label,
   text,
   isAbsent,
+  isOpen,
   error,
   onChange,
   onTick,
@@ -242,6 +279,7 @@ function Field({
   label: string;
   text: string;
   isAbsent: boolean;
+  isOpen: boolean;
   error: string | undefined;
   onChange: (name: FieldName, text: string) => void;
   onTick: (key: string, isAbsent: boolean) => void;
@@ -257,25 +295,24 @@ function Field({
     id: name,
     value: text,
     "aria-invalid": Boolean(error),
-    "aria-describedby": `${name}-about`,
+    "aria-describedby": `${name}-state ${name}-about`,
+    "data-open": isOpen || undefined,
     onFocus: () => show([name]),
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
       onChange(name, event.target.value),
   };
   return (
-    <div className="space-y-2">
+    <div className="flex min-w-0 flex-col gap-2">
       <div className="flex min-h-5 flex-wrap items-center justify-between gap-2">
         <Label htmlFor={name}>{label}</Label>
-        {status !== "found" && (
-          <Badge variant={status === "unclear" ? "destructive" : "outline"}>
-            {status === "unclear" ? "Unclear" : "Missing"}
-          </Badge>
-        )}
+        <span id={`${name}-state`}>
+          <StateBadge state={stateOf(field, text, isEmpty && isAbsent)} />
+        </span>
       </div>
       {kind === "answer" ? (
         <select
           {...props}
-          className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm"
+          className="h-9 w-full rounded-md border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm"
         >
           <option value="">Not stated</option>
           <option value="yes">Yes</option>
@@ -289,14 +326,29 @@ function Field({
           autoComplete="off"
         />
       )}
-      <div id={`${name}-about`} className="space-y-1 text-sm">
+      <div
+        id={`${name}-about`}
+        className={cn(
+          "space-y-1 text-sm empty:hidden",
+          !quote && !error && "max-lg:hidden",
+        )}
+      >
         {evidence && (
-          <p className="break-words text-muted-foreground">
+          // A large screen marks the place as soon as the field has the focus.
+          <p className="text-xs break-words text-muted-foreground max-lg:hidden">
             Page {evidence.page}
             {quote && `: “${quote}”`}
           </p>
         )}
-        {error && <p className="font-medium text-destructive">{error}</p>}
+        {quote && (
+          <p className="text-xs break-words text-muted-foreground lg:hidden">
+            “{quote}”
+          </p>
+        )}
+        {error && <p className="font-medium text-destructive-text">{error}</p>}
+      </div>
+      <div className="lg:hidden">
+        <ShowEvidenceButton names={[name]} about={label} />
       </div>
       {needsTick && (
         <Tick
@@ -312,15 +364,59 @@ function Field({
   );
 }
 
+type State = "read" | "unclear" | "missing" | "changed" | "absent";
+
+const STATES: Record<
+  State,
+  {
+    label: string;
+    variant: ComponentProps<typeof Badge>["variant"];
+    icon: LucideIcon;
+  }
+> = {
+  // Not "found", because that could sound as if someone had checked it.
+  read: { label: "Read by AI", variant: "outline", icon: Sparkles },
+  unclear: { label: "Unclear", variant: "warning", icon: CircleQuestionMark },
+  missing: { label: "Missing", variant: "warning", icon: SearchX },
+  changed: { label: "Changed by you", variant: "accent", icon: PenLine },
+  absent: {
+    label: "Not on certificate",
+    variant: "secondary",
+    icon: CircleMinus,
+  },
+};
+
+function stateOf(
+  { name, value, status }: ReviewedField,
+  text: string,
+  isAbsent: boolean,
+): State {
+  if (isAbsent) return "absent";
+  if (text !== editable(name, value)) return "changed";
+  return status === "found" ? "read" : status;
+}
+
+function StateBadge({ state }: { state: State }) {
+  const { label, variant, icon: Icon } = STATES[state];
+  return (
+    <Badge variant={variant}>
+      <Icon aria-hidden />
+      {label}
+    </Badge>
+  );
+}
+
 function Tick({
   id,
   checked,
+  isOpen = false,
   error,
   onChange,
   children,
 }: {
   id: string;
   checked: boolean;
+  isOpen?: boolean;
   error?: string | undefined;
   onChange: (checked: boolean) => void;
   children: ReactNode;
@@ -334,21 +430,17 @@ function Tick({
           checked={checked}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : undefined}
+          data-open={isOpen || undefined}
           onChange={(event) => onChange(event.target.checked)}
           className="mt-0.5 size-4 shrink-0 accent-primary"
         />
         <span>{children}</span>
       </label>
       {error && (
-        <p id={`${id}-error`} className="font-medium text-destructive">
+        <p id={`${id}-error`} className="font-medium text-destructive-text">
           {error}
         </p>
       )}
     </div>
   );
-}
-
-function editable(name: FieldName, value: string | null): string {
-  if (value === null) return "";
-  return kindOf(name) === "dollars" ? groupDigits(value) : value;
 }
