@@ -72,6 +72,8 @@ class ApiSettings(StorageSettings):
 class LlmSettings(_Settings):
     groq_api_key: SecretStr = Field(min_length=1)
     groq_model: str = "openai/gpt-oss-120b"
+    # Reads scans from their picture (ADR 27). Off if empty.
+    groq_vision_model: str = ""
 
 
 class WorkerSettings(LlmSettings, StorageSettings):

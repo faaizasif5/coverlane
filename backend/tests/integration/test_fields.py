@@ -4,6 +4,7 @@
 # pyright: reportUnknownMemberType=false
 
 import hashlib
+import json
 import sys
 from collections.abc import Callable, Iterator, Mapping, Set
 from dataclasses import replace
@@ -27,6 +28,7 @@ from runs import IN_FORCE, add_job, add_run, events, job_statuses, outcomes, rea
 from tenants import Tenant, create_tenant
 
 from coverlane.application.fields import (
+    CertificateFile,
     CertificateReader,
     InvalidFieldsError,
     NotAwaitingConfirmationError,
@@ -41,6 +43,8 @@ from coverlane.application.jobs import (
     complete_job,
 )
 from coverlane.application.llm import LlmError, LlmProblem, LlmReply, LlmRequest
+from coverlane.application.picture import PictureReader
+from coverlane.application.samples import Sample, sample_pdf
 from coverlane.domain.certificate import (
     Evidence,
     ExtractedField,
@@ -52,10 +56,12 @@ from coverlane.domain.certificate import (
 from coverlane.domain.document import Box
 from coverlane.domain.rules import Rule
 from coverlane.infrastructure.database import create_pool, organization_transaction
+from coverlane.infrastructure.pdf_process import draw_page_safely, read_pdf_safely
 from coverlane.logging import configure_logging
 from coverlane.worker import handler
 from coverlane.worker.runner import Worker
 from coverlane.workflow import graph
+from tests.scans import PAGE, boxes, changed, scan
 from tests.storage_server import SECRET_KEY, storage_server
 
 Values = Mapping[FieldName, FieldValue | None]
@@ -572,6 +578,93 @@ def test_the_worker_command_reads_pdfs_with_limits(
         wait_until(lambda: run_status(admin, run_id) == "failed")
 
     assert failure_reason(admin, run_id) == "too_complex"
+
+
+class CopiedBoxes:
+    """Answers like the model that reads pictures."""
+
+    def __init__(self, problem: LlmProblem | None = None) -> None:
+        self.problem = problem
+        self.requests = 0
+
+    def complete(self, request: LlmRequest) -> LlmReply:
+        self.requests += 1
+        if self.problem:
+            raise LlmError(self.problem)
+        return LlmReply(boxes().model_dump_json(), input_tokens=0, output_tokens=0)
+
+
+def read_scan(
+    pool: ConnectionPool, folder: Path, admin: psycopg.Connection, tenant: Tenant, llm: CopiedBoxes
+) -> dict[FieldName, str]:
+    """Let the worker read a scan whose hidden text has one wrong letter, and return the states."""
+    file = folder / "scan.pdf"
+    file.write_bytes(scan(PAGE, changed(304, {250: "GL-SYN-1O01"})))
+    use_certificate(admin, tenant, file)
+    run_id = add_run(admin, tenant, as_of=IN_FORCE, confirmed=False)
+    add_job(admin, tenant, run_id)
+    text_llm = FakeTextLlm()
+    reader = CertificateReader(
+        FolderStorage(folder),
+        read_pdf_safely,
+        text_llm,
+        pictures=PictureReader(draw_page_safely, llm),
+    )
+
+    Worker(pool, partial(handler.run_check, reader, text_llm)).run_next_job()
+
+    assert run_status(admin, run_id) == "awaiting_confirmation"
+    rows = admin.execute(
+        "SELECT name, status FROM app.extracted_fields WHERE check_run_id = %s", [run_id]
+    ).fetchall()
+    return {FieldName(name): status for name, status in rows}
+
+
+class FakeTextLlm:
+    def complete(self, request: LlmRequest) -> LlmReply:
+        assert not request.pictures
+        name = "Northwind Example Roofing LLC"
+        place = {"field": FieldName.INSURED_NAME, "value": name, "quote": name, "line": 3}
+        return LlmReply(json.dumps({"places": [place]}), input_tokens=0, output_tokens=0)
+
+
+def test_a_scan_is_read_from_its_picture(
+    worker_pool: ConnectionPool, tmp_path: Path, admin: psycopg.Connection, tenant: Tenant
+) -> None:
+    states = read_scan(worker_pool, tmp_path, admin, tenant, CopiedBoxes())
+
+    assert states[FieldName.GENERAL_LIABILITY_POLICY_NUMBER] == "unconfirmed"
+    assert states[EXPIRY] == states[FieldName.AUTO_LIABILITY_POLICY_NUMBER] == "found"
+
+
+def test_a_scan_is_read_from_its_text_if_the_picture_model_is_used_up(
+    worker_pool: ConnectionPool, tmp_path: Path, admin: psycopg.Connection, tenant: Tenant
+) -> None:
+    llm = CopiedBoxes(LlmProblem.QUOTA_USED_UP)
+
+    states = read_scan(worker_pool, tmp_path, admin, tenant, llm)
+
+    assert llm.requests == 1
+    assert states[FieldName.INSURED_NAME] == "found"
+    assert "unconfirmed" not in states.values()
+
+
+def test_a_sample_never_uses_the_picture_model() -> None:
+    llm = CopiedBoxes()
+    sample = next(iter(Sample))
+    reader = CertificateReader(
+        FolderStorage(CERTIFICATES),
+        read_pdf_safely,
+        llm,
+        pictures=PictureReader(draw_page_safely, llm),
+    )
+
+    fields = reader.read(
+        CertificateFile(None, sample, hashlib.sha256(sample_pdf(sample)).hexdigest())
+    )
+
+    assert fields[EXPIRY].status is FieldStatus.FOUND
+    assert llm.requests == 0
 
 
 def test_an_unexpected_error_while_reading_leaks_nothing(

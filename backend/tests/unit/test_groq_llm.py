@@ -3,6 +3,7 @@
 import json
 import time
 from collections.abc import Iterator
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from typing import Any
@@ -105,6 +106,22 @@ def test_sends_a_strict_schema_and_returns_the_reply(groq: FakeGroq, llm: GroqLl
         "strict": True,
         "schema": {"type": "object"},
     }
+
+
+def test_sends_pictures_beside_the_text(groq: FakeGroq) -> None:
+    groq.replies = [(200, completion("{}"))]
+    request = replace(REQUEST, pictures=(b"top", b"bottom"))
+
+    with GroqLlm(KEY, "m", base_url=groq.url, max_output_tokens=950, reasoning="none") as llm:
+        llm.complete(request)
+
+    [sent] = groq.requests
+    assert sent["messages"][1]["content"] == [
+        {"type": "text", "text": "1| Secret Name Roofing"},
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,dG9w"}},
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,Ym90dG9t"}},
+    ]
+    assert (sent["max_completion_tokens"], sent["reasoning_effort"]) == (950, "none")
 
 
 ERROR = {"error": {"message": "failed on Secret Name Roofing", "type": "x"}}

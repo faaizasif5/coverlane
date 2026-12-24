@@ -14,6 +14,7 @@ from coverlane.application.checks import CheckNotFoundError
 from coverlane.application.extraction import extract_fields
 from coverlane.application.jobs import ClaimedJob, enqueue_job, require_lease
 from coverlane.application.llm import Llm
+from coverlane.application.picture import PictureReader
 from coverlane.application.samples import Sample, SavedReplies, sample_pdf
 from coverlane.application.storage import FileError, FileProblem, Storage
 from coverlane.domain.certificate import (
@@ -52,11 +53,17 @@ class CertificateReader:
     llm: Llm
     # For samples, which never use the LLM.
     saved_replies: Llm = field(default_factory=SavedReplies)
+    # Without one, every certificate is read from its text.
+    pictures: PictureReader | None = None
 
     def read(self, file: CertificateFile) -> dict[FieldName, ExtractedField]:
         """Return every field, or raise CheckError."""
-        llm = self.saved_replies if file.sample else self.llm
-        return extract_fields(llm, self.read_pdf(read_file(self.storage, file)))
+        data = read_file(self.storage, file)
+        document = self.read_pdf(data)
+        if file.sample:
+            return extract_fields(self.saved_replies, document)
+        fields = self.pictures.read(data, document) if self.pictures else None
+        return fields or extract_fields(self.llm, document)
 
 
 def read_file(storage: Storage, file: CertificateFile) -> bytes:
