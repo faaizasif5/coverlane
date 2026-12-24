@@ -14,10 +14,10 @@ It is a portfolio project. Every company, certificate and policy in it is invent
 
 1. Open the [live app](https://coverlane-beta.vercel.app) and choose **Try the demo**. It needs no account. After a quiet time, the first visit can take a minute, because the free host puts the app to sleep.
 2. Check the sample **Expired policy**. Compare the fields with the document, then approve the email.
-3. Choose **See each step, or break it**, and let the worker crash. The run continues where it stopped.
+3. Choose **See each step, or break it**, and start **The worker crashes**. The crash is simulated, but the recovery is real: the run continues where it stopped.
 4. Check **Corrected certificate** to see what it fixed, or **Hidden instructions**, which tries to talk the AI into a wrong result.
 
-The demo is deleted after 24 hours. With a Google account, you can also upload your own synthetic PDFs. Please never upload a real certificate.
+Samples use AI replies that we saved earlier from the real model, so they never use up the AI quota. Everything else runs live. The demo is deleted after 24 hours. With a Google account, you can also upload your own synthetic PDFs, which the AI reads live. Please never upload a real certificate.
 
 ![The overview: one vendor with issues found, one with no issues found, and one not checked yet](docs/images/overview.png)
 
@@ -73,11 +73,11 @@ These choices matter most:
 - **A crash never sends an email twice.** Each approval has one idempotency key, and the inbox refuses a second email with the same key. Tests kill the real worker before approval, after approval, and between sending and saving. ([ADR 2](docs/adr/0002-postgres-job-queue.md), [3](docs/adr/0003-langgraph-state.md), [5](docs/adr/0005-email-outbox.md))
 - **The AI never decides whether a requirement is met.** It lists values and where they are. Code confirms them against the document and applies the rules, and a person confirms every field before that. ([ADR 9](docs/adr/0009-person-confirms-extraction.md), [12](docs/adr/0012-requirements-and-name-matching.md))
 - **Documents are untrusted.** Each PDF is read in its own process with time and memory limits, and without any key. Text inside it is data, never an instruction. ([ADR 10](docs/adr/0010-read-pdfs-in-a-separate-process.md))
-- **The AI's emails are checked too.** Code refuses a draft with a wrong or additional amount, date or link, and then uses fixed wording. ([ADR 13](docs/adr/0013-llm-drafts-are-checked-by-code.md))
+- **The AI's emails are checked too.** Code refuses a draft that leaves out one of the facts or adds an amount, a date or a link, and then uses fixed wording. It cannot judge meaning, so a person still approves every email. ([ADR 13](docs/adr/0013-llm-drafts-are-checked-by-code.md))
 - **Companies cannot see each other's data.** Both the queries and Postgres row-level security enforce it, and the app's database roles cannot turn that off. ([ADR 4](docs/adr/0004-tenant-isolation.md))
-- **You can break it on purpose.** The demo makes a step fail once, and the normal code recovers. ([ADR 20](docs/adr/0020-break-a-run-on-purpose.md))
+- **You can break it on purpose.** The demo makes a step fail once, and the normal code recovers. Only the wait after a crash is shorter than usual. ([ADR 20](docs/adr/0020-break-a-run-on-purpose.md))
 
-![The steps of a run that continued after its worker crashed](docs/images/recovered-run.png)
+![The steps of a run that continued after a simulated worker crash](docs/images/recovered-run.png)
 
 ## Measured results
 
@@ -103,7 +103,7 @@ On the real hosts on 2026-12-24, reading one certificate took 5.2 seconds and wr
 - **Only PDFs with real text work.** Scans and filled-in PDF forms are refused with a message.
 - **Emails are never really sent.** They go to a test inbox.
 - **It is a demo, not a service.** It runs on free plans that sleep, without backups or monitoring. One worker handles one check at a time, and all users share one free AI quota.
-- **Memory on the real host is unmeasured,** because the free plan does not show it. In local tests, the container used at most 377 MB of its 512 MB.
+- **Memory on the real host is unmeasured,** because the free plan does not show it. In a local test on 2026-12-22, before the final container was built, the API and worker used at most 377 MB of 512 MB.
 - **The demo was never timed with a person.** The goal is to run, break and recover a sample in under two minutes. Only a script has done that so far.
 
 ## Run it locally
