@@ -165,6 +165,7 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 - Several layouts, covering expired, low-limit, missing, conflicting, wrong-name and prompt-injection cases.
 - A held-out set that is never used to tune prompts.
 - Results are labeled as synthetic everywhere. They do not prove accuracy on real certificates.
+- Real certificates that are already public can be used to measure accuracy, by hand and on a developer's computer. They, their company names and their policy numbers are never committed. Skip any that show a private person's data, and remove phone numbers and email addresses before text goes to the LLM. Report their results separately.
 
 ## 7. Product
 
