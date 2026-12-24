@@ -172,11 +172,19 @@ test("missing fields need one tick for their group, or their values", () => {
           : "Example";
   }
 
-  const open = readAnswers(fields, { texts, absent: new Set() });
+  const open = readAnswers(fields, {
+    texts,
+    absent: new Set(),
+    compared: new Set(),
+  });
   expect(Object.keys(open.errors)).toEqual(["Umbrella"]);
   expect(progressOf(open)).toBe("19 of 24 filled in, 5 need you");
 
-  const ticked = readAnswers(fields, { texts, absent: new Set(["Umbrella"]) });
+  const ticked = readAnswers(fields, {
+    texts,
+    absent: new Set(["Umbrella"]),
+    compared: new Set(),
+  });
   expect(ticked.errors).toEqual({});
   expect(ticked.notOnCertificate).toHaveLength(5);
   expect(ticked.values["umbrella_limit"]).toBeNull();
@@ -187,9 +195,38 @@ test("missing fields need one tick for their group, or their values", () => {
   const partly = readAnswers(fields, {
     texts: { ...texts, umbrella_insurer: "Example" },
     absent: new Set(["Umbrella"]),
+    compared: new Set(),
   });
   expect(partly.values["umbrella_insurer"]).toBe("Example");
   expect(partly.notOnCertificate).toHaveLength(4);
+});
+
+test("a value to check stays one until it really changes", () => {
+  const limit: ReviewedField = {
+    name: "umbrella_limit",
+    value: "5000000",
+    status: "unconfirmed",
+    evidence: null,
+    confirmed_value: null,
+  };
+  const read = (text: string, ticked: string[] = []) =>
+    readAnswers([limit], {
+      texts: { umbrella_limit: text },
+      absent: new Set(["umbrella_limit"]),
+      compared: new Set(ticked),
+    });
+
+  // Written differently, it is still the value that nobody has compared.
+  for (const text of ["5,000,000", "5000000", " $5,000,000 "]) {
+    expect(read(text).errors["umbrella_limit"]).toContain("Compare it");
+    expect(read(text, ["umbrella_limit"]).compared).toEqual(["umbrella_limit"]);
+  }
+  for (const text of ["4,000,000", ""]) {
+    expect(read(text, ["umbrella_limit"]).errors["umbrella_limit"]).toBe(
+      undefined,
+    );
+    expect(read(text, ["umbrella_limit"]).compared).toEqual([]);
+  }
 });
 
 test("a finished review compares the confirmed dates with the day", async ({

@@ -144,6 +144,8 @@ def _parse_yes_or_no(text: str) -> bool | None:
 
 class FieldStatus(StrEnum):
     FOUND = "found"
+    # It has a value, but nothing else on the certificate confirms it. A person must compare it.
+    UNCONFIRMED = "unconfirmed"
     MISSING = "missing"
     UNCLEAR = "unclear"
 
@@ -159,7 +161,7 @@ class Evidence:
 
 @dataclass(frozen=True)
 class ExtractedField:
-    """A value and evidence are present only if the status is found."""
+    """A found value has evidence, an unconfirmed one sometimes. Other fields have neither."""
 
     status: FieldStatus
     value: FieldValue | None = None

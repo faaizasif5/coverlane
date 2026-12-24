@@ -310,6 +310,35 @@ def test_no_field_is_left_empty_by_accident(
     assert run_status(admin, run_id) == "awaiting_confirmation"
 
 
+def test_a_value_to_check_needs_its_own_answer(
+    admin: psycopg.Connection,
+    client: TestClient,
+    headers: dict[str, str],
+    worker: Worker,
+    run_id: UUID,
+) -> None:
+    worker.run_next_job()
+    admin.execute(
+        """
+        UPDATE app.extracted_fields SET status = 'unconfirmed'
+        WHERE check_run_id = %s AND name = %s
+        """,
+        [run_id, EXPIRY],
+    )
+    fields = {field["name"]: field for field in review(client, headers, run_id)["fields"]}
+    assert (fields[EXPIRY]["status"], fields[EXPIRY]["value"]) == ("unconfirmed", "2027-06-30")
+    body = as_extracted(admin, run_id)
+
+    refused = client.post(f"/checks/{run_id}/confirmation", headers=headers, json=body)
+    assert (refused.status_code, refused.json()["code"]) == (422, "invalid_fields")
+    assert run_status(admin, run_id) == "awaiting_confirmation"
+
+    accepted = client.post(
+        f"/checks/{run_id}/confirmation", headers=headers, json={**body, "compared": [EXPIRY]}
+    )
+    assert accepted.status_code == 204
+
+
 def test_only_one_of_two_confirmations_at_once_counts(
     admin: psycopg.Connection,
     client: TestClient,

@@ -5,11 +5,12 @@
 
 import hashlib
 import sys
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Set
 from dataclasses import replace
 from datetime import date, timedelta
 from functools import partial
 from pathlib import Path
+from typing import LiteralString
 from uuid import UUID
 
 import psycopg
@@ -18,6 +19,7 @@ import recorded
 from crashes import CrashError
 from folder_storage import FolderStorage
 from processes import REAL_WORKER, TEST_WORKER, kill_worker_after, process, wait_until
+from psycopg.sql import SQL
 from psycopg_pool import ConnectionPool
 from recorded import CERTIFICATES, RecordedLlm, run_check
 from reportlab.pdfgen.canvas import Canvas
@@ -31,15 +33,23 @@ from coverlane.application.fields import (
     confirm_fields,
     save_fields,
 )
-from coverlane.application.jobs import MAX_ATTEMPTS, ClaimedJob, LeaseLostError, claim_job
+from coverlane.application.jobs import (
+    MAX_ATTEMPTS,
+    ClaimedJob,
+    LeaseLostError,
+    claim_job,
+    complete_job,
+)
 from coverlane.application.llm import LlmError, LlmProblem, LlmReply, LlmRequest
 from coverlane.domain.certificate import (
+    Evidence,
     ExtractedField,
     FieldName,
     FieldStatus,
     FieldValue,
     value_from_text,
 )
+from coverlane.domain.document import Box
 from coverlane.domain.rules import Rule
 from coverlane.infrastructure.database import create_pool, organization_transaction
 from coverlane.logging import configure_logging
@@ -49,6 +59,7 @@ from coverlane.workflow import graph
 from tests.storage_server import SECRET_KEY, storage_server
 
 Values = Mapping[FieldName, FieldValue | None]
+Fields = dict[FieldName, ExtractedField]
 EXPIRY = FieldName.GENERAL_LIABILITY_EXPIRY_DATE
 UNTIL_CONFIRMATION = ["fields_extracted", "confirmation_requested"]
 
@@ -85,9 +96,17 @@ def extracted(admin: psycopg.Connection, run_id: UUID) -> dict[FieldName, FieldV
     }
 
 
-def confirm(pool: ConnectionPool, tenant: Tenant, run_id: UUID, values: Values) -> None:
+def confirm(
+    pool: ConnectionPool,
+    tenant: Tenant,
+    run_id: UUID,
+    values: Values,
+    compared: Set[FieldName] = frozenset(),
+) -> None:
     with organization_transaction(pool, tenant.organization_id) as connection:
-        confirm_fields(connection, tenant.organization_id, run_id, values, actor="Sam")
+        confirm_fields(
+            connection, tenant.organization_id, run_id, values, compared=compared, actor="Sam"
+        )
 
 
 def failure_reason(admin: psycopg.Connection, run_id: UUID) -> object:
@@ -321,6 +340,112 @@ def test_a_stale_worker_cannot_save_fields_and_a_late_one_changes_none(
         organization_transaction(worker_pool, job.organization_id) as connection,
     ):
         save_fields(connection, job, missing)
+
+
+UNSURE = ExtractedField(FieldStatus.UNCONFIRMED, date(2027, 6, 30))
+
+
+def save(pool: ConnectionPool, admin: psycopg.Connection, run_id: UUID, stated: Fields) -> None:
+    """Save a certificate that states only these fields, and wait for a person."""
+    with pool.connection() as connection:
+        job = claim_job(connection, "worker", timedelta(minutes=1))
+    assert job is not None
+    fields = dict.fromkeys(FieldName, ExtractedField(FieldStatus.MISSING)) | stated
+    with organization_transaction(pool, job.organization_id) as connection:
+        save_fields(connection, job, fields)
+        complete_job(connection, job)
+    admin.execute(
+        "UPDATE app.check_runs SET status = 'awaiting_confirmation' WHERE id = %s", [run_id]
+    )
+
+
+@pytest.mark.parametrize(
+    "evidence", [None, Evidence(1, Box(1, 2, 3, 4), "06/30/2O27")], ids=["no place", "a place"]
+)
+def test_an_unconfirmed_value_is_saved_with_or_without_its_place(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID, evidence: Evidence | None
+) -> None:
+    save(worker_pool, admin, run_id, {EXPIRY: replace(UNSURE, evidence=evidence)})
+
+    row = admin.execute(
+        """
+        SELECT status, value, quote, page, box_bottom FROM app.extracted_fields
+        WHERE check_run_id = %s AND name = %s
+        """,
+        [run_id, EXPIRY],
+    ).fetchone()
+    place = (None, None, None) if evidence is None else ("06/30/2O27", 1, 4)
+    assert row == ("unconfirmed", "2027-06-30", *place)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        pytest.param("value = NULL", id="without a value"),
+        pytest.param("page = 1", id="with a part of its place"),
+        pytest.param("status = 'found'", id="found, but without a place"),
+        pytest.param("status = 'unclear'", id="unclear, but with a value"),
+    ],
+)
+def test_the_database_refuses_a_value_that_does_not_fit_its_status(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID, change: LiteralString
+) -> None:
+    save(worker_pool, admin, run_id, {EXPIRY: UNSURE})
+
+    with pytest.raises(psycopg.errors.CheckViolation):
+        admin.execute(
+            SQL("UPDATE app.extracted_fields SET {} WHERE check_run_id = %s AND name = %s").format(
+                SQL(change)
+            ),
+            [run_id, EXPIRY],
+        )
+
+
+def test_an_unconfirmed_value_is_not_accepted_until_a_person_compared_it(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    api_pool: ConnectionPool,
+    tenant: Tenant,
+    run_id: UUID,
+) -> None:
+    save(worker_pool, admin, run_id, {EXPIRY: UNSURE})
+    values = extracted(admin, run_id)
+
+    for compared in (set[FieldName](), {FieldName.UMBRELLA_LIMIT}):
+        with pytest.raises(InvalidFieldsError):
+            confirm(api_pool, tenant, run_id, values, compared)
+        assert run_status(admin, run_id) == "awaiting_confirmation"
+        assert confirmations(admin, run_id) == []
+
+    confirm(api_pool, tenant, run_id, values, {EXPIRY})
+    assert confirmations(admin, run_id) == ["Sam"]
+    assert events(admin, run_id)[-1] == "fields_confirmed"
+
+
+def test_a_value_is_saved_without_spaces_around_it(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID
+) -> None:
+    """The web app and the API trim what a person sends, so it would look changed."""
+    number = FieldName.UMBRELLA_POLICY_NUMBER
+    save(worker_pool, admin, run_id, {number: ExtractedField(FieldStatus.UNCONFIRMED, " UM 1 \n")})
+
+    assert extracted(admin, run_id)[number] == "UM 1"
+
+
+@pytest.mark.parametrize("answer", [date(2027, 6, 29), None])
+def test_an_unconfirmed_value_can_be_changed_or_removed_instead(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    api_pool: ConnectionPool,
+    tenant: Tenant,
+    run_id: UUID,
+    answer: date | None,
+) -> None:
+    save(worker_pool, admin, run_id, {EXPIRY: UNSURE})
+
+    confirm(api_pool, tenant, run_id, extracted(admin, run_id) | {EXPIRY: answer})
+
+    assert events(admin, run_id)[-1] == "fields_corrected"
 
 
 class FailingLlm:

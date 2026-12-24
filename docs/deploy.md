@@ -70,7 +70,7 @@ Never run `supabase config push`. `supabase/config.jsonc` has the settings for t
 ## Changing it
 
 - **New migration:** apply it as in step 2 of the setup, before you merge the release to `main`.
-- **Undo a deployment:** Vercel has "Instant Rollback", and Render has "Rollback" on an earlier deployment. Neither undoes a migration. Write a new one instead. **After a rollback, neither host publishes new releases by itself.** Once the fix is merged, turn automatic deploys on again in Render's settings, and promote the fixed deployment in Vercel.
+- **Undo a deployment:** never go back past ADR 26 once the app reads pictures, because older versions cannot show the values it saves. Vercel has "Instant Rollback", and Render has "Rollback" on an earlier deployment. Neither undoes a migration. Write a new one instead. **After a rollback, neither host publishes new releases by itself.** Once the fix is merged, turn automatic deploys on again in Render's settings, and promote the fixed deployment in Vercel.
 - **Replace a secret:** create the new one, enter it on the host, wait for the deployment, and then delete the old one. A new role password stops the running app until the host has the new address.
 
 ## If something is wrong

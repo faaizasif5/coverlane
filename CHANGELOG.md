@@ -4,6 +4,10 @@ Notable changes to Coverlane, one entry per release.
 
 ## Unreleased
 
+### Added
+
+- The review screen can fill in a value that nothing else confirms and mark it "Please check". A person must correct it or tick that they compared it. Nothing uses this yet
+
 ### Changed
 
 - The page says so if the bot check before a demo takes longer than three seconds

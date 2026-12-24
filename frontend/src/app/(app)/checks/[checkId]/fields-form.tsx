@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  Check,
   CircleMinus,
   CircleQuestionMark,
+  Eye,
   type LucideIcon,
   PenLine,
   SearchX,
@@ -31,6 +33,7 @@ import {
   FIELD_GROUPS,
   type FieldGroup,
   kindOf,
+  mustCompare,
   progressOf,
   quoteIfDifferent,
   readAnswers,
@@ -64,13 +67,14 @@ export function FieldsForm({
     ),
   );
   const [absent, setAbsent] = useState<ReadonlySet<string>>(new Set());
+  const [compared, setCompared] = useState<ReadonlySet<string>>(new Set());
   const [errors, setErrors] = useState<Errors>({});
   const [result, submit, pending] = useActionState(
     (_previous: ActionResult, confirmation: Parameters<typeof confirm>[1]) =>
       confirm(checkId, confirmation, isBroken),
     {},
   );
-  const reading = readAnswers(fields, { texts, absent });
+  const reading = readAnswers(fields, { texts, absent, compared });
   const lastOpened = useRef(-1);
 
   function change(name: FieldName, text: string) {
@@ -79,13 +83,13 @@ export function FieldsForm({
   }
 
   function tick(key: string, isAbsent: boolean) {
-    setAbsent((current) => {
-      const next = new Set(current);
-      if (isAbsent) next.add(key);
-      else next.delete(key);
-      return next;
-    });
+    setAbsent((current) => withTick(current, key, isAbsent));
     setErrors((current) => ({ ...current, [key]: undefined }));
+  }
+
+  function tickCompared(name: FieldName, isCompared: boolean) {
+    setCompared((current) => withTick(current, name, isCompared));
+    setErrors((current) => ({ ...current, [name]: undefined }));
   }
 
   function send() {
@@ -104,6 +108,7 @@ export function FieldsForm({
       submit({
         values: values as Parameters<typeof confirm>[1]["values"],
         not_on_certificate: notOnCertificate,
+        compared: reading.compared,
       }),
     );
   }
@@ -148,6 +153,8 @@ export function FieldsForm({
           An AI read these values. Compare each one with the document and
           correct it if needed. The AI can miss things, so look for “Missing”
           fields yourself.
+          {fields.some(({ status }) => status === "unconfirmed") &&
+            " Nothing else on the certificate confirms the values marked “Please check”."}
         </p>
       </div>
       {FIELD_GROUPS.map((group) => (
@@ -157,10 +164,12 @@ export function FieldsForm({
           byName={byName}
           texts={texts}
           absent={absent}
+          compared={compared}
           errors={errors}
           open={reading.errors}
           onChange={change}
           onTick={tick}
+          onCompare={tickCompared}
         />
       ))}
       <section
@@ -206,20 +215,24 @@ function Group({
   byName,
   texts,
   absent,
+  compared,
   errors,
   open,
   onChange,
   onTick,
+  onCompare,
 }: {
   group: FieldGroup;
   byName: Map<string, ReviewedField>;
   texts: Texts;
   absent: ReadonlySet<string>;
+  compared: ReadonlySet<string>;
   errors: Errors;
   /** What still needs an answer, whether or not the person was told already. */
   open: Errors;
   onChange: (name: FieldName, text: string) => void;
   onTick: (key: string, isAbsent: boolean) => void;
+  onCompare: (name: FieldName, isCompared: boolean) => void;
 }) {
   const missing = group.fields.filter(
     ({ name }) =>
@@ -241,10 +254,12 @@ function Group({
               label={label}
               text={texts[name] ?? ""}
               isAbsent={absent.has(isMissing ? group.title : name)}
+              isCompared={compared.has(name)}
               isOpen={Boolean(open[name])}
               error={errors[name]}
               onChange={onChange}
               onTick={onTick}
+              onCompare={onCompare}
             />
           ) : null;
         })}
@@ -273,19 +288,23 @@ function Field({
   label,
   text,
   isAbsent,
+  isCompared,
   isOpen,
   error,
   onChange,
   onTick,
+  onCompare,
 }: {
   field: ReviewedField;
   label: string;
   text: string;
   isAbsent: boolean;
+  isCompared: boolean;
   isOpen: boolean;
   error: string | undefined;
   onChange: (name: FieldName, text: string) => void;
   onTick: (key: string, isAbsent: boolean) => void;
+  onCompare: (name: FieldName, isCompared: boolean) => void;
 }) {
   const { show } = useHighlight();
   const { name, status, evidence } = field;
@@ -294,12 +313,15 @@ function Field({
   const isEmpty = !text.trim();
   // Fields reported as missing share one box for their group.
   const needsTick = isEmpty && status !== "missing";
+  // Its own box then has the error, and "Go to the next one" leads there.
+  const isUnconfirmed = mustCompare(field, text);
+  const ownError = isUnconfirmed ? undefined : error;
   const props = {
     id: name,
     value: text,
-    "aria-invalid": Boolean(error),
+    "aria-invalid": Boolean(ownError),
     "aria-describedby": `${name}-state ${name}-about`,
-    "data-open": isOpen || undefined,
+    "data-open": (isOpen && !isUnconfirmed) || undefined,
     onFocus: () => show([name]),
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
       onChange(name, event.target.value),
@@ -309,7 +331,9 @@ function Field({
       <div className="flex min-h-5 flex-wrap items-center justify-between gap-2">
         <Label htmlFor={name}>{label}</Label>
         <span id={`${name}-state`}>
-          <StateBadge state={stateOf(field, text, isEmpty && isAbsent)} />
+          <StateBadge
+            state={stateOf(field, text, isEmpty && isAbsent, isCompared)}
+          />
         </span>
       </div>
       {kind === "answer" ? (
@@ -333,7 +357,7 @@ function Field({
         id={`${name}-about`}
         className={cn(
           "space-y-1 text-sm empty:hidden",
-          !quote && !error && "max-lg:hidden",
+          !quote && !ownError && "max-lg:hidden",
         )}
       >
         {evidence && (
@@ -348,11 +372,26 @@ function Field({
             “{quote}”
           </p>
         )}
-        {error && <p className="font-medium text-destructive-text">{error}</p>}
+        {ownError && (
+          <p className="font-medium text-destructive-text">{ownError}</p>
+        )}
       </div>
       <div className="lg:hidden">
         <ShowEvidenceButton names={[name]} about={label} />
       </div>
+      {isUnconfirmed && (
+        <Tick
+          id={`compared-${name}`}
+          checked={isCompared}
+          isOpen={isOpen}
+          error={error}
+          onFocus={() => show([name])}
+          onChange={(value) => onCompare(name, value)}
+        >
+          I compared it with the certificate
+          <span className="sr-only">: {label}</span>
+        </Tick>
+      )}
       {needsTick && (
         <Tick
           id={`absent-${name}`}
@@ -367,7 +406,14 @@ function Field({
   );
 }
 
-type State = "read" | "unclear" | "missing" | "changed" | "absent";
+type State =
+  | "read"
+  | "unconfirmed"
+  | "compared"
+  | "unclear"
+  | "missing"
+  | "changed"
+  | "absent";
 
 const STATES: Record<
   State,
@@ -379,6 +425,8 @@ const STATES: Record<
 > = {
   // Not "found", because that could sound as if someone had checked it.
   read: { label: "Read by AI", variant: "outline", icon: Sparkles },
+  unconfirmed: { label: "Please check", variant: "warning", icon: Eye },
+  compared: { label: "Compared by you", variant: "accent", icon: Check },
   unclear: { label: "Unclear", variant: "warning", icon: CircleQuestionMark },
   missing: { label: "Missing", variant: "warning", icon: SearchX },
   changed: { label: "Changed by you", variant: "accent", icon: PenLine },
@@ -390,13 +438,27 @@ const STATES: Record<
 };
 
 function stateOf(
-  { name, value, status }: ReviewedField,
+  field: ReviewedField,
   text: string,
   isAbsent: boolean,
+  isCompared: boolean,
 ): State {
+  const { name, value, status } = field;
   if (isAbsent) return "absent";
+  if (mustCompare(field, text)) return isCompared ? "compared" : "unconfirmed";
   if (text !== editable(name, value)) return "changed";
   return status === "found" ? "read" : status;
+}
+
+function withTick(
+  ticks: ReadonlySet<string>,
+  key: string,
+  isTicked: boolean,
+): ReadonlySet<string> {
+  const next = new Set(ticks);
+  if (isTicked) next.add(key);
+  else next.delete(key);
+  return next;
 }
 
 function StateBadge({ state }: { state: State }) {
@@ -414,6 +476,7 @@ function Tick({
   checked,
   isOpen = false,
   error,
+  onFocus,
   onChange,
   children,
 }: {
@@ -421,6 +484,7 @@ function Tick({
   checked: boolean;
   isOpen?: boolean;
   error?: string | undefined;
+  onFocus?: () => void;
   onChange: (checked: boolean) => void;
   children: ReactNode;
 }) {
@@ -434,6 +498,7 @@ function Tick({
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : undefined}
           data-open={isOpen || undefined}
+          onFocus={onFocus}
           onChange={(event) => onChange(event.target.checked)}
           className="mt-0.5 size-4 shrink-0 accent-primary"
         />
