@@ -1,17 +1,19 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-import { BrandLink } from "@/components/brand-link";
+import { HEADING, PublicPage } from "@/components/public-page";
 import { brand } from "@/lib/brand";
 
 export const metadata: Metadata = { title: `Privacy | ${brand.name}` };
 
 export default function PrivacyPage() {
   return (
-    <main className="mx-auto max-w-2xl space-y-10 px-6 py-10">
-      <BrandLink href="/" />
+    <PublicPage
+      hasSignIn
+      className="mx-auto w-full max-w-2xl space-y-10 px-5 py-12 sm:px-8 sm:py-16"
+    >
       <div className="space-y-3">
-        <h1 className="text-3xl font-semibold tracking-tight">Privacy</h1>
+        <h1 className={`${HEADING} text-4xl`}>Privacy</h1>
         <p className="text-muted-foreground">
           {brand.name} is a demonstration. Please do not upload certificates
           that contain information about real people or companies. Last changed
@@ -75,14 +77,14 @@ export default function PrivacyPage() {
           to ask a question, or to have your account and its data deleted.
         </p>
       </Section>
-    </main>
+    </PublicPage>
   );
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-medium">{title}</h2>
+      <h2 className="text-lg font-semibold">{title}</h2>
       {children}
     </section>
   );

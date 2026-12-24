@@ -98,6 +98,21 @@
   --sidebar-border: #2c554f;
 }
 
+/* The same parts on a dark background, such as the top of the landing page. */
+[data-on-forest] {
+  --background: #173f3a;
+  --foreground: #ffffff;
+  --card: #245a52;
+  --primary: #ffffff;
+  --primary-hover: #dcebe7;
+  --primary-foreground: #173f3a;
+  --muted-foreground: #b5cdc7;
+  --accent: #2f6a61;
+  --accent-foreground: #ffffff;
+  --border: #4b7a72;
+  --ring: #ffffff;
+}
+
 @layer base {
   * {
     border-color: var(--border);

@@ -108,6 +108,50 @@ test("anyone can read the privacy page", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
 });
 
+test("every public page has the same frame", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await page.waitForURL("**/vendors/*");
+  for (const path of ["/", "/privacy", "/sign-in", "/demo-ended", "/welcome"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(path);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expect(
+      page.getByRole("banner").getByRole("link", { name: "Coverlane" }),
+      path,
+    ).toHaveAttribute("href", "/");
+    const footer = page.getByRole("contentinfo");
+    await expect(footer).toContainText("not insurance or legal advice");
+    await expect(footer.getByRole("link", { name: "Privacy" })).toBeVisible();
+  }
+});
+
+test("the landing page shows the demo and the app at once", async ({
+  page,
+}) => {
+  const demo = page.getByRole("button", { name: "Try the demo" });
+  const screen = page.getByRole("img", { name: /^The review screen/ });
+  // A phone gets a picture of the phone view, because the wide one would be too small to read.
+  for (const { width, height, file } of [
+    { width: 375, height: 667, file: /review-screen-phone\./ },
+    { width: 1440, height: 900, file: /review-screen\./ },
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await expect(demo).toBeInViewport({ ratio: 1 });
+    await expect(screen).toHaveCount(1);
+    await expect(screen).toBeInViewport();
+    expect(await screen.evaluate(shownFile)).toMatch(file);
+  }
+});
+
+/** The file that the browser chose, once it is loaded. */
+async function shownFile(image: HTMLElement | SVGElement) {
+  const chosen = image as HTMLImageElement;
+  await chosen.decode();
+  return new URL(chosen.currentSrc).searchParams.get("url");
+}
+
 /** Answers in this order, and keeps giving the last one. */
 async function answerStatus(page: Page, answers: boolean[]) {
   let asked = 0;
