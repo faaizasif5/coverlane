@@ -1,0 +1,78 @@
+"""Finds what nobody needs to read, so it can be covered before a picture leaves the app (ADR 27).
+
+On the standard form, that is the agent's contact box and the signature. Their places are found by
+the labels around them. On a scan a label can be unreadable, and then the usual place is covered.
+"""
+
+import re
+from collections.abc import Iterator, Sequence
+
+from coverlane.domain.document import Box, Line
+
+# All distances are in points. The contact box is 62 high and ends where the insurers start.
+_CONTACT_HEIGHT = 62
+_INSURERS = (
+    (re.compile(r"aff.{1,4}ding", re.I), 0),
+    (re.compile(r"\bnaic\b", re.I), 0),
+    (re.compile(r"insurer ?a", re.I), 12),
+    (re.compile(r"insurer ?b", re.I), 24),
+    (re.compile(r"insurer ?c", re.I), 36),
+)
+# The last words above the contact box, and how far below them the insurers start.
+_FIRST_PARAGRAPH = (re.compile(r"certificate holder", re.I), 48)
+_SIGNATURE = re.compile(r"auth.{1,4}zed", re.I)
+# A page can be longer than the form, so these are parts of its width.
+_USUAL_INSURERS = 0.28
+_USUAL_SIGNATURE = 1.1
+# Above this, the same words can be in the remarks.
+_HIGHEST_SIGNATURE = 1.08
+_MIDDLE = 0.65
+
+_PRIVATE = re.compile(
+    r"(?<![\w-])(?:\+?1[-. ]?)?\(?\d{3}\)?[-. /]{0,2}\d{3}[-. ]{1,2}\d{4}(?![\w-])"
+    r"|\S*@\S*|\S+\.(?:com|net|org|gov|us)\b\S*",
+    re.I,
+)
+
+
+def areas_to_cover(lines: Sequence[Line], width: float, height: float) -> list[Box]:
+    """Return the contact box, the signature, and phone numbers and addresses elsewhere."""
+    insurers = _start_of_insurers(lines, width)
+    return [
+        Box(0.46 * width, insurers - _CONTACT_HEIGHT, width, insurers - 1),
+        # Below the signature, there is nothing else to read on this side.
+        Box(0.495 * width, _start_of_signature(lines, width), width, height),
+        *_private_words(lines),
+    ]
+
+
+def _start_of_insurers(lines: Sequence[Line], width: float) -> float:
+    above = [line for line in lines if _top(line) < _MIDDLE * width]
+    for label, distance in _INSURERS:
+        if found := [_top(line) for line in above if label.search(line.text)]:
+            return found[0] - distance
+    label, distance = _FIRST_PARAGRAPH
+    if found := [_top(line) for line in above if label.search(line.text)]:
+        return found[-1] + distance
+    return _USUAL_INSURERS * width
+
+
+def _start_of_signature(lines: Sequence[Line], width: float) -> float:
+    found = [_top(line) for line in lines if _SIGNATURE.search(line.text)]
+    # A signature can reach a little above its label.
+    starts = [top - 4 for top in found if top > _HIGHEST_SIGNATURE * width]
+    return starts[0] if starts else _USUAL_SIGNATURE * width
+
+
+def _private_words(lines: Sequence[Line]) -> Iterator[Box]:
+    for line in lines:
+        for found in _PRIVATE.finditer(line.text):
+            first = line.text.count(" ", 0, found.start())
+            last = line.text.count(" ", 0, found.end())
+            for word in line.words[first : last + 1]:
+                box = word.box
+                yield Box(box.left - 2, box.top - 2, box.right + 2, box.bottom + 2)
+
+
+def _top(line: Line) -> float:
+    return min((word.box.top for word in line.words), default=0)
