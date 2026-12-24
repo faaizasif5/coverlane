@@ -9,7 +9,7 @@ How Coverlane runs on free hosts, and how to set it up, change it and repair it.
 | Database, sign-in, files | Supabase, US East | `supabase/migrations/` |
 | Bot check | Cloudflare Turnstile | none |
 
-A merge to `main` deploys both apps. Render waits until every check on that commit has passed, but Vercel does not. **Neither applies migrations.** Do that first, and keep each migration compatible with the version that is still running.
+Only a merge to `main` deploys, and it deploys both apps. Render waits until every check on that commit has passed, but Vercel does not. **Neither applies migrations.** Do that first, and keep each migration compatible with the version that is still running.
 
 ## Secrets
 
@@ -53,11 +53,11 @@ The worker's address starts with `coverlane_worker.PROJECT`. The app refuses to 
 
    Then type `\password coverlane_api`, and after it `\password coverlane_worker`.
 4. **Bucket.** Create the private bucket `certificates`, which accepts only `application/pdf` of up to 4 MB.
-5. **Branch.** Both hosts read their settings from the branch they deploy. Choose `main`, once a release with these files is on it. In Render, the branch is under the service's settings. In Vercel, it is under Settings, Environments, Production.
+5. **Branch.** Both hosts read their settings from the branch they deploy. Choose `main`, once a release with these files is on it. In Render, the branch is under the service's settings. In Vercel, it is under Settings, Environments, Production. Also choose "Only build production" under Settings, Build and Deployment, Ignored Build Step, or Vercel publishes a preview of every pushed branch.
 6. **Render.** Create a Blueprint from this repository. Render reads `render.yaml` and asks for the secrets.
    - Render wants a payment card, even for the free plan. Set the spend limit for build minutes to $0. Traffic above 5 GB a month costs money, and we found no limit for it, so look at the service's bandwidth now and then.
    - The current service was made by hand with "New Web Service", from the values in `render.yaml`. **A change to that file does not reach it.** Make the same change in Render's settings. The form there preselects a paid plan, so choose Free.
-7. **Vercel.** Import the repository with `frontend` as its root directory, and allow files outside it. Set `API_URL`, `SITE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `CRON_SECRET`, `TURNSTILE_SITE_KEY`, `DEMO_ENABLED=true`, `BREAK_IT_ENABLED=true` and `GOOGLE_SIGN_IN_ENABLED=true`. **Choose only the Production environment for each.** Vercel also publishes a preview of every pushed branch, and an unreviewed one must not reach the live data. A changed setting works only after a new deployment.
+7. **Vercel.** Import the repository with `frontend` as its root directory, and allow files outside it. Set `API_URL`, `SITE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `CRON_SECRET`, `TURNSTILE_SITE_KEY`, `DEMO_ENABLED=true`, `BREAK_IT_ENABLED=true` and `GOOGLE_SIGN_IN_ENABLED=true`. **Choose only the Production environment for each.** If previews are ever turned on, an unreviewed branch must not reach the live data. A changed setting works only after a new deployment.
 8. **Sign-in.** In Supabase, set the site URL, and allow only `SITE_URL/auth/callback` to send people back. Turn off email. For Google, make a project in Google Cloud:
    - On its branding page, enter the address of the site and of its privacy page, and add the site's domain.
    - Publish the app on the audience page. Otherwise only listed test users can sign in.
