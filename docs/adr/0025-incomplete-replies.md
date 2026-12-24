@@ -4,18 +4,17 @@ Status: accepted, 2026-12-24
 
 ## Context
 
-The AI had to answer with one list for each of the 24 fields. On 6 of 20 real certificates it forgot some fields or made one up, and Groq then refused the whole reply. Groq checks a reply only after it is written, even in strict mode. On the industry's form, the AI also missed the answers that are only an X or Y in a narrow column, and sometimes named the wrong insurer.
+The AI had to answer with one list for each of the 24 fields. On 6 of 20 real certificates, the first reply could not be used. Where we know why, it had left out some fields, and Groq then refused the whole reply. While we tried a new format, Groq also refused one reply for a made-up field. Groq checks a reply only after it is written, even in strict mode. On the industry's form, the AI also missed the answers that are only an X or Y in a narrow column, and sometimes named the wrong insurer.
 
 ## Decision
 
 - **The reply is one list of places,** each with a field name, value, quote and line. The names are in the instructions, not in the schema. Our code ignores names it does not know.
-- **A forgotten field must not look like "not stated".** On the standard form, if the AI found a part of a policy, the policy's empty fields are unclear. So are an insurer without a policy, a missing insured and a missing certificate holder.
-- **Our code reads the yes/no columns from their position.** An X, Y or N counts only under its heading and in the row of a policy we check. If the AI's answers differ from the column, the field is unclear. An empty column still means "not stated".
-- **An insurer must have the letter of its policy.** The form lists companies by letter, and each policy's row starts with one. If the letters differ, the insurer is unclear.
-
+- **A forgotten field must not look like "not stated".** On the standard form, if the AI found a part of a policy, the policy's empty fields are unclear. So are an insurer without a policy, a missing insured and a missing certificate holder. On every layout, if the AI lists nothing at all, every field is unclear.
+- **Our code reads the yes/no columns from their position.** An X, Y or N counts only under its heading and in the row of a policy we check. If the AI's answers differ from the column, the field is unclear, also if the name of a row's policy could not be read. An empty column still means "not stated".
+- **An insurer must have the letter of its policy.** The form lists companies by letter, and each policy's row starts with one. If the letters differ, the insurer is unclear. If scanning spoiled one of them, there is nothing to compare.
 - **On a scan, insurers and the certificate holder are always unclear,** like policy numbers (ADR 24). Recognized text spoils their letters or moves them to another line.
 
-The first two rules about policies apply only to the standard form (ADR 24), because other layouts often leave parts out on purpose.
+The rules about incomplete policies, columns and letters apply only to the standard form (ADR 24), because other layouts often leave parts out on purpose.
 
 ## Measured
 

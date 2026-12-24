@@ -309,10 +309,29 @@ def test_not_applicable_is_not_a_no() -> None:
 def test_a_mark_that_the_llm_left_out_is_unclear() -> None:
     source = form_with_columns((3, "Y", ADDITIONAL_COLUMN))
 
-    fields = extract(source, {})
+    fields = extract(source, {GL_NUMBER: [place("GL-100", "GL-100", 3)]})
 
     assert fields[FLAG].status is FieldStatus.UNCLEAR
     assert fields[WAIVER].status is FieldStatus.MISSING
+
+
+@pytest.mark.parametrize(
+    ("name", "status"),
+    [
+        ("GENERAI LIABILITY 100", FieldStatus.UNCLEAR),
+        ("PROFESSIONAL LIABILITY 100", FieldStatus.FOUND),
+    ],
+)
+def test_a_mark_beside_a_misread_policy_is_not_ignored(name: str, status: FieldStatus) -> None:
+    source = form_with_columns((3, "N", ADDITIONAL_COLUMN), (9, "Y", ADDITIONAL_COLUMN))
+    row = source.lines[2]
+    words = tuple(Word(text, word.box) for text, word in zip(name.split(), row.words, strict=False))
+    lines = [*source.lines]
+    lines[2] = replace(row, words=words + row.words[3:])
+
+    fields = extract(Document(tuple(lines)), {FLAG: [place("yes", "Y", 9)]})
+
+    assert fields[FLAG].status is status
 
 
 LETTERS = [
@@ -340,6 +359,28 @@ def test_an_insurer_must_have_the_letter_of_its_policy(
     )
 
     assert fields[insurer].status is status
+
+
+def test_the_letter_can_be_on_another_line_of_the_policy() -> None:
+    """Recognized text often splits one row into several lines."""
+    source = document(
+        *LETTERS,
+        FORM[1],
+        "A COMMERCIAL GENERAL LIABILITY",
+        "GL-100 07/01/2026 07/01/2027 EACH OCCURRENCE $1,000,000",
+        *FORM[3:],
+    )
+    insurer = FieldName.GENERAL_LIABILITY_INSURER
+
+    fields = extract(
+        source,
+        {
+            insurer: [place("Example Mutual", "Example Mutual", 2)],
+            GL_NUMBER: [place("GL-100", "GL-100", 5)],
+        },
+    )
+
+    assert fields[insurer].status is FieldStatus.UNCLEAR
 
 
 def test_the_nearest_letter_belongs_to_the_company() -> None:

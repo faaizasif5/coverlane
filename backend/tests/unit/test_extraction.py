@@ -121,7 +121,23 @@ def test_case_and_surrounding_punctuation_do_not_matter(
 
 
 def test_a_field_stated_nowhere_is_missing() -> None:
-    assert extract(document("Acme"), {})[NAME] == ExtractedField(FieldStatus.MISSING)
+    answers = {FieldName.CERTIFICATE_HOLDER: [place("Acme", "Acme", 1)]}
+
+    assert extract(document("Acme"), answers)[NAME] == ExtractedField(FieldStatus.MISSING)
+
+
+@pytest.mark.parametrize(
+    "places",
+    [
+        pytest.param([], id="nothing"),
+        pytest.param([{"field": "producer"} | place("Acme", "Acme", 1)], id="only made-up fields"),
+    ],
+)
+def test_nothing_at_all_is_not_a_reading(places: list[Place]) -> None:
+    """A certificate always states something, so the LLM did not read it."""
+    fields = extract_fields(FakeLlm(json.dumps({"places": places})), document("Acme"))
+
+    assert fields == dict.fromkeys(FieldName, ExtractedField(FieldStatus.UNCLEAR))
 
 
 def test_places_that_agree_are_accepted_with_the_first_as_evidence() -> None:
@@ -274,7 +290,9 @@ def test_a_policy_number_that_looks_like_a_date_or_amount_is_not_one() -> None:
 
 
 def test_a_missing_field_is_unclear_if_a_value_of_its_kind_was_left_out() -> None:
-    fields = extract(document("Umbrella limit $5,000,000"), {})
+    answers = {FieldName.CERTIFICATE_HOLDER: [place("Acme", "Acme", 2)]}
+
+    fields = extract(document("Umbrella limit $5,000,000", "Acme"), answers)
 
     assert fields[FieldName.UMBRELLA_LIMIT].status is FieldStatus.UNCLEAR
     assert fields[NAME].status is FieldStatus.MISSING

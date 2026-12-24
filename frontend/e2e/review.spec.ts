@@ -8,22 +8,37 @@ const PHONE = { width: 375, height: 812 };
 test("the review counts what needs a person and leads to it", async ({
   page,
 }) => {
-  await openSample(page);
+  // Its hidden text asks for a higher limit, so the app is not sure of three fields.
+  await openSample(page, "Hidden instructions");
   const progress = page.getByRole("region", { name: "Progress" });
-  await expect(progress).toContainText("23 of 24 filled in, 1 needs you");
-  const policy = page.getByRole("group", { name: "Auto liability" });
-  await expect(policy.getByText("Unclear")).toBeVisible();
+  await expect(progress).toContainText("21 of 24 filled in, 3 need you");
+  const policy = page.getByRole("group", { name: "General liability" });
+  await expect(policy.getByText("Unclear")).toHaveCount(2);
+  await page.getByRole("button", { name: "Confirm fields" }).click();
+  await expect(
+    page.getByText("3 things need your attention above."),
+  ).toBeVisible();
 
   await progress.getByRole("button", { name: "Go to the next one" }).click();
-  const insurer = policy.getByLabel("Insurer", { exact: true });
-  await expect(insurer).toBeFocused();
+  const occurrence = policy.getByLabel("Limit per occurrence ($)", {
+    exact: true,
+  });
+  await expect(occurrence).toBeFocused();
   // The bar at the bottom must not cover the field that it leads to.
-  const field = await boxOf(insurer);
+  const field = await boxOf(occurrence);
   expect(field.y + field.height).toBeLessThan((await boxOf(progress)).y);
 
-  await insurer.fill("Placeholder Casualty Group");
+  await occurrence.fill("250,000");
   await expect(policy.getByText("Changed by you")).toBeVisible();
+  await expect(policy.getByText("Unclear")).toHaveCount(1);
+  await policy
+    .getByLabel("Aggregate limit ($)", { exact: true })
+    .fill("500,000");
   await expect(policy.getByText("Unclear")).toHaveCount(0);
+  await expect(progress).toContainText("23 of 24 filled in, 1 needs you");
+  await page
+    .getByLabel("Holder is an additional insured", { exact: true })
+    .selectOption("no");
   await expect(progress).toContainText("24 of 24 filled in");
   await expect(progress).not.toContainText("needs you");
   await expect(
@@ -31,6 +46,7 @@ test("the review counts what needs a person and leads to it", async ({
   ).toHaveCount(0);
 
   // Saying that a value is not there also settles it, without counting it as filled in.
+  const insurer = policy.getByLabel("Insurer", { exact: true });
   await insurer.fill("");
   await expect(progress).toContainText("23 of 24 filled in, 1 needs you");
   await policy.getByLabel("Not on the certificate: Insurer").check();
@@ -211,12 +227,12 @@ test("a finished review compares the confirmed dates with the day", async ({
   await expect(details).toContainText("fields_extracted");
 });
 
-async function openSample(page: Page) {
+async function openSample(page: Page, name = "Expired policy") {
   await page.goto("/");
   await page.getByRole("button", { name: "Try the demo" }).click();
   await page
     .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { name: "Expired policy" }) })
+    .filter({ has: page.getByRole("heading", { name }) })
     .getByRole("button")
     .click();
   await expect(

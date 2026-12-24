@@ -5,7 +5,7 @@ date. Only its remarks box is free text, where a policy can be contradicted.
 """
 
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from dataclasses import dataclass
 from itertools import groupby
 
@@ -24,8 +24,11 @@ _NEXT_HEADING = re.compile(r"\W*certificate holder\W*(?:cancellation\W*)?", re.I
 # The form has empty rows for policies we do not check, such as professional liability. Employers'
 # liability is a part of workers' compensation.
 _OTHER_POLICY = re.compile(
-    r"(?<!employers )(?<!employers['’] )(?<!employer['’]s )\bliability\b"  # noqa: RUF001
-    r"|\b(?:professional|pollution|employment practices|cyber|liquor)\b",
+    r"\b(?:professional|pollution|employment practices|cyber|liquor)\b", re.I
+)
+# Either another policy or one of ours with a misread name.
+_UNKNOWN_POLICY = re.compile(
+    r"(?<!employers )(?<!employers['’] )(?<!employer['’]s )\bliability\b",  # noqa: RUF001
     re.I,
 )
 # The headings are often "ADDL SUBR" on one line and "INSD WVD" on the next.
@@ -46,6 +49,8 @@ class Mark:
     line: Line
     word: Word
     value: bool
+    # False if the name of the policy could not be read, so it may be one we do not check.
+    is_ours: bool
 
 
 @dataclass(frozen=True)
@@ -65,7 +70,7 @@ class FormPage:
         for line in self.policies:
             if starting := policies_named(line.text):
                 named = starting
-            elif _OTHER_POLICY.search(line.text):
+            elif _OTHER_POLICY.search(line.text) or _UNKNOWN_POLICY.search(line.text):
                 named = None
             yield line, named
 
@@ -80,13 +85,20 @@ class FormPage:
         ]
         return min(letters)[1] if letters else None
 
-    def letter_of_policy(self, row: Line) -> str | None:
-        """Return the letter at the start of a policy's row, which stands for its insurer."""
-        first = row.words[0].text.upper()
-        return first if row in self.policies and re.fullmatch("[A-F]", first) else None
+    def letters_of_policy(self, policy: str, lines: Collection[Line]) -> set[str]:
+        """Return the letters at the start of the policy's lines, which stand for its insurers.
+
+        The given lines state its number or dates. They belong to it even if its name is misread.
+        """
+        return {
+            first
+            for line, policies in self.rows()
+            if (line in lines or policy in (policies or ()))
+            and re.fullmatch("[A-F]", first := line.words[0].text.upper())
+        }
 
     def marks(self) -> Mapping[FieldName, list[Mark]]:
-        """Return the answers in each yes/no column, for the policies that we check."""
+        """Return the answers in each yes/no column, except those of policies we do not check."""
         columns = {
             name: _middle(words)
             for name, heading in _COLUMNS.items()
@@ -100,19 +112,24 @@ class FormPage:
             )
         }
         marks: dict[FieldName, list[Mark]] = {name: [] for name in _COLUMNS}
+        is_other = False
         for line, policies in self.rows():
+            if policies or _UNKNOWN_POLICY.search(line.text):
+                is_other = False
+            if not policies and _OTHER_POLICY.search(line.text):
+                is_other = True
             for index, word in enumerate(line.words):
                 value = _MARKS.get(word.text.strip(".,").casefold())
                 # "N / A" and "Y / N" are printed in and near these columns.
                 beside = {other.text for other in line.words[max(index - 1, 0) : index + 2]}
-                if value is None or not policies or not columns or "/" in beside:
+                if value is None or is_other or not columns or "/" in beside:
                     continue
                 distances = {
                     name: abs(_middle([word]) - middle) for name, middle in columns.items()
                 }
                 nearest = min(distances, key=distances.__getitem__)
                 if distances[nearest] <= _MAX_DISTANCE:
-                    marks[nearest].append(Mark(line, word, value))
+                    marks[nearest].append(Mark(line, word, value, bool(policies)))
         return marks
 
 

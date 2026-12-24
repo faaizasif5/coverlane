@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from coverlane.application.evidence import Claim, check_claims
 from coverlane.application.llm import Llm, LlmError, LlmProblem, LlmRequest
-from coverlane.domain.certificate import ExtractedField, FieldName
+from coverlane.domain.certificate import ExtractedField, FieldName, FieldStatus
 from coverlane.domain.document import Document
 
 _INSTRUCTIONS = f"""\
@@ -99,6 +99,9 @@ def extract_fields(llm: Llm, document: Document) -> dict[FieldName, ExtractedFie
         # The LLM sometimes makes up a field, such as a limit for workers' compensation.
         if place.field in claims:
             claims[FieldName(place.field)].append(Claim(place.value, place.quote, place.line))
+    if not any(claims.values()):
+        # Every certificate states something. Without this, all of it would look "not stated".
+        return dict.fromkeys(FieldName, ExtractedField(FieldStatus.UNCLEAR))
     return check_claims(claims, document)
 
 

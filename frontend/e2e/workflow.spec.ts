@@ -49,7 +49,8 @@ test("a new user has a certificate with an issue corrected", async ({
   const now = steps.getByRole("status");
   await expect(now).toHaveText("A person confirms the fields");
 
-  // The LLM was not sure of one field, so confirming is refused until a person fills it in.
+  // Confirming is refused while a field is empty and nobody said that it is not stated.
+  await insurerOf(page, "Auto liability").fill("");
   await confirmFields(page);
   await expect(
     page.getByText("1 thing needs your attention above."),

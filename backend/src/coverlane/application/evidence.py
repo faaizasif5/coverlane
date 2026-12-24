@@ -165,7 +165,8 @@ def _confirm_mark(claim: Claim, marks: Sequence[Mark]) -> _Match | None:
     """Confirm an answer that is only an X, a Y or an N in a column of the standard form."""
     for mark in marks:
         if (
-            mark.line.number == claim.line
+            mark.is_ours
+            and mark.line.number == claim.line
             and _comparable(claim.quote) == _comparable(mark.word.text)
             and claim.value.strip().casefold() == ("yes" if mark.value else "no")
         ):
@@ -276,7 +277,7 @@ def _from_the_wrong_place(
 def _insurers_with_another_letter(
     confirmed: Mapping[FieldName, Sequence[_Match]], form: FormPage
 ) -> set[FieldName]:
-    """Find insurers whose letter in the list is not the one in the policy's row."""
+    """Find insurers whose letter in the list is not the one beside the policy."""
     wrong: set[FieldName] = set()
     for policy in POLICIES:
         insurer = FieldName(f"{policy}insurer")
@@ -286,7 +287,7 @@ def _insurers_with_another_letter(
             if name.startswith(policy)
             for match in confirmed[name]
         ]
-        expected = {letter for row in rows if (letter := form.letter_of_policy(row))}
+        expected = form.letters_of_policy(policy, rows)
         given = {letter for m in confirmed[insurer] if (letter := form.letter_of_company(m.line))}
         if expected and given and expected != given:
             wrong.add(insurer)
