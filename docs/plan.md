@@ -90,9 +90,11 @@ Landing page, deployment, README with architecture diagram, screenshots, measure
 
 A first test with 20 public real certificates failed our pass mark. **Done when** the two fixes are in and measured on real certificates that we did not use while fixing.
 
-The two fixes were measured only on the certificates we chose them with: 42% correct, up from 19% ([results](evals.md)). Most mistakes come from the damaged text behind scans, so 10 new certificates wait until the app can read the picture. That needs its own plan.
+The two fixes were measured only on the certificates we chose them with: 42% correct, up from 19% ([results](evals.md)). Most mistakes come from the damaged text behind scans, so 10 new certificates wait until the app can read the picture. That passed [a trial](evals.md) on the old certificates, so it comes in two pull requests: first how a person checks a doubtful value, then the reading.
 
 | Status | Branch | Delivers |
 |---|---|---|
 | Done | `fix/standard-form` | A check that understands the industry's standard form, and policy numbers on scans left to a person (ADR 24) |
 | Done | `fix/incomplete-replies` | A reply that lacks some fields is still used, yes/no columns are read, and more fields of a scan go to a person (ADR 25) |
+| Done | `feat/please-check` | A value that nothing confirms is filled in, and a person must tick or correct it (ADR 26) |
+| Next | `feat/read-pictures` | The app reads the picture and compares it with the text, then one test with 10 new certificates |

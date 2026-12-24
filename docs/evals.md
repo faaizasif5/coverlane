@@ -2,6 +2,25 @@
 
 Two kinds of certificates, never mixed: real ones, tested by hand, and our own synthetic ones, which `pnpm eval` runs. **The app does not read real certificates well enough yet.**
 
+## 2026-12-25, trial: reading the picture of real certificates, `qwen/qwen3.8-27b` on Groq
+
+**This is not in the app yet.** The model copied the form's boxes from a picture of each page, with contact details and signatures covered. A script outside the app then looked for each value in the text behind the picture. A value counts as read only if that text has it in the right place. Otherwise it is filled in as "Please check".
+
+| Result | 20 real (480 fields) | 9 of them, not used to choose the rules (216 fields) |
+|---|---|---|
+| Correct value, or correctly not stated | 325 (68%) | 151 (70%) |
+| "Please check", and right | 126 | 49 |
+| "Please check", but wrong | 25 | 15 |
+| Left empty for a person | 4 | 1 |
+| Reported missing, but stated | 0 | 0 |
+| Wrong value shown as read | 0 | 0 |
+
+- **It passes the rule that we set before the trial:** at most 2 wrong values shown as read, at least 55% correct, and at least 80% of the "Please check" values right (83%). On the 9 certificates we did not use to choose the rules, that last number is 77%, so it would miss the rule there.
+- **We improved the instructions and the comparison on the other 11.** Ten new certificates wait for one final test.
+- **Scans stay harder:** 62% correct on 16 scans, 90% on the other four.
+- **What was wrong:** mostly a yes or no that the certificate does not state, one or two characters in a policy number, and a certificate holder with a part of its address.
+- **The free plan is a real limit:** about one certificate a minute. Groq's daily limit also stopped the trial before 4 of the 5 samples.
+
 ## 2026-12-24, real certificates after two fixes, `openai/gpt-oss-120b` on Groq
 
 The AI read the same 25 certificates again, after we changed our check for the industry's form ([ADR 24](adr/0024-standard-form.md)) and the format of the AI's reply ([ADR 25](adr/0025-incomplete-replies.md)).
