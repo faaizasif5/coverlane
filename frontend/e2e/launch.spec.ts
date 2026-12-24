@@ -42,7 +42,9 @@ test("a page without its data waits for the app, then reloads once", async ({
   await answerStatus(page, [false, true]);
   let reloads = 0;
   page.on("request", (request) => {
-    if (request.url().includes("/dashboard?_rsc=")) reloads += 1;
+    // The menu also loads the page ahead of time, which is no reload.
+    const isAhead = "next-router-prefetch" in request.headers();
+    if (request.url().includes("/dashboard?_rsc=") && !isAhead) reloads += 1;
   });
   await page.goto(`${WITHOUT_API}/dashboard`);
   await expect(page.getByText("Waking up. This can take")).toBeVisible();
@@ -143,6 +145,26 @@ test("the landing page shows the demo and the app at once", async ({
     await expect(screen).toBeInViewport();
     expect(await screen.evaluate(shownFile)).toMatch(file);
   }
+});
+
+test("only the host can make the daily call that wakes the app", async ({
+  request,
+}) => {
+  const call = async (headers = {}) => {
+    const response = await request.get("/api/keep-awake", {
+      headers,
+      maxRedirects: 0,
+    });
+    return response.status();
+  };
+  expect(await call()).toBe(401);
+  expect(await call({ authorization: "Bearer undefined" })).toBe(401);
+  expect(await call({ authorization: "Bearer e2e-daily-wrong" })).toBe(401);
+  // The same length as what the server compares it with.
+  expect(await call({ authorization: "Bearer e2e-daily-calk" })).toBe(401);
+  expect(
+    await call({ authorization: `Bearer ${process.env.CRON_SECRET}` }),
+  ).toBe(200);
 });
 
 /** The file that the browser chose, once it is loaded. */
