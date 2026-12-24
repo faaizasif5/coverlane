@@ -20,6 +20,8 @@ _INSURERS = (
 )
 # The last words above the contact box, and how far below them the insurers start.
 _FIRST_PARAGRAPH = (re.compile(r"certificate holder", re.I), 48)
+# The notice above the signature. Nothing in it is read, so it can be covered as well.
+_NOTICE = re.compile(r"should ?any ?of|accordance ?with ?the ?policy ?prov", re.I)
 _SIGNATURE = re.compile(r"auth.{1,4}zed", re.I)
 # A page can be longer than the form, so these are parts of its width.
 _USUAL_INSURERS = 0.28
@@ -27,6 +29,11 @@ _USUAL_SIGNATURE = 1.1
 # Above this, the same words can be in the remarks.
 _HIGHEST_SIGNATURE = 1.08
 _MIDDLE = 0.65
+_NOTICE_HEIGHT = 40
+# The signature's side of the form starts here at the latest, and never before the first number.
+_RIGHT_SIDE = 0.495
+_EARLIEST_RIGHT_SIDE = 0.42
+_LATEST_NOTICE = 0.6
 
 _PRIVATE = re.compile(
     r"(?<![\w-])(?:\+?1[-. ]?)?\(?\d{3}\)?[-. /]{0,2}\d{3}[-. ]{1,2}\d{4}(?![\w-])"
@@ -40,8 +47,7 @@ def areas_to_cover(lines: Sequence[Line], width: float, height: float) -> list[B
     insurers = _start_of_insurers(lines, width)
     return [
         Box(0.46 * width, insurers - _CONTACT_HEIGHT, width, insurers - 1),
-        # Below the signature, there is nothing else to read on this side.
-        Box(0.495 * width, _start_of_signature(lines, width), width, height),
+        _signature(lines, width, height),
         *_private_words(lines),
     ]
 
@@ -55,6 +61,26 @@ def _start_of_insurers(lines: Sequence[Line], width: float) -> float:
     if found := [_top(line) for line in above if label.search(line.text)]:
         return found[-1] + distance
     return _USUAL_INSURERS * width
+
+
+def _signature(lines: Sequence[Line], width: float, height: float) -> Box:
+    """Return everything from the notice above the signature to the end of the page."""
+    notices = [
+        word.box
+        for line in lines
+        for index, word in enumerate(line.words)
+        if _EARLIEST_RIGHT_SIDE * width < word.box.left < _LATEST_NOTICE * width
+        and word.box.top > _MIDDLE * width
+        and _NOTICE.match(" ".join(each.text for each in line.words[index:]))
+    ]
+    left = _RIGHT_SIDE * width
+    if not notices:
+        return Box(left, _start_of_signature(lines, width), width, height)
+    # The remarks above can have the same words, so the lowest lines count.
+    lowest = max(box.top for box in notices)
+    notice = [box for box in notices if lowest - box.top < _NOTICE_HEIGHT]
+    top, notice_left = min(box.top for box in notice), min(box.left for box in notice)
+    return Box(min(left, notice_left - 4), top, width, height)
 
 
 def _start_of_signature(lines: Sequence[Line], width: float) -> float:

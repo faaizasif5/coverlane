@@ -60,6 +60,7 @@ def touches(areas: list[Box], other: Box) -> bool:
         pytest.param({2}, id="no heading of the insurers"),
         pytest.param({2, 3}, id="no insurers at all"),
         pytest.param({6}, id="no label of the signature"),
+        pytest.param({5}, id="no notice above the signature"),
         pytest.param({1, 2, 3, 4, 5, 6}, id="nothing is readable"),
     ],
 )
@@ -88,6 +89,28 @@ def test_the_same_words_in_the_remarks_do_not_cover_them(label: bool) -> None:
     remark = line(8, 620, "Authorized representative services, before the cancellation")
 
     areas = areas_to_cover([*FORM[: 6 if label else 4], remark], WIDTH, HEIGHT)
+
+    assert covers(areas, SIGNATURE)
+    assert not touches(areas, REMARKS)
+
+
+def test_a_signature_in_an_unusual_place_is_below_the_notice() -> None:
+    notice = [
+        line(1, 612, "SHOULD ANY OF THE ABOVE DESCRIBED POLICIES BE CANCELLED", left=275),
+        line(2, 630, "ACCORDANCE WITH THE POLICY PROVISIONS.", left=275),
+        line(3, 650, "AUTH0RlZED", left=273),
+    ]
+
+    areas = areas_to_cover(notice, WIDTH, HEIGHT)
+
+    assert covers(areas, Box(273, 655, 560, 680))
+    assert not touches(areas, Box(40, 612, 265, 622))
+
+
+def test_the_notice_in_the_remarks_does_not_cover_them() -> None:
+    remark = line(8, 620, "Notice is sent should any of these be cancelled.", left=265)
+
+    areas = areas_to_cover([*FORM, remark], WIDTH, HEIGHT)
 
     assert covers(areas, SIGNATURE)
     assert not touches(areas, REMARKS)
