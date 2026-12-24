@@ -25,7 +25,7 @@ export default async function DemoEndedPage() {
       <p className="text-sm">
         <Link
           href="/sign-in"
-          className="font-medium text-primary underline-offset-4 hover:underline"
+          className="font-medium text-link underline-offset-4 hover:underline"
         >
           Sign in to check your own certificates
         </Link>

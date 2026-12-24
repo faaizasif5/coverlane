@@ -4,6 +4,7 @@ import { startTransition, useActionState, useRef, useState } from "react";
 
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ActionResult } from "@/lib/explain-problem";
@@ -42,46 +43,54 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
         const form = new FormData(event.currentTarget);
         startTransition(() => submit(form));
       }}
-      className="space-y-5 rounded-lg border bg-card p-6"
+      aria-labelledby="upload"
     >
-      <h2 className="font-medium">Upload a certificate</h2>
-      <div className="space-y-2">
-        <Label htmlFor="certificate">PDF file</Label>
-        <Input
-          id="certificate"
-          name="certificate"
-          type="file"
-          accept="application/pdf,.pdf"
-          aria-describedby="certificate-hint"
-          required
-        />
-        <p id="certificate-hint" className="text-sm text-muted-foreground">
-          Up to 4 MB, and 5 files a day. This is a demo, so please don’t upload
-          real certificates.
-        </p>
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="as_of">Check coverage on</Label>
-        <Input
-          // Only a new input takes a new default value.
-          key={defaultDate}
-          id="as_of"
-          name="as_of"
-          type="date"
-          defaultValue={defaultDate}
-          min="2000-01-01"
-          max="2099-12-31"
-          aria-describedby="as-of-hint"
-          required
-        />
-        <p id="as-of-hint" className="text-sm text-muted-foreground">
-          Usually the day work starts.
-        </p>
-      </div>
-      <FormError>{pending ? null : result.error}</FormError>
-      <Button type="submit" disabled={pending}>
-        {pending ? "Uploading…" : "Upload and check"}
-      </Button>
+      <Card>
+        <CardHeader>
+          <CardTitle id="upload">Upload a certificate</CardTitle>
+        </CardHeader>
+        <div className="space-y-5 p-5">
+          <div className="space-y-2">
+            <Label htmlFor="certificate">PDF file</Label>
+            <Input
+              id="certificate"
+              name="certificate"
+              type="file"
+              accept="application/pdf,.pdf"
+              // A browser also takes a file that is dropped on it.
+              className="h-auto cursor-pointer border-dashed bg-muted/50 px-3 py-6 file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-border file:bg-card file:px-3 hover:bg-accent"
+              aria-describedby="certificate-hint"
+              required
+            />
+            <p id="certificate-hint" className="text-sm text-muted-foreground">
+              Choose a file or drop it here. Up to 4 MB, and 5 files a day. This
+              is a demo, so please don’t upload real certificates.
+            </p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="as_of">Check coverage on</Label>
+            <Input
+              // Only a new input takes a new default value.
+              key={defaultDate}
+              id="as_of"
+              name="as_of"
+              type="date"
+              defaultValue={defaultDate}
+              min="2000-01-01"
+              max="2099-12-31"
+              aria-describedby="as-of-hint"
+              required
+            />
+            <p id="as-of-hint" className="text-sm text-muted-foreground">
+              Usually the day work starts.
+            </p>
+          </div>
+          <FormError>{pending ? null : result.error}</FormError>
+          <Button type="submit" disabled={pending}>
+            {pending ? "Uploading…" : "Upload and check"}
+          </Button>
+        </div>
+      </Card>
     </form>
   );
 }

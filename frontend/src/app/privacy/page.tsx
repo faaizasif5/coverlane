@@ -68,7 +68,7 @@ export default function PrivacyPage() {
           Write to{" "}
           <a
             href={`mailto:${brand.contact}`}
-            className="font-medium text-primary underline-offset-4 hover:underline"
+            className="font-medium text-link underline-offset-4 hover:underline"
           >
             {brand.contact}
           </a>{" "}

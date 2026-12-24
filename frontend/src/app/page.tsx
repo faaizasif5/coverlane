@@ -142,7 +142,7 @@ export default async function HomePage() {
         <p>{brand.name} is a demonstration, not insurance or legal advice.</p>
         <Link
           href="/privacy"
-          className="font-medium text-primary underline-offset-4 hover:underline"
+          className="font-medium text-link underline-offset-4 hover:underline"
         >
           Privacy
         </Link>

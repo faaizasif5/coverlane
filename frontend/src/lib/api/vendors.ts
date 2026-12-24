@@ -67,3 +67,7 @@ export function uploadCertificate(vendorId: string, asOf: string, file: Blob) {
     UPLOAD_TIMEOUT_MS,
   );
 }
+
+export function isChecking({ latest_check }: ListedVendor): boolean {
+  return latest_check?.status === "queued";
+}

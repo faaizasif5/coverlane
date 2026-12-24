@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { LoadProblem } from "@/components/load-problem";
 import { Loading } from "@/components/notice";
+import { Page } from "@/components/page";
 import { getOrganization } from "@/lib/api/organization";
 import { getRequirements } from "@/lib/api/requirements";
 import { brand } from "@/lib/brand";
@@ -14,12 +15,14 @@ export const metadata: Metadata = { title: `Settings | ${brand.name}` };
 
 export default function SettingsPage() {
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+    <Page
+      title="Settings"
+      description="What we check every certificate against."
+    >
       <Suspense fallback={<Loading />}>
         <Settings />
       </Suspense>
-    </div>
+    </Page>
   );
 }
 
@@ -35,7 +38,7 @@ async function Settings() {
     return <LoadProblem />;
   }
   return (
-    <div className="max-w-lg space-y-6">
+    <div className="space-y-8 divide-y *:not-last:pb-8">
       <CompanyForm name={organization.data.name} />
       <RequirementsForm requirements={requirements.data} />
     </div>

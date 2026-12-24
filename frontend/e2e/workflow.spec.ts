@@ -151,6 +151,16 @@ test("a guest corrects a sample without an account", async ({ page }) => {
     page.getByRole("heading", { name: "Email sent to the test inbox" }),
   ).toBeVisible();
 
+  // The list says what is wrong, and that it was a sample.
+  await page.goto("/vendors?status=issues_found");
+  const row = page.getByRole("row").filter({ hasText: VENDOR });
+  await expect(row).toContainText("General liability expired on");
+  await expect(row).toContainText("Issues found");
+  await expect(row).toContainText("Finished");
+  await expect(row).toContainText("Sample.");
+  await page.getByRole("button", { name: /^Not checked yet/ }).click();
+  await expect(page.getByText("No vendors match")).toBeVisible();
+
   await page.goto(vendorUrl);
   await checkSample(page, "Corrected certificate");
   await confirmFields(page);
@@ -159,6 +169,10 @@ test("a guest corrects a sample without an account", async ({ page }) => {
   ).toBeVisible();
   await page.goto(vendorUrl);
   await expect(page.getByText("1 fixed")).toBeVisible();
+  await page.goto("/vendors");
+  await expect(row).toContainText("No issues found, please review");
+  // Never without "please review", which would read like an approval.
+  await expect(row).not.toContainText(/no issues found(?!, please review)/i);
 
   // Coming back leads to the same demo.
   await page.goto("/");
@@ -272,6 +286,7 @@ async function checkSample(page: Page, name: string) {
     .filter({ has: page.getByRole("heading", { name }) })
     .getByRole("button")
     .click();
+  await page.waitForURL("**/checks/*");
   await expect(page.getByText("Sample. The AI’s replies")).toBeVisible();
 }
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { Page } from "@/components/page";
 import { brand } from "@/lib/brand";
 
 import { saveNewVendor } from "../actions";
@@ -9,14 +10,17 @@ export const metadata: Metadata = { title: `Add vendor | ${brand.name}` };
 
 export default function NewVendorPage() {
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Add vendor</h1>
+    <Page
+      crumbs={[{ label: "Vendors", href: "/vendors" }]}
+      title="Add vendor"
+      description="You can upload a certificate in the next step."
+    >
       <VendorForm
         save={saveNewVendor}
         details={{ name: "", contact_email: "" }}
         submitLabel="Add vendor"
-        cancelHref="/dashboard"
+        cancelHref="/vendors"
       />
-    </div>
+    </Page>
   );
 }

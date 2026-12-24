@@ -1,41 +1,43 @@
+import { ChevronRight, Plus, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { CheckStatus } from "@/components/check-status";
+import { CheckProgress } from "@/components/check-progress";
+import { Initials } from "@/components/initials";
 import { LoadProblem } from "@/components/load-problem";
-import { Loading, Notice } from "@/components/notice";
+import { LoadingList, Notice } from "@/components/notice";
+import { Page } from "@/components/page";
 import { RefreshWhileChecking } from "@/components/refresh-while-checking";
 import { SampleNote } from "@/components/sample-note";
+import { STANDINGS, standingOf } from "@/components/standing";
 import { Button } from "@/components/ui/button";
-import { type ListedVendor, listVendors } from "@/lib/api/vendors";
+import { Card } from "@/components/ui/card";
+import { isChecking, type ListedVendor, listVendors } from "@/lib/api/vendors";
 import { brand } from "@/lib/brand";
 
-export const metadata: Metadata = { title: `Vendors | ${brand.name}` };
+export const metadata: Metadata = { title: `Overview | ${brand.name}` };
 
 export default function DashboardPage() {
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Vendors</h1>
+    <Page
+      title="Overview"
+      description="Where your subcontractors’ insurance stands today."
+      actions={
         <Button asChild>
-          <Link href="/vendors/new">Add vendor</Link>
+          <Link href="/vendors/new">
+            <Plus aria-hidden />
+            Add vendor
+          </Link>
         </Button>
-      </div>
-      <Suspense fallback={<Loading />}>
+      }
+    >
+      <Suspense fallback={<LoadingList />}>
         <Vendors />
       </Suspense>
-    </div>
+    </Page>
   );
 }
-
-// The most urgent first.
-const GROUPS = [
-  { standing: "issues_found", title: "Issues found" },
-  { standing: "expiring_soon", title: "Expiring soon" },
-  { standing: "no_issues_found", title: "No issues found, please review" },
-  { standing: undefined, title: "Not checked yet" },
-] as const;
 
 async function Vendors() {
   const result = await listVendors();
@@ -44,65 +46,115 @@ async function Vendors() {
   const { vendors } = result.data;
   if (vendors.length === 0) {
     return (
-      <Notice title="No vendors yet">
+      <Notice title="No vendors yet" icon={<Users />}>
         Add a subcontractor, then upload their insurance certificate.
       </Notice>
     );
   }
+  const groups = STANDINGS.map((standing) => ({
+    ...standing,
+    vendors: vendors.filter((vendor) => standingOf(vendor) === standing.id),
+  }));
   return (
     <div className="space-y-8">
-      {vendors.some(
-        ({ latest_check }) => latest_check?.status === "queued",
-      ) && <RefreshWhileChecking />}
-      {GROUPS.map(({ standing, title }) => (
-        <VendorGroup
-          key={title}
-          id={standing ?? "not_checked"}
-          title={title}
-          vendors={vendors.filter(
-            ({ latest_result }) => latest_result?.standing === standing,
-          )}
-        />
+      {vendors.some(isChecking) && <RefreshWhileChecking />}
+      <Summary total={vendors.length} groups={groups} />
+      {groups.map((group) => (
+        <VendorGroup key={group.id} {...group} />
       ))}
     </div>
   );
 }
 
-function VendorGroup({
-  id,
-  title,
-  vendors,
-}: {
-  id: string;
-  title: string;
-  vendors: ListedVendor[];
-}) {
+type Group = (typeof STANDINGS)[number] & { vendors: ListedVendor[] };
+
+/** Each number leads to the vendors that it counts. */
+function Summary({ total, groups }: { total: number; groups: Group[] }) {
+  const numbers = [
+    { href: "/vendors", label: "Vendors", count: total, icon: Users },
+    ...groups
+      .filter(({ id }) => id !== "no_issues_found")
+      .map(({ id, title, vendors, icon }) => ({
+        href: `/vendors?status=${id}`,
+        label: title,
+        count: vendors.length,
+        icon,
+      })),
+  ];
+  return (
+    <section aria-label="Summary">
+      <Card className="overflow-hidden">
+        {/* The gaps show the color behind them as lines, however many fit in a row. */}
+        <ul className="grid grid-cols-2 gap-px bg-border lg:grid-cols-4">
+          {numbers.map(({ href, label, count, icon: Icon }) => (
+            <li key={href} className="bg-card">
+              <Link
+                href={href}
+                className="block h-full px-5 py-4 transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              >
+                <span className="block text-2xl font-semibold tracking-tight tabular-nums">
+                  {count}
+                </span>{" "}
+                <span className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <Icon aria-hidden className="size-4 shrink-0" />
+                  {label}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </section>
+  );
+}
+
+const ICON_COLORS: Record<Group["id"], string> = {
+  issues_found: "text-destructive",
+  expiring_soon: "text-warning",
+  no_issues_found: "text-teal",
+  not_checked: "text-muted-foreground",
+};
+
+function VendorGroup({ id, title, icon: Icon, vendors }: Group) {
   if (vendors.length === 0) return null;
   return (
     <section aria-labelledby={id} className="space-y-3">
-      <h2 id={id} className="font-medium">
-        {title} ({vendors.length})
-      </h2>
-      <ul className="divide-y rounded-lg border bg-card">
-        {vendors.map((vendor) => (
-          <li
-            key={vendor.id}
-            className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-4"
-          >
-            <div className="min-w-0">
-              <Link
-                href={`/vendors/${vendor.id}`}
-                className="font-medium break-words text-primary underline-offset-4 hover:underline"
-              >
-                {vendor.name}
-              </Link>
-              <Reasons reasons={vendor.latest_result?.reasons ?? []} />
-              {vendor.latest_result?.sample && <SampleNote />}
-            </div>
-            <Progress vendor={vendor} />
-          </li>
-        ))}
-      </ul>
+      <div className="flex items-center gap-2">
+        <Icon aria-hidden className={`size-4 ${ICON_COLORS[id]}`} />
+        <h2 id={id} className="text-sm font-semibold">
+          {title} ({vendors.length})
+        </h2>
+      </div>
+      <Card>
+        <ul className="divide-y">
+          {vendors.map((vendor) => (
+            <li
+              key={vendor.id}
+              className="relative flex items-center gap-4 px-4 py-3.5 transition-colors first:rounded-t-lg last:rounded-b-lg hover:bg-muted/60 sm:px-5"
+            >
+              <Initials name={vendor.name} className="max-sm:hidden" />
+              <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                <div className="min-w-0">
+                  <Link
+                    href={`/vendors/${vendor.id}`}
+                    // Makes the whole row clickable.
+                    className="rounded-sm font-medium break-words underline-offset-4 outline-none after:absolute after:inset-0 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {vendor.name}
+                  </Link>
+                  <Reasons reasons={vendor.latest_result?.reasons ?? []} />
+                  {vendor.latest_result?.sample && <SampleNote />}
+                </div>
+                <CheckProgress vendor={vendor} />
+              </div>
+              <ChevronRight
+                aria-hidden
+                className="size-4 shrink-0 text-muted-foreground"
+              />
+            </li>
+          ))}
+        </ul>
+      </Card>
     </section>
   );
 }
@@ -114,25 +166,5 @@ function Reasons({ reasons: [first, ...others] }: { reasons: string[] }) {
       {first}
       {others.length > 0 && ` And ${others.length} more.`}
     </p>
-  );
-}
-
-/** What happens now, unless the newest check has finished and is the one shown. */
-function Progress({ vendor }: { vendor: ListedVendor }) {
-  const { latest_check: check, latest_result: result } = vendor;
-  if (!check) {
-    return (
-      <span className="text-sm text-muted-foreground">No certificate yet</span>
-    );
-  }
-  const isNewer = result !== null && result.check_id !== check.id;
-  if (!isNewer && check.status === "completed") return null;
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
-      {isNewer && (
-        <span className="text-muted-foreground">New certificate:</span>
-      )}
-      <CheckStatus status={check.status} />
-    </div>
   );
 }

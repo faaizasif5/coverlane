@@ -1,11 +1,26 @@
 @import "tailwindcss";
 
+/* The sidebar shrinks to icons on a tablet, or if a page needs the room for itself. */
+@custom-variant rail {
+  @media (width < 80rem) {
+    [data-sidebar] & {
+      @slot;
+    }
+  }
+  body:has([data-wide]) [data-sidebar] & {
+    @slot;
+  }
+}
+
 @theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -13,30 +28,74 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-teal: var(--teal);
+  --color-link: var(--link);
   --color-destructive: var(--destructive);
+  --color-destructive-tint: var(--destructive-tint);
+  --color-destructive-text: var(--destructive-text);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-warning-text: var(--warning-text);
+  --color-success: var(--success);
+  --color-success-tint: var(--success-tint);
+  --color-success-text: var(--success-text);
+  --color-info: var(--info);
+  --color-info-tint: var(--info-tint);
+  --color-info-text: var(--info-text);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
 }
 
-/* Neutral surfaces with one accent, a deep teal, carried by --primary. */
+/*
+ * Forest for the frame and main actions, teal for what a person can act on. The plain status colors
+ * are for icons and bars. They are too light for small text, so text uses the "-text" ones (ADR 22).
+ */
 :root {
-  --background: oklch(0.985 0.003 200);
-  --foreground: oklch(0.23 0.02 220);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.23 0.02 220);
-  --primary: oklch(0.46 0.08 195);
-  --primary-foreground: oklch(0.99 0.005 195);
-  --secondary: oklch(0.95 0.006 200);
-  --secondary-foreground: oklch(0.3 0.02 220);
-  --muted: oklch(0.95 0.006 200);
-  --muted-foreground: oklch(0.47 0.02 220);
-  --accent: oklch(0.95 0.006 200);
-  --accent-foreground: oklch(0.3 0.02 220);
-  --destructive: oklch(0.5 0.17 28);
-  --border: oklch(0.9 0.008 210);
-  --input: oklch(0.62 0.015 210);
-  --ring: oklch(0.46 0.08 195);
+  --background: #f7f9f8;
+  --foreground: #26332f;
+  --card: #ffffff;
+  --card-foreground: #26332f;
+  --primary: #173f3a;
+  --primary-hover: #205b52;
+  --primary-foreground: #ffffff;
+  --secondary: #eff3f1;
+  --secondary-foreground: #26332f;
+  --muted: #eff3f1;
+  --muted-foreground: #5a6962;
+  --accent: #e7f2ef;
+  --accent-foreground: #173f3a;
+  --teal: #168779;
+  --link: #12695e;
+
+  --destructive: #b54747;
+  --destructive-tint: #fbeded;
+  --destructive-text: #a03a3a;
+  --warning: #b7791f;
+  --warning-tint: #fbf3e2;
+  --warning-text: #855410;
+  --success: #24815e;
+  --success-tint: #e6f4ed;
+  --success-text: #1c6b4d;
+  --info: #3974b8;
+  --info-tint: #eaf1f9;
+  --info-text: #2c5f9b;
+
+  --border: #dde4e0;
+  /* Darker than other borders, because it is what shows where a control is. */
+  --input: #7f8d86;
+  --ring: #168779;
+
+  --sidebar: #173f3a;
+  --sidebar-foreground: #ffffff;
+  --sidebar-muted: #b5cdc7;
+  --sidebar-accent: #245a52;
+  --sidebar-border: #2c554f;
 }
 
 @layer base {
@@ -47,5 +106,9 @@
   body {
     background: var(--background);
     color: var(--foreground);
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
   }
 }
