@@ -21,8 +21,11 @@ _VISIBLE, _INVISIBLE = 0, 3
 # Each line has its place from the top, and each text its place from the left.
 type Page = dict[int, dict[int, str]]
 PAGE: Page = {
+    150: {40: "PRODUCER"},
+    160: {40: "Harbor Example Agency"},
     170: {310: "INSURER(S) AFFORDING COVERAGE"},
     182: {310: "INSURER A :", 370: "Example Mutual Insurance Co."},
+    187: {40: "INSURED"},
     192: {40: "Northwind Example Roofing LLC", 310: "INSURER B :", 370: "Placeholder Casualty"},
     260: {40: "TYPE OF INSURANCE", 200: "ADDL", 222: "SUBR", 250: "POLICY NUMBER", 480: "LIMITS"},
     280: {60: "COMMERCIAL GENERAL LIABILITY", 440: "EACH OCCURRENCE", 540: "$ 1,000,000"},

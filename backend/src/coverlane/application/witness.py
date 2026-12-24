@@ -5,13 +5,13 @@ place where the form has it. Everything else that was copied is for a person to 
 """
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from difflib import SequenceMatcher
-from functools import cached_property
+from functools import cache, cached_property
 
-from coverlane.application.boxes import POLICY_FIELDS, Boxes
+from coverlane.application.boxes import POLICY_FIELDS, Boxes, without_cents
 from coverlane.application.evidence import (
     DATES,
     LABELS,
@@ -19,12 +19,13 @@ from coverlane.application.evidence import (
     Match,
     accept,
     fields_left_out,
+    looks_like_amount,
     looks_like_date,
     runs,
     text_of,
 )
 from coverlane.application.policies import POLICIES, policies_named
-from coverlane.application.standard_form import FormPage, Mark, split_pages
+from coverlane.application.standard_form import OTHER_POLICY, FormPage, Mark, split_pages
 from coverlane.domain.certificate import (
     ExtractedField,
     FieldName,
@@ -40,8 +41,10 @@ type _Matches = dict[FieldName, list[Match]]
 
 # In points. A policy's number and dates are on one row, but not always at the same height.
 _SAME_ROW = 16
-# The shortest policy on the form is about 40 high.
-_BESIDE_NAME = 30
+# The shortest policy on the form is about 32 high.
+_BESIDE_NAME = 28
+# A policy that we do not check.
+_OTHER = "other"
 # Words of the same box are closer together than this.
 _NEXT_BOX = 6
 # How much of a policy number must be the same to find its row.
@@ -55,7 +58,11 @@ _REMARKS = re.compile(r"description of op\w*\s*/|operations\s*/|locations|vehicl
 _HOLDER = re.compile(r"certificate holder\W*(cancellation\W*)?$", re.I)
 # Where the remarks start if no label is readable, as a part of the text's height.
 _USUAL_REMARKS = 0.66
+_INSURED = re.compile(r"insured\W*", re.I)
 _INSURER = re.compile(r"INSURER\s?([A-F])\b")
+
+# Dates are read in the same way for each of their fields.
+_ANY_DATE = FieldName.GENERAL_LIABILITY_EFFECTIVE_DATE
 
 # The form always prints its limits in the same order.
 _GENERAL_AGGREGATE = re.compile(r"gen\S{0,4}l? agg|eral agg", re.I)
@@ -85,6 +92,13 @@ class _Comparison:
             seen |= self._policy(policy)
         seen |= self._limits() | self._names()
         doubtful = fields_left_out(seen, self._free_text) & (DATES | LIMITS)
+        doubtful |= {
+            name
+            for policy in POLICIES
+            if self._has_another_date(policy, seen)
+            for name in FieldName
+            if name.startswith(policy) and name not in LIMITS
+        }
         return {
             name: self._answer(name)
             if name in LABELS
@@ -145,14 +159,17 @@ class _Comparison:
         effective, expiry = FieldName(f"{policy}effective_date"), FieldName(f"{policy}expiry_date")
         seen: _Matches = {name: [] for name in (number, insurer, effective, expiry)}
         for line, run in self._row_of(number):
+            if policy not in (self._policy_of_line.get(line.number) or {policy}):
+                # The model copied another policy's row.
+                continue
             row = [each for each in self._table if abs(_top(each) - _top(line)) <= _SAME_ROW]
             value = self._values[number][0]
             if _plain(text_of(run)) == _plain(value):
                 seen[number] = [Match(value, line, [run])]
-            for name in (effective, expiry):
-                seen[name] = self._dates(name, row, run[0].box.left)
-            if self._is_wrong_order(seen[effective], seen[expiry]):
-                seen[effective] = seen[expiry] = []
+            starts, ends = (self._dates(name, row, run[0].box.left) for name in (effective, expiry))
+            # The effective date is on the left. Otherwise one date could confirm both.
+            seen[effective] = [each for each in starts if self._is_beside_date(each, ends, 1)]
+            seen[expiry] = [each for each in ends if self._is_beside_date(each, starts, -1)]
             seen[insurer] = self._insurers(insurer, row)
         return seen
 
@@ -198,15 +215,46 @@ class _Comparison:
             for line in row
             for run in _all_runs(line, "date")
             # Dates are on the right of the number, which can look like one.
-            if run[0].box.left > left
-            and (parse_value(name, text_of(run)) == value or _fits_date(value, text_of(run)))
+            if run[0].box.left > left and _fits_date(value, text_of(run))
         ]
 
-    def _is_wrong_order(self, effective: Sequence[Match], expiry: Sequence[Match]) -> bool:
-        """The effective date is always on the left."""
-        if not effective or not expiry or effective[0].value == expiry[0].value:
-            return False
-        return max(map(_left, effective)) >= min(map(_left, expiry))
+    def _is_beside_date(self, match: Match, others: Sequence[Match], side: int) -> bool:
+        """Whether the policy's other date is on the given side, even if it is another one."""
+        dates = {_left(other) for other in others} | {
+            word.box.left
+            for line in self._table
+            if abs(_top(line) - _top(match.line)) <= _SAME_ROW
+            for index, word in enumerate(line.words)
+            if looks_like_date(line.words, index)
+        }
+        return any(side * (left - _left(match)) > _NEXT_BOX for left in dates)
+
+    def _has_another_date(self, policy: str, seen: _Matches) -> bool:
+        """Whether the policy's rows have more dates than were copied, so one row was skipped."""
+        explained = {
+            (match.line.number, word)
+            for name in DATES
+            for match in seen[name]
+            for run in match.copies
+            for word in run
+        }
+        texts = {text for row in self.boxes.rows for text in (row.effective, row.expiry) if text}
+        copied = [value for text in texts if (value := parse_value(_ANY_DATE, text))]
+        number = FieldName(f"{policy}policy_number")
+        numbers = {word for match in seen[number] for word in match.copies[0]}
+        others = [
+            word
+            for line in self._table
+            if self._policy_of_line.get(line.number) == {policy}
+            for index, word in enumerate(line.words)
+            if looks_like_date(line.words, index)
+            and (line.number, word) not in explained
+            and word not in numbers
+            and not any(_fits_date(value, word.text) for value in copied)
+        ]
+        # A date that was copied but not recognized is one of them.
+        names = [FieldName(f"{policy}effective_date"), FieldName(f"{policy}expiry_date")]
+        return len(others) > sum(1 for name in names if self._values[name] and not seen[name])
 
     def _insurers(self, name: FieldName, row: Sequence[Line]) -> list[Match]:
         """Find the company, if the policy's row has the same letter as the list of insurers."""
@@ -231,7 +279,10 @@ class _Comparison:
         for line in self._table:
             name = None
             if _GENERAL_AGGREGATE.search(line.text):
-                name, is_after_general = FieldName.GENERAL_LIABILITY_AGGREGATE_LIMIT, True
+                is_after_general = True
+                # An amount on such a line can belong to the other label.
+                if not _OTHER_LIMIT.search(line.text):
+                    name = FieldName.GENERAL_LIABILITY_AGGREGATE_LIMIT
             elif _SINGLE_LIMIT.search(line.text):
                 name, is_after_general = FieldName.AUTO_LIABILITY_LIMIT, True
             elif _OTHER_LIMIT.search(line.text):
@@ -252,13 +303,19 @@ class _Comparison:
         return seen
 
     def _names(self) -> _Matches:
+        """Find each name in its own box. The agent's company is above the insured."""
+        places = {
+            FieldName.INSURED_NAME: self._insured_box,
+            FieldName.CERTIFICATE_HOLDER: self._holder_box,
+        }
         return {
             name: [
                 match
                 for value in self._values[name][:1]
                 for match in self._names_on_page(value, "name")
+                if match.line in place
             ]
-            for name in (FieldName.INSURED_NAME, FieldName.CERTIFICATE_HOLDER)
+            for name, place in places.items()
         }
 
     def _names_on_page(self, value: FieldValue, kind: str) -> list[Match]:
@@ -289,16 +346,44 @@ class _Comparison:
     def _policies_with_dates(self) -> set[str]:
         """Return the policies with a date beside their name, whatever the model says."""
         found: set[str] = set()
-        for form in self._forms:
-            rows = list(form.rows())
-            for named, _ in rows:
-                dated = any(
-                    # Further below, it can be the row of a policy that we do not check.
-                    0 <= _top(line) - _top(named) <= _BESIDE_NAME and _has_date(line)
-                    for line, _ in rows
-                )
-                found |= policies_named(named.text) if dated else set()
+        for line in self._table:
+            found |= self._policy_of_line[line.number] if _has_date(line) else set()
+        for line in self._free_text:
+            # Such as "umbrella policy ends 03/31/2027".
+            amount = any(looks_like_amount(line.words, index) for index in range(len(line.words)))
+            found |= policies_named(line.text) if amount or _has_date(line) else set()
         return found
+
+    @cached_property
+    def _policy_of_line(self) -> dict[int, Set[str]]:
+        """Return the policies named on or just above each line, or nothing if that is unclear."""
+        found: dict[int, Set[str]] = {}
+        named: Set[str] = frozenset()
+        named_at = 0.0
+        for line in self._table:
+            # A policy number such as GL-1001 names nothing.
+            text = " ".join(word.text for word in line.words if not re.search(r"\d", word.text))
+            policies = policies_named(text)
+            if policies or re.search(r"liability", text, re.I):
+                is_other = not policies and OTHER_POLICY.search(text)
+                named, named_at = {_OTHER} if is_other else policies, _top(line)
+            # Below that, it can be the next policy, whose name is often unreadable.
+            found[line.number] = named if _top(line) - named_at < _BESIDE_NAME else frozenset()
+        return found
+
+    @cached_property
+    def _insured_box(self) -> list[Line]:
+        above = self._lines[: self._lines.index(self._table[0])] if self._table else []
+        labels = [line for line in above if _INSURED.fullmatch(line.words[0].text)]
+        # The list of insurers starts at the same height.
+        labels = labels or [line for line in above if _INSURER.search(line.text)]
+        return [line for line in above if labels and _top(line) >= _top(labels[-1]) - _NEXT_BOX]
+
+    @cached_property
+    def _holder_box(self) -> list[Line]:
+        below = self._lines[self._remarks_start :]
+        ends = [index for index, line in enumerate(below) if _HOLDER.search(line.text)]
+        return below[ends[-1] :] if ends else below
 
     @cached_property
     def _remarks_start(self) -> int:
@@ -317,13 +402,11 @@ class _Comparison:
 
     @cached_property
     def _free_text(self) -> list[Line]:
-        """The remarks and all other pages. A policy can be contradicted there."""
+        """The remarks and all other pages, where a policy can be contradicted."""
         below = self._lines[self._remarks_start :]
         ends = [index for index, line in enumerate(below) if _HOLDER.search(line.text)]
         remarks = below[: ends[-1]] if ends else below
-        other_forms = [line for form in self._all_forms for line in form.remarks]
-        elsewhere = [*split_pages(self.document)[1], *other_forms]
-        return remarks + [line for line in elsewhere if line.page != self.page]
+        return remarks + [line for line in self.document.lines if line.page != self.page]
 
 
 def _match_of(mark: Mark) -> Match:
@@ -359,18 +442,30 @@ def _likeness(wanted: str, text: str) -> float:
 def _fits_date(value: FieldValue, text: str) -> bool:
     if not isinstance(value, date):
         return False
-    written = {
-        f"{month}/{day}/{year}"
-        for month in (value.month, f"{value.month:02}")
-        for day in (value.day, f"{value.day:02}")
-        for year in (value.year, f"{value.year % 100:02}")
-    }
-    return _strokes(text) in {_strokes(each) for each in written}
+    if (stated := parse_value(_ANY_DATE, text)) is not None:
+        return stated == value
+    # 1/11 and 11/1 have the same strokes, so they fit neither.
+    return _dates_by_strokes(value.year).get(_strokes(text)) == {value}
+
+
+@cache
+def _dates_by_strokes(year: int) -> dict[str, set[date]]:
+    dates: dict[str, set[date]] = {}
+    day = date(year, 1, 1)
+    while day.year == year:
+        for month_text in {str(day.month), f"{day.month:02}"}:
+            for day_text in {str(day.day), f"{day.day:02}"}:
+                for year_text in (str(year), f"{year % 100:02}"):
+                    written = _strokes(f"{month_text}/{day_text}/{year_text}")
+                    dates.setdefault(written, set()).add(day)
+        day += timedelta(days=1)
+    return dates
 
 
 def _fits_amount(value: FieldValue, text: str) -> bool:
     # Recognized text has S for $ and O for 0.
-    return re.sub(r"[oOQ]", "0", re.sub(r"[\s$sS,.]", "", text)) == str(value)
+    digits = re.sub(r"[\s$sS,.]", "", without_cents(text))
+    return re.sub(r"[oOQ]", "0", digits) == str(value)
 
 
 def _strokes(text: str) -> str:

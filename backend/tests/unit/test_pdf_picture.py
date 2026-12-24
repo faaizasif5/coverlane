@@ -72,6 +72,12 @@ def test_a_huge_page_stays_a_small_picture() -> None:
     assert max(top.size) <= 2800
 
 
+def test_a_sideways_page_is_not_drawn() -> None:
+    """Nobody knows where its private areas are."""
+    with pytest.raises(UnsupportedPdfError):
+        draw_page(pdf(TEXT, size=(792, 612)), 1)
+
+
 def test_the_process_draws_the_same_picture() -> None:
     assert draw_page_safely(pdf(TEXT), 1) == draw_page(pdf(TEXT), 1)
 
@@ -81,6 +87,12 @@ def test_a_file_that_cannot_be_drawn_keeps_its_problem() -> None:
         draw_page_safely(b"not a PDF", 1)
 
     assert error.value.problem is PdfProblem.UNREADABLE
+
+
+def test_a_process_that_cannot_start_is_no_reason_to_give_up() -> None:
+    """The text was already read, so the check can go on without the picture."""
+    with pytest.raises(UnsupportedPdfError):
+        draw_page_safely(pdf(TEXT), 1, PdfLimits(seconds=0.01))
 
 
 def test_drawing_is_stopped_in_time() -> None:

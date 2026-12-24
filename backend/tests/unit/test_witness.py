@@ -116,6 +116,48 @@ def test_a_value_that_the_text_does_not_have_is_for_a_person(name: FieldName, pa
     assert (field.status, field.value) == (UNCONFIRMED, expected)
 
 
+def test_a_year_can_have_two_digits() -> None:
+    copied = boxes(GENERAL | {"effective": "07/01/26"}, AUTO)
+
+    field = fields(copied, changed(304, {340: "07/01/26"}))[GL_STARTS]
+
+    assert (field.status, field.value) == (FOUND, date(2026, 7, 1))
+
+
+@pytest.mark.parametrize("year", ["2026", "26"])
+def test_dates_with_the_same_strokes_are_not_the_same(year: str) -> None:
+    page = changed(304, {340: f"1/11/{year}"})
+
+    field = fields(boxes(GENERAL | {"effective": "11/1/2026"}, AUTO), page)[GL_STARTS]
+
+    assert field.status is UNCONFIRMED
+
+
+@pytest.mark.parametrize(
+    ("printed", "expected"),
+    [
+        ("$1,000,000.00", (FOUND, 1_000_000)),
+        ("1,000,000 CSL", (FOUND, 1_000_000)),
+        ("25,000/50,000", (UNCLEAR, None)),
+        ("$1M", (UNCLEAR, None)),
+    ],
+)
+def test_a_limit_is_one_whole_amount(
+    printed: str, expected: tuple[FieldStatus, int | None]
+) -> None:
+    copied = boxes(GENERAL, AUTO | {"each_occurrence": printed})
+
+    field = fields(copied, changed(352, {540: printed}))[AUTO_LIMIT]
+
+    assert (field.status, field.value) == expected
+
+
+def test_another_certificate_in_the_file_leaves_its_differences_to_a_person() -> None:
+    result = fields(None, PAGE, changed(304, {390: "03/31/2027"}))
+
+    assert result[GL_ENDS].status is UNCONFIRMED
+
+
 def test_a_misread_number_shows_what_the_text_has() -> None:
     evidence = fields(page=changed(304, {250: "GL-SYN-1O01"}))[GL_NUMBER].evidence
 
@@ -130,6 +172,73 @@ def test_a_value_from_another_policy_is_not_found() -> None:
 
     assert result[GL_ENDS].status is UNCONFIRMED
     assert result[GL_AGGREGATE].status is UNCONFIRMED
+
+
+def test_rows_with_the_wrong_kind_are_not_found() -> None:
+    """The model copied everything correctly, but took one policy for the other."""
+    result = fields(boxes(GENERAL | {"kind": "auto"}, AUTO | {"kind": "general"}))
+
+    assert result[GL_NUMBER].value == "AU-SYN-2002"
+    for name in (GL_NUMBER, GL_ENDS, GL_INSURER, AUTO_NUMBER, AUTO_ENDS, AUTO_INSURER):
+        assert result[name].status is UNCONFIRMED
+
+
+def test_a_policy_that_we_do_not_check_does_not_become_ours() -> None:
+    row = {
+        30: "B",
+        60: "PROFESSIONAL LIABILITY",
+        250: "PL-SYN-4",
+        340: "01/02/2026",
+        390: "01/03/2027",
+    }
+    wrong = AUTO | {"kind": "umbrella", "policy_number": "PL-SYN-4", "effective": "01/02/2026"}
+
+    result = fields(boxes(GENERAL, AUTO, wrong | {"expiry": "01/03/2027"}), changed(490, row))
+
+    assert result[FieldName.UMBRELLA_POLICY_NUMBER].status is UNCONFIRMED
+    assert result[FieldName.UMBRELLA_EXPIRY_DATE].status is UNCONFIRMED
+
+
+@pytest.mark.parametrize("effective", ["07/01/2026", None])
+def test_the_effective_date_does_not_confirm_the_expiry(effective: str | None) -> None:
+    copied = GENERAL | {"effective": effective, "expiry": "07/01/2026"}
+
+    assert fields(boxes(copied, AUTO))[GL_ENDS].status is UNCONFIRMED
+
+
+def test_a_second_policy_that_the_model_skipped_is_noticed() -> None:
+    page = changed(328, {30: "B", 250: "GL-SYN-5005", 340: "01/02/2025", 390: "01/01/2026"})
+
+    result = fields(page=page)
+
+    assert result[GL_NUMBER].status is result[GL_ENDS].status is UNCONFIRMED
+    assert result[AUTO_ENDS].status is FOUND
+
+
+@pytest.mark.parametrize(
+    ("name", "copied"),
+    [
+        pytest.param(
+            FieldName.INSURED_NAME, {"insured": "Sample General Contractors Inc."}, id="holder"
+        ),
+        pytest.param(FieldName.INSURED_NAME, {"insured": "Harbor Example Agency"}, id="producer"),
+        pytest.param(
+            FieldName.CERTIFICATE_HOLDER,
+            {"certificate_holder": "Northwind Example Roofing LLC"},
+            id="insured",
+        ),
+    ],
+)
+def test_a_name_from_another_box_is_not_found(name: FieldName, copied: dict[str, str]) -> None:
+    assert fields(boxes(**copied))[name].status is UNCONFIRMED
+
+
+def test_the_limit_beside_another_label_does_not_confirm_the_aggregate() -> None:
+    page = changed(304, {60: "GEN'L AGGREGATE LIMIT APPLIES PER:"})
+
+    field = fields(boxes(GENERAL | {"aggregate": "1000000"}, AUTO), page)[GL_AGGREGATE]
+
+    assert field.status is UNCONFIRMED
 
 
 def test_swapped_dates_are_not_found() -> None:
@@ -204,6 +313,21 @@ def test_a_policy_that_the_model_skipped_is_not_called_missing() -> None:
     assert fields(page=page)[WORKERS_NUMBER].status is UNCLEAR
 
 
+def test_a_skipped_policy_is_noticed_without_the_headings_of_the_form() -> None:
+    page = {top: texts for top, texts in PAGE.items() if top != 260}
+
+    result = fields(boxes(GENERAL), page)
+
+    assert result[AUTO_NUMBER].status is UNCLEAR
+    assert result[WORKERS_NUMBER].status is MISSING
+
+
+def test_a_policy_in_the_remarks_is_not_called_missing() -> None:
+    result = fields(page=changed(540, {40: "Workers compensation ends 03/31/2027."}))
+
+    assert result[WORKERS_NUMBER].status is UNCLEAR
+
+
 def test_the_dates_of_another_policy_below_do_not_count() -> None:
     page = changed(490, {60: "Commercial Property", 340: "08/01/2026", 390: "07/31/2027"})
 
@@ -250,7 +374,7 @@ def test_without_a_name_the_field_is_for_a_person() -> None:
     assert result[FieldName.CERTIFICATE_HOLDER].status is UNCLEAR
 
 
-@pytest.mark.parametrize("name", ["x" * 201, "a\0b"])
+@pytest.mark.parametrize("name", ["x" * 201, "a\0b", "---"])
 def test_a_value_that_nobody_could_confirm_is_left_out(name: str) -> None:
     assert fields(boxes(insured=name))[FieldName.INSURED_NAME].status is UNCLEAR
 

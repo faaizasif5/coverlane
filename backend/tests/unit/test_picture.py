@@ -81,6 +81,18 @@ def test_a_scan_is_read_from_its_picture_even_if_no_label_is_readable() -> None:
     assert draw.pages == [1]
 
 
+@pytest.mark.parametrize("certificates", [1, 2])
+def test_a_scan_with_a_letter_is_read_only_if_the_certificate_is_known(certificates: int) -> None:
+    draw = Drawing()
+    letter = {100: {40: "Please find our certificate attached."}}
+    unreadable = {top: texts for top, texts in PAGE.items() if top != 260}
+    scanned = certificate(letter, *[unreadable] * certificates)
+
+    PictureReader(draw, FakeLlm(REPLY)).read(b"", scanned)
+
+    assert draw.pages == ([2] if certificates == 1 else [])
+
+
 def test_other_layouts_are_read_from_their_text() -> None:
     draw = Drawing()
 

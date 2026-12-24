@@ -23,6 +23,8 @@ POLICY_FIELDS: Mapping[str, str] = {
     "umbrella": "umbrella_",
     "workers": "workers_compensation_",
 }
+# One amount. Words after it are fine, but not a unit or a second amount.
+_AMOUNT = re.compile(r"\D*(\d(?:[\d,. ]*\d)?)(?! ?(?:k|m|mm|mil\w*|thou\w*)\b)\D*", re.I)
 _ANSWERS = {"Y": "yes", "X": "yes", "YES": "yes", "N": "no", "NO": "no"}
 
 
@@ -61,6 +63,7 @@ class Boxes(_Copied):
             # A person must be able to confirm it, so the rules for typed values count too.
             if (
                 text
+                and any(character.isalnum() for character in text)
                 and (value := parse_value(name, text)) is not None
                 and read_typed_value(name, value_to_text(value)) is not None
             ):
@@ -77,8 +80,8 @@ class Boxes(_Copied):
             letter = (row.letter or "").strip().upper()
             yield FieldName(f"{policy}insurer"), self.insurers.get(letter)
             yield FieldName(f"{policy}policy_number"), row.policy_number
-            yield FieldName(f"{policy}effective_date"), row.effective
-            yield FieldName(f"{policy}expiry_date"), row.expiry
+            yield FieldName(f"{policy}effective_date"), _with_century(row.effective)
+            yield FieldName(f"{policy}expiry_date"), _with_century(row.expiry)
             if row.kind == "general":
                 each = FieldName.GENERAL_LIABILITY_EACH_OCCURRENCE_LIMIT
                 yield each, _digits(row.each_occurrence)
@@ -91,8 +94,17 @@ class Boxes(_Copied):
         yield FieldName.WAIVER_OF_SUBROGATION, _answer(self.remarks.waiver_of_subrogation)
 
 
+def _with_century(day: str | None) -> str | None:
+    return re.sub(r"^(\d{1,2}/\d{1,2}/)(\d\d)$", r"\g<1>20\2", (day or "").strip()) or None
+
+
 def _digits(text: str | None) -> str:
-    return re.sub(r"[^0-9]", "", text or "")
+    amount = _AMOUNT.fullmatch(text or "")
+    return re.sub(r"[^0-9]", "", without_cents(amount[1])) if amount else ""
+
+
+def without_cents(amount: str) -> str:
+    return re.sub(r"\.\d\d$", "", amount.strip())
 
 
 def _answer(text: str | None) -> str | None:

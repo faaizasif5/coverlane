@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from coverlane.application.boxes import Boxes
 from coverlane.application.llm import Llm, LlmError, LlmProblem, LlmRequest
 from coverlane.application.pdf import UnsupportedPdfError
+from coverlane.application.policies import policies_named
 from coverlane.application.standard_form import split_pages
 from coverlane.application.witness import compare
 from coverlane.domain.certificate import ExtractedField, FieldName
@@ -64,14 +65,27 @@ class PictureReader:
 
 
 def _page_to_read(document: Document) -> int | None:
-    """Return the page with the standard form, or the first page of a scan.
+    """Return the page with the standard form, or the page of a scan that names several policies.
 
     The model is asked for the boxes of that form. Other layouts are read well from their text.
     """
     forms, _ = split_pages(document)
     if forms:
         return forms[0].headings[0].page
-    return document.lines[0].page if document.scanned else None
+    pages = {line.page for line in document.lines}
+    if document.scanned and len(pages) > 1:
+        # Any of them could be the certificate, and one could be a cover letter.
+        pages = {page for page in pages if len(_policies_on(document, page)) > 1}
+    return pages.pop() if document.scanned and len(pages) == 1 else None
+
+
+def _policies_on(document: Document, page: int) -> set[str]:
+    return {
+        policy
+        for line in document.lines
+        if line.page == page
+        for policy in policies_named(line.text)
+    }
 
 
 def _copy_boxes(llm: Llm, pictures: tuple[bytes, ...]) -> Boxes:

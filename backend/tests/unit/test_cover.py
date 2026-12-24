@@ -116,6 +116,30 @@ def test_the_notice_in_the_remarks_does_not_cover_them() -> None:
     assert not touches(areas, REMARKS)
 
 
+def test_a_damaged_first_paragraph_is_not_the_list_of_insurers() -> None:
+    lines = [line(1, 90, "BETWEEN THE ISSUING INSURER AUTHORIZED REPRESENTATIVE"), *FORM[3:]]
+
+    assert covers(areas_to_cover(lines, WIDTH, HEIGHT), CONTACT)
+
+
+def test_everything_grows_with_the_page() -> None:
+    """Scanners often save a page of 1700 by 2200 points."""
+    large = [
+        Line(each.number, 1, tuple(Word(word.text, _times(3, word.box)) for word in each.words))
+        for each in FORM
+    ]
+
+    areas = areas_to_cover(large, 3 * WIDTH, 3 * HEIGHT)
+
+    assert covers(areas, _times(3, CONTACT))
+    assert covers(areas, _times(3, SIGNATURE))
+    assert not touches(areas, _times(3, INSURERS))
+
+
+def _times(factor: float, box: Box) -> Box:
+    return Box(factor * box.left, factor * box.top, factor * box.right, factor * box.bottom)
+
+
 def test_a_certificate_at_the_top_of_a_longer_page_has_its_signature_covered() -> None:
     assert covers(areas_to_cover([], WIDTH, 1008), SIGNATURE)
 

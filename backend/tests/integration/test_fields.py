@@ -624,7 +624,7 @@ class FakeTextLlm:
     def complete(self, request: LlmRequest) -> LlmReply:
         assert not request.pictures
         name = "Northwind Example Roofing LLC"
-        place = {"field": FieldName.INSURED_NAME, "value": name, "quote": name, "line": 3}
+        place = {"field": FieldName.INSURED_NAME, "value": name, "quote": name, "line": 6}
         return LlmReply(json.dumps({"places": [place]}), input_tokens=0, output_tokens=0)
 
 

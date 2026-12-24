@@ -27,6 +27,9 @@ def draw_page(data: bytes, page_number: int) -> tuple[bytes, ...]:
     try:
         page = pypdfium2.PdfDocument(data)[page_number - 1]
         width, height = page.get_size()
+        if width > height:
+            # It was scanned sideways, so nobody knows where its private areas are.
+            raise UnsupportedPdfError(PdfProblem.UNREADABLE)
         scale = min(_PIXELS_PER_POINT, _MAX_PIXELS / max(width, height))
         bitmap = page.render(scale=scale, grayscale=True)
         image = cast(Image.Image, bitmap.to_pil()).convert("L")

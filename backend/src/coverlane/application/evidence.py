@@ -241,7 +241,7 @@ def fields_left_out(
         for index, word in enumerate(line.words):
             if (line.number, word) not in dates and looks_like_date(line.words, index):
                 left_out |= _could_belong_to(line, DATES, confirmed)
-            if (line.number, word) not in amounts and _looks_like_amount(line.words, index):
+            if (line.number, word) not in amounts and looks_like_amount(line.words, index):
                 left_out |= _could_belong_to(line, LIMITS, confirmed)
         for name, label in LABELS.items():
             explained = _words_of(confirmed, {name})
@@ -380,7 +380,7 @@ def looks_like_date(words: tuple[Word, ...], index: int) -> bool:
     return bool(_MONTH.search(text)) and any(character.isdigit() for character in nearby)
 
 
-def _looks_like_amount(words: tuple[Word, ...], index: int) -> bool:
+def looks_like_amount(words: tuple[Word, ...], index: int) -> bool:
     text = words[index].text
     if _AMOUNT.search(text):
         return True

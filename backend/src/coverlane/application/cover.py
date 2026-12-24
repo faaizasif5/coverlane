@@ -9,14 +9,16 @@ from collections.abc import Iterator, Sequence
 
 from coverlane.domain.document import Box, Line
 
-# All distances are in points. The contact box is 62 high and ends where the insurers start.
+# Distances are in points on a page of the usual width, and grow with the page.
+_USUAL_WIDTH = 612
+# The contact box is this high and ends where the insurers start.
 _CONTACT_HEIGHT = 62
 _INSURERS = (
     (re.compile(r"aff.{1,4}ding", re.I), 0),
     (re.compile(r"\bnaic\b", re.I), 0),
-    (re.compile(r"insurer ?a", re.I), 12),
-    (re.compile(r"insurer ?b", re.I), 24),
-    (re.compile(r"insurer ?c", re.I), 36),
+    (re.compile(r"insurer ?a\b", re.I), 12),
+    (re.compile(r"insurer ?b\b", re.I), 24),
+    (re.compile(r"insurer ?c\b", re.I), 36),
 )
 # The last words above the contact box, and how far below them the insurers start.
 _FIRST_PARAGRAPH = (re.compile(r"certificate holder", re.I), 48)
@@ -45,8 +47,9 @@ _PRIVATE = re.compile(
 def areas_to_cover(lines: Sequence[Line], width: float, height: float) -> list[Box]:
     """Return the contact box, the signature, and phone numbers and addresses elsewhere."""
     insurers = _start_of_insurers(lines, width)
+    contact_height = _CONTACT_HEIGHT * width / _USUAL_WIDTH
     return [
-        Box(0.46 * width, insurers - _CONTACT_HEIGHT, width, insurers - 1),
+        Box(0.46 * width, insurers - contact_height, width, insurers - 1),
         _signature(lines, width, height),
         *_private_words(lines),
     ]
@@ -56,10 +59,10 @@ def _start_of_insurers(lines: Sequence[Line], width: float) -> float:
     above = [line for line in lines if _top(line) < _MIDDLE * width]
     for label, distance in _INSURERS:
         if found := [_top(line) for line in above if label.search(line.text)]:
-            return found[0] - distance
+            return found[0] - distance * width / _USUAL_WIDTH
     label, distance = _FIRST_PARAGRAPH
     if found := [_top(line) for line in above if label.search(line.text)]:
-        return found[-1] + distance
+        return found[-1] + distance * width / _USUAL_WIDTH
     return _USUAL_INSURERS * width
 
 
@@ -75,10 +78,10 @@ def _signature(lines: Sequence[Line], width: float, height: float) -> Box:
     ]
     left = _RIGHT_SIDE * width
     if not notices:
-        return Box(left, _start_of_signature(lines, width), width, height)
+        return Box(left, min(_start_of_signature(lines, width), height), width, height)
     # The remarks above can have the same words, so the lowest lines count.
     lowest = max(box.top for box in notices)
-    notice = [box for box in notices if lowest - box.top < _NOTICE_HEIGHT]
+    notice = [box for box in notices if lowest - box.top < _NOTICE_HEIGHT * width / _USUAL_WIDTH]
     top, notice_left = min(box.top for box in notice), min(box.left for box in notice)
     return Box(min(left, notice_left - 4), top, width, height)
 

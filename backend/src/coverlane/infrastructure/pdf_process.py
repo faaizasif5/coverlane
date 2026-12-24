@@ -46,7 +46,11 @@ def draw_page_safely(
     data: bytes, page_number: int, limits: PdfLimits | None = None
 ) -> tuple[bytes, ...]:
     """Draw one page as pictures with private areas covered, or raise UnsupportedPdfError."""
-    return _run(_pictures, data, limits or PdfLimits(), str(page_number))
+    try:
+        return _run(_pictures, data, limits or PdfLimits(), str(page_number))
+    except (subprocess.SubprocessError, OSError):
+        # The process could not even start. The text was already read, so the check can go on.
+        raise UnsupportedPdfError(PdfProblem.TOO_COMPLEX) from None
 
 
 def _run[T](result: TypeAdapter[T | PdfProblem], data: bytes, limits: PdfLimits, *page: str) -> T:

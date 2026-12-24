@@ -23,9 +23,7 @@ _REMARKS_HEADING = re.compile(
 _NEXT_HEADING = re.compile(r"\W*certificate holder\W*(?:cancellation\W*)?", re.I)
 # The form has empty rows for policies we do not check, such as professional liability. Employers'
 # liability is a part of workers' compensation.
-_OTHER_POLICY = re.compile(
-    r"\b(?:professional|pollution|employment practices|cyber|liquor)\b", re.I
-)
+OTHER_POLICY = re.compile(r"\b(?:professional|pollution|employment practices|cyber|liquor)\b", re.I)
 # Either another policy or one of ours with a misread name.
 _UNKNOWN_POLICY = re.compile(
     r"(?<!employers )(?<!employers['’] )(?<!employer['’]s )\bliability\b",  # noqa: RUF001
@@ -70,7 +68,7 @@ class FormPage:
         for line in self.policies:
             if starting := policies_named(line.text):
                 named = starting
-            elif _OTHER_POLICY.search(line.text) or _UNKNOWN_POLICY.search(line.text):
+            elif OTHER_POLICY.search(line.text) or _UNKNOWN_POLICY.search(line.text):
                 named = None
             yield line, named
 
@@ -116,7 +114,7 @@ class FormPage:
         for line, policies in self.rows():
             if policies or _UNKNOWN_POLICY.search(line.text):
                 is_other = False
-            if not policies and _OTHER_POLICY.search(line.text):
+            if not policies and OTHER_POLICY.search(line.text):
                 is_other = True
             for index, word in enumerate(line.words):
                 value = _MARKS.get(word.text.strip(".,").casefold())
