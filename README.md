@@ -99,7 +99,7 @@ On the real hosts on 2026-12-24, reading one certificate took 5.2 seconds and wr
 
 ## Known limitations
 
-- **It does not read real certificates well enough yet.** In a first test with 20 public ones, it handled 19% of the fields correctly and left most of the rest to a person. [What fails and why](docs/evals.md)
+- **It does not read real certificates well enough yet.** On 20 public ones, it handles 42% of the fields correctly and leaves most of the rest to a person. That was 19% in the first test, and we improved it on the same certificates. Most are scans, and the app reads only the damaged text behind the picture. [What fails and why](docs/evals.md)
 - **Only PDFs with real text work.** Scans without text and filled-in PDF forms are refused with a message. Scans with recognized text are accepted, but that text often has mistakes.
 - **Emails are never really sent.** They go to a test inbox.
 - **It is a demo, not a service.** It runs on free plans that sleep, without backups or monitoring. One worker handles one check at a time, and all users share one free AI quota.
