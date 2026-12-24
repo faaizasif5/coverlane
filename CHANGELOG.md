@@ -2,6 +2,12 @@
 
 Notable changes to Coverlane, one entry per release.
 
+## Unreleased
+
+### Changed
+
+- The page says so if the bot check before a demo takes longer than three seconds
+
 ## v0.5.0 - 2026-12-24
 
 Coverlane is online at <https://coverlane-beta.vercel.app>, with a landing page and a new design. It runs on free hosts.
