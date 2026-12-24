@@ -1,19 +1,18 @@
 """Runs the API and the worker in one container (ADR 6). The host restarts it if either ends."""
 
 import os
-import signal
 import subprocess
 import sys
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from threading import Event
-from types import FrameType
 
 import structlog
 
 from coverlane.logging import configure_logging
 from coverlane.settings import ApiSettings, WorkerSettings
+from coverlane.stop_signals import stop_event
 
 # The host kills everything 30 seconds after it asks us to stop.
 _SECONDS_TO_STOP = 20
@@ -86,13 +85,7 @@ def _stop_all(running: list[tuple[Program, subprocess.Popen[bytes]]], seconds: f
 
 
 def main() -> None:
-    stop = Event()
-
-    def request_stop(_signal_number: int, _frame: FrameType | None) -> None:
-        stop.set()
-
-    signal.signal(signal.SIGINT, request_stop)
-    signal.signal(signal.SIGTERM, request_stop)
+    stop = stop_event()
     configure_logging("INFO")
 
     api = [
