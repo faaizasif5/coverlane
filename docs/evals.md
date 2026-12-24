@@ -1,10 +1,34 @@
 # Eval results
 
-Two kinds of certificates, never mixed: real ones, tested by hand, and our own synthetic ones, which `pnpm eval` runs. **The app does not read real certificates well enough yet.**
+Two kinds of certificates, never mixed: real ones, tested by hand, and our own synthetic ones, which `pnpm eval` runs. **The app does not read real certificates well enough to skip the person.**
+
+## 2026-12-25, final test: 10 new real certificates
+
+**This is our fairest result.** The app had never read these ten public certificates, and we wrote down the answers first. Each was read once by the finished code, with `qwen/qwen3.8-27b` on Groq ([ADR 27](adr/0027-reading-pictures.md)). Afterwards we read them once from their text only, as the app does without a picture model.
+
+| Result | Text only (240 fields) | With the picture (240 fields) | Picture, 6 scans (144) | Picture, 4 others (96) |
+|---|---|---|---|---|
+| Correct value, or correctly not stated | 117 (49%) | 141 (59%) | 60 (42%) | 81 (84%) |
+| "Please check", and right | - | 64 | 53 | 11 |
+| "Please check", but wrong | - | 11 | 8 | 3 |
+| Left empty for a person | 102 | 23 | 22 | 1 |
+| Reported missing, but stated | 19 | 0 | 0 | 0 |
+| Wrong value shown as read | 2 | 1 | 1 | 0 |
+
+- **It fails the pass mark** in [ADR 9](adr/0009-person-confirms-extraction.md), which asks for no wrong value and 90% correct. So a person still confirms every certificate.
+- **It meets the rule from our trial, but only just:** at least 55% correct, at least 80% of the "Please check" values right (85%), and at most 2 wrong values in 480 fields. One in 240 is exactly that rate.
+- **A person has much less to type.** The certificates state 172 values. The app filled in 158 of them correctly, 94 without asking for a check. From the text alone it filled in 58.
+- **The wrong value:** the model answered "additional insured: yes" from a remark that is not on the page, and our check accepted it because of the printed words "If yes, describe" in that column. We fixed this after the test, so the fix is not in these numbers and was not tested on new certificates.
+- **The model is not the main limit.** It was right on 221 of the 240 fields (92%). On scans, the damaged text behind the picture confirms too few of them.
+- **Two scans did worst.** On one, nothing could be confirmed. The other has older dates in its remarks, so the app left 16 fields open that the certificate does not state.
+
+**Limits of this test:** ten certificates are few, and nine of them were made for a public body that is also in the older set. On two, we also covered a person's name by hand, which the app would have sent. For the reading from text only, we removed the contact box and signature, which the app does not do. We changed the comparison once after the run, before we looked at any result.
+
+We do not use these ten to improve anything else. They are no longer new, so the next change needs others.
 
 ## 2026-12-25, trial: reading the picture of real certificates, `qwen/qwen3.8-27b` on Groq
 
-**This is not in the app yet.** The model copied the form's boxes from a picture of each page, with contact details and signatures covered. A script outside the app then looked for each value in the text behind the picture. A value counts as read only if that text has it in the right place. Otherwise it is filled in as "Please check".
+This was a script outside the app. The finished code gives the same numbers on these certificates. The model copied the form's boxes from a picture of each page, with contact details and signatures covered. The script then looked for each value in the text behind the picture. A value counts as read only if that text has it in the right place. Otherwise it is filled in as "Please check".
 
 | Result | 20 real (480 fields) | 9 of them, not used to choose the rules (216 fields) |
 |---|---|---|
@@ -16,7 +40,7 @@ Two kinds of certificates, never mixed: real ones, tested by hand, and our own s
 | Wrong value shown as read | 0 | 0 |
 
 - **It passes the rule that we set before the trial:** at most 2 wrong values shown as read, at least 55% correct, and at least 80% of the "Please check" values right (83%). On the 9 certificates we did not use to choose the rules, that last number is 77%, so it would miss the rule there.
-- **We improved the instructions and the comparison on the other 11.** Ten new certificates wait for one final test.
+- **We improved the instructions and the comparison on the other 11.** The final test above used ten new ones.
 - **Scans stay harder:** 62% correct on 16 scans, 90% on the other four.
 - **What was wrong:** mostly a yes or no that the certificate does not state, one or two characters in a policy number, and a certificate holder with a part of its address.
 - **The free plan is a real limit:** about one certificate a minute. Groq's daily limit also stopped the trial before 4 of the 5 samples.
@@ -63,6 +87,23 @@ Only the certificate's own page was tested, without its attachments. Phone numbe
 ## Synthetic certificates
 
 **These are our own, in simple layouts, so the numbers below do not show accuracy on real certificates.**
+
+### 2026-12-25, before the app reads pictures, `openai/gpt-oss-120b` on Groq
+
+One run over the same 29 certificates. They are not scans and do not use the industry's form, so the app reads them from their text. ([Full results](../backend/evals/results/eval-2026-12-24T220911Z-gpt-oss-120b.json))
+
+| Result | All (696 fields) | Held out (240 fields) |
+|---|---|---|
+| Correct value, or correctly not stated | 638 (91.7%) | 210 (87.5%) |
+| Contradiction correctly left to a person | 11 | 4 |
+| Left to a person without need | 47 | 26 |
+| Reported missing, but stated | 0 | 0 |
+| Wrong value accepted | 0 | 0 |
+
+- **One reply was empty again,** on `grid_injected_instructions`. This time the app sent all of its fields to a person. That is 24 of the 26 mistakes on the held-out certificates.
+- **Emails:** all 27 drafts passed the checks.
+
+This run meets the pass mark over all certificates, but not over the held-out ones alone.
 
 ### 2026-12-24, with the new reply format, `openai/gpt-oss-120b` on Groq
 
