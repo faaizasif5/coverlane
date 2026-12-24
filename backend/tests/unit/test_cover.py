@@ -149,6 +149,7 @@ def test_a_certificate_at_the_top_of_a_longer_page_has_its_signature_covered() -
     [
         ("Call (555) 010-4477 today", {1, 2}),
         ("Call 555-010-4477 today", {1}),
+        ("Call 555-010-4477x12 or 555.010.4477 ext. 12", {1, 3}),
         ("Write to sam@example.com today", {2}),
         ("GL-100-2000 07/01/2026 1,000,000", set[int]()),
     ],
