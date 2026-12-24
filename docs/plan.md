@@ -76,3 +76,9 @@ Login comes first, because every screen needs to know the user's organization. E
 Landing page, deployment, README with architecture diagram, screenshots, measured results and known limitations.
 
 **Done when** the live link works in a private browser window.
+
+| Status | Branch | Delivers |
+|---|---|---|
+| Done | `feat/landing-page` | Landing page, a "waking up" state while the API starts, a privacy page, and a bot check on the demo |
+| Planned | `feat/deploy` | One container for the API and worker, hosting settings, a deployment guide, and a first test on the real hosts |
+| Planned | `docs/launch` | README with live link, diagram, screenshots, measured results and known limitations, and the changelog |

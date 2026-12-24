@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { CheckStatus } from "@/components/check-status";
-import { Loading, LoadProblem, Notice } from "@/components/notice";
+import { LoadProblem } from "@/components/load-problem";
+import { Loading, Notice } from "@/components/notice";
 import { RefreshWhileChecking } from "@/components/refresh-while-checking";
 import { SampleNote } from "@/components/sample-note";
 import { Button } from "@/components/ui/button";

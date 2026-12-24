@@ -64,6 +64,14 @@ export default async function SignInPage({
           </Link>
         </p>
       )}
+      <p className="text-sm text-muted-foreground">
+        <Link
+          href="/privacy"
+          className="underline underline-offset-4 hover:text-foreground"
+        >
+          What we store about you
+        </Link>
+      </p>
     </CardPage>
   );
 }
