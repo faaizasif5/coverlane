@@ -12,7 +12,7 @@ A model that reads the picture has other problems. It is sure of itself when it 
 
 - **The AI copies the boxes of the form from a picture of the page.** Our code looks up each policy's company by its letter, because the model got that wrong when we asked for it.
 - **A value is `found` only if the hidden text has it in the right place:** a date in its policy's row and column, a limit beside its label, a name in its box. The text may only have mistakes that cannot be mistaken for another value, such as O for 0 in a date. Every other copied value is `unconfirmed`, and a person compares it (ADR 26).
-- **Doubt wins.** If a remark or another page has a different date or amount for a policy, its dates or limits are `unconfirmed`. If the model skipped a row of a policy, its number, insurer and dates are. If it copied two rows that differ, the field is `unclear` and stays empty. A policy that it skipped completely is `unclear`, not `missing`, if the text has a date that can belong to it.
+- **Doubt wins.** If a remark or another page has a different date or amount for a policy, its dates or limits are `unconfirmed`. If the model skipped a row of a policy, its number, insurer and dates are. If it copied a limit for only one of two policies of the same kind, that limit is. If it copied two rows that differ, the field is `unclear` and stays empty. A policy that it skipped completely is `unclear`, not `missing`, if the text has a date that can belong to it.
 - **A row must not belong to another policy.** If the text names another one beside it, nothing in the row is `found`. If the name is unreadable, which is common on scans, we accept what the model says. Refusing those rows too would leave 60 of the 480 fields of our real certificates to a person without need.
 - **The picture is used for scans and for the industry's form.** Other layouts are read from their text, as before. If a scan has several pages and we cannot tell which one is the certificate, the text is read too.
 - **Private areas are covered before the picture leaves the app:** the agent's contact box, the signature, and phone numbers and email addresses in the text. The labels around them show where they are. Without a readable label, the usual place on the form is covered. A page that was scanned sideways is not sent.
@@ -38,7 +38,7 @@ The wrong value was a yes that the model made up. A column now confirms only an 
 ## Alternatives
 
 - **Trust the picture alone:** more values would need no person, but wrong ones would look certain. On 6 scans, 3% were wrong.
-- **Read the scan again with our own text recognition:** it needs more memory than the free host has beside the app, and has the same kind of mistakes.
+- **Read the scan again with our own text recognition:** in [a trial](../evals.md) it raised the share of correct fields from 59% to 69% on the new certificates. But it needs far more memory and computing time than the free host has. It would need another place to run.
 - **A paid model:** may read better. We would first ask for a budget.
 
 ## Consequences

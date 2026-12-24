@@ -24,7 +24,21 @@ Two kinds of certificates, never mixed: real ones, tested by hand, and our own s
 
 **Limits of this test:** ten certificates are few, and nine of them were made for a public body that is also in the older set. On two, we also covered a person's name by hand, which the app would have sent. For the reading from text only, we removed the contact box and signature, which the app does not do. We changed the comparison once after the run, before we looked at any result.
 
-We do not use these ten to improve anything else. They are no longer new, so the next change needs others.
+These ten are no longer new. We used them once more, to measure the trial below, but chose nothing by them. The next change needs others.
+
+## 2026-12-25, trial: our own text recognition as the second witness
+
+**This is not in the app.** The text behind a scan was guessed by old scanning software. We recognized the same pages again on a developer's computer with [RapidOCR](https://github.com/RapidAI/RapidOCR) 3.10.1, which is free, and compared the saved picture readings with that text. Files that are not scans kept their own text.
+
+| Correct without a person | Text behind the scan | Our own recognition |
+|---|---|---|
+| 20 older certificates (480 fields) | 325 (68%) | 396 (82%) |
+| Of these, 16 scans (384) | 239 (62%) | 310 (81%) |
+| 10 newer certificates (240 fields) | 141 (59%) | 165 (69%) |
+| Of these, 6 scans (144) | 60 (42%) | 84 (58%) |
+
+- **It helps, and showed no wrong value as read** in the end. It first confirmed one on the older certificates, because the model had copied the limit of only one of two umbrella policies. That was a gap in our comparison, and it is fixed.
+- **It does not fit the free host.** With the lightest settings we tried, one page needed 70 seconds of a full processor and 484 MB, or 101 seconds and 365 MB. The host has a tenth of a processor and 512 MB for everything. We did not measure how well these lighter settings read.
 
 ## 2026-12-25, trial: reading the picture of real certificates, `qwen/qwen3.8-27b` on Groq
 
