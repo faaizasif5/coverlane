@@ -5,6 +5,7 @@ import { AuthUnavailableError, createAuthClient } from "@/lib/supabase/client";
 // Every other page needs a signed-in user.
 const PUBLIC_PATHS = [
   "/",
+  "/api/keep-awake",
   "/api-status",
   "/auth/callback",
   "/demo-ended",

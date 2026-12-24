@@ -1,23 +1,39 @@
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
+from psycopg import ProgrammingError
+from psycopg.conninfo import conninfo_to_dict
 from pydantic import AfterValidator, Field, PostgresDsn, SecretStr, TypeAdapter
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 
+_LOCAL_HOSTS = {"127.0.0.1", "localhost"}
+
 _postgres_url = TypeAdapter(PostgresDsn)
 
 
 def _require_postgres_url(value: SecretStr) -> SecretStr:
-    _postgres_url.validate_python(value.get_secret_value())
+    """Refuse a database elsewhere if anyone on the way could read or replace the data."""
+    url = value.get_secret_value()
+    _postgres_url.validate_python(url)
+    try:
+        # As the driver reads it, because options after the "?" can replace the host.
+        options = conninfo_to_dict(url)
+    except ProgrammingError:
+        # The driver's message could contain the password.
+        raise ValueError("must be a valid Postgres address") from None
+    addresses = [options.get("host", ""), options.get("hostaddr", "127.0.0.1")]
+    hosts = {host for each in addresses for host in str(each).split(",")}
+    if not hosts <= _LOCAL_HOSTS and options.get("sslmode") != "verify-full":
+        raise ValueError("must end with ?sslmode=verify-full, or be a database on this computer")
     return value
 
 
 def _require_safe_url(value: str) -> str:
     """Refuse http, because anyone on the way could then replace the keys that check tokens."""
     url = urlsplit(value)
-    is_local = url.hostname in ("127.0.0.1", "localhost")
+    is_local = url.hostname in _LOCAL_HOSTS
     if not url.hostname or not (url.scheme == "https" or (url.scheme == "http" and is_local)):
         raise ValueError("must start with https://, or be a local http:// address")
     return value.rstrip("/")

@@ -8,7 +8,9 @@ from coverlane.api.app import build_app
 from coverlane.settings import ApiSettings
 
 # 192.0.2.0/24 is reserved for documentation, so connections to it hang or fail.
-UNREACHABLE_DATABASE_URL = "postgresql://user:hidden-password@192.0.2.1:5432/app"
+UNREACHABLE_DATABASE_URL = (
+    "postgresql://user:hidden-password@192.0.2.1:5432/app?sslmode=verify-full"
+)
 
 
 def client_for(database_url: str) -> TestClient:
@@ -43,3 +45,12 @@ def test_health_is_unavailable_when_the_database_is_unreachable(
     logs = capsys.readouterr().out
     assert "database_unreachable" in logs
     assert "hidden-password" not in logs
+
+
+def test_the_host_sees_a_running_api_even_without_a_database() -> None:
+    client = client_for(UNREACHABLE_DATABASE_URL)
+
+    response = client.get("/alive")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}

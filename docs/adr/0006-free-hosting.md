@@ -24,8 +24,11 @@ To soften the limits, the landing page wakes the API on load, the UI shows a "wa
 - **An always-on Oracle free VM:** no sleeping, but we would maintain a server, and idle instances may be reclaimed.
 - **Cloud Run:** its free allowance suits short requests better than a polling worker.
 
+- **Other free container hosts,** checked on 2026-12-24: Koyeb, Northflank and Fly.io also want a payment card. Railway's free use ends. A Docker app on Hugging Face needs a paid plan.
+
 ## Consequences
 
+- Render wants a payment card even for its free plan. Traffic above 5 GB a month costs money, and we found no way to cap it. The app sends little, but someone could cause traffic on purpose.
 - This suits a demo, not production use. Render says so for its free plan.
 - Both processes must fit in 512 MB. See the measurement below.
 - The image must compile Python files when it is built, or starting takes much longer.
@@ -50,3 +53,19 @@ Measured again on the same day after the worker began reading PDFs, with recorde
 | Peak container memory, 25 certificates | 243 MB |
 | Peak container memory, stopping a hostile 2 KB PDF (ADR 10) | 377 MB |
 | Time to read one PDF at 0.1 CPU | 7 s |
+
+## Measured on the real hosts on 2026-12-24
+
+Waking the API after it had slept took 23, 60 and 24 seconds. The first is the answer of `/alive`, the others of `/health`.
+
+One check of a synthetic certificate with the live LLM, and one with a saved reply. Each time is from a single run, and includes waiting for the worker.
+
+| Measurement | Result |
+|---|---|
+| Certificate read, live LLM | 5.2 s |
+| Certificate read, saved reply | 2.6 s |
+| Email written, live LLM | 0.8 s |
+| Email sent to the test inbox | 1.1 s |
+| Continued after a worker crash on purpose | 10 s |
+
+Render shows memory only on its paid plans, so memory on the real host is unmeasured.

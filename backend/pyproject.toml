@@ -41,7 +41,8 @@ typeCheckingMode = "strict"
 include = ["src", "scripts", "evals", "tests"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+# tests/container needs Docker and runs with `pnpm container:test`.
+testpaths = ["tests/unit", "tests/integration"]
 pythonpath = ["."]
 addopts = "--strict-markers --strict-config"
 xfail_strict = true

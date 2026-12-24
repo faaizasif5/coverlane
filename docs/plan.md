@@ -83,5 +83,5 @@ Landing page, deployment, README with architecture diagram, screenshots, measure
 | Done | `feat/redesign-app` | Design system, menu, Overview, a Vendors page with search, vendor pages, forms and settings (ADR 22) |
 | Done | `feat/redesign-review` | Certificate review with a PDF toolbar, progress and a phone view, and live steps as a timeline |
 | Done | `feat/redesign-public` | Landing page, sign-in, welcome, demo ended and privacy, and new screenshots |
-| Planned | `feat/deploy` | One container for the API and worker, hosting settings, a deployment guide, and a first test on the real hosts |
+| Done | `feat/deploy` | One container for the API and worker (ADR 23), hosting settings, a [deployment guide](deploy.md), and a first test of the whole workflow on the real hosts |
 | Planned | `docs/launch` | README with live link, diagram, screenshots, measured results and known limitations, and the changelog |

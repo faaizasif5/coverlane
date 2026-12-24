@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 type ApiStatus = "checking" | "waking" | "ready" | "failed";
 
 const INTERVAL_MS = 3_000;
-// Waking takes up to about two minutes.
+// Waking took up to a minute when we measured it (ADR 6).
 const GIVE_UP_AFTER_MS = 180_000;
 // The API sleeps after 15 minutes without visitors.
 const READY_FOR_MS = 600_000;
