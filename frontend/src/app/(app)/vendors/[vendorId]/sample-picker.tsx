@@ -4,6 +4,12 @@ import { useActionState } from "react";
 
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import type { Sample } from "@/lib/api/vendors";
 import type { ActionResult } from "@/lib/explain-problem";
 
@@ -41,50 +47,52 @@ export function SamplePicker({
   );
 
   return (
-    <section
-      aria-labelledby="samples"
-      className="space-y-5 rounded-lg border bg-card p-6"
-    >
-      <div className="space-y-1">
-        <h2 id="samples" className="font-medium">
-          Check a sample
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Made-up certificates, checked for 1 December 2026. The AI’s replies
-          were saved earlier.
-          {!isGuest &&
-            " They name other companies, so you also see issues about the names."}
-        </p>
-      </div>
-      <form action={submit} className="space-y-4">
-        <ul className="space-y-4">
-          {SAMPLES.map(({ sample, name, description }) => (
-            <li key={sample} className="space-y-2">
-              <div>
-                <h3 id={`sample-${sample}`} className="text-sm font-medium">
-                  {name}
-                </h3>
-                <p className="text-sm text-muted-foreground">{description}</p>
-              </div>
-              <Button
-                type="submit"
-                name="sample"
-                value={sample}
-                variant="outline"
-                size="sm"
-                disabled={pending}
-                aria-describedby={`sample-${sample}`}
-              >
-                Check this one
-              </Button>
-            </li>
-          ))}
-        </ul>
-        <p role="status" className="text-sm text-muted-foreground empty:hidden">
-          {pending ? "Starting…" : null}
-        </p>
-        <FormError>{pending ? null : result.error}</FormError>
-      </form>
+    <section aria-labelledby="samples">
+      <Card>
+        <CardHeader>
+          <CardTitle id="samples">Check a sample</CardTitle>
+          <CardDescription>
+            Made-up certificates, checked for 1 December 2026. The AI’s replies
+            were saved earlier.
+            {!isGuest &&
+              " They name other companies, so you also see issues about the names."}
+          </CardDescription>
+        </CardHeader>
+        <form action={submit}>
+          <ul className="divide-y">
+            {SAMPLES.map(({ sample, name, description }) => (
+              <li key={sample} className="space-y-2.5 px-5 py-4">
+                <div className="space-y-0.5">
+                  <h3 id={`sample-${sample}`} className="text-sm font-medium">
+                    {name}
+                  </h3>
+                  <p className="text-sm text-muted-foreground">{description}</p>
+                </div>
+                <Button
+                  type="submit"
+                  name="sample"
+                  value={sample}
+                  variant="outline"
+                  size="sm"
+                  disabled={pending}
+                  aria-describedby={`sample-${sample}`}
+                >
+                  Check this one
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-col gap-3 *:mx-5 *:last:mb-4">
+            <p
+              role="status"
+              className="text-sm text-muted-foreground empty:hidden"
+            >
+              {pending ? "Starting…" : null}
+            </p>
+            <FormError>{pending ? null : result.error}</FormError>
+          </div>
+        </form>
+      </Card>
     </section>
   );
 }

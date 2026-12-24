@@ -1,0 +1,262 @@
+import { expect, type Page, test } from "@playwright/test";
+
+import type { ReviewedField } from "../src/lib/api/checks";
+import { FIELD_GROUPS, progressOf, readAnswers } from "../src/lib/fields";
+
+const PHONE = { width: 375, height: 812 };
+
+test("the review counts what needs a person and leads to it", async ({
+  page,
+}) => {
+  await openSample(page);
+  const progress = page.getByRole("region", { name: "Progress" });
+  await expect(progress).toContainText("23 of 24 filled in, 1 needs you");
+  const policy = page.getByRole("group", { name: "Auto liability" });
+  await expect(policy.getByText("Unclear")).toBeVisible();
+
+  await progress.getByRole("button", { name: "Go to the next one" }).click();
+  const insurer = policy.getByLabel("Insurer", { exact: true });
+  await expect(insurer).toBeFocused();
+  // The bar at the bottom must not cover the field that it leads to.
+  const field = await boxOf(insurer);
+  expect(field.y + field.height).toBeLessThan((await boxOf(progress)).y);
+
+  await insurer.fill("Placeholder Casualty Group");
+  await expect(policy.getByText("Changed by you")).toBeVisible();
+  await expect(policy.getByText("Unclear")).toHaveCount(0);
+  await expect(progress).toContainText("24 of 24 filled in");
+  await expect(progress).not.toContainText("needs you");
+  await expect(
+    progress.getByRole("button", { name: "Go to the next one" }),
+  ).toHaveCount(0);
+
+  // Saying that a value is not there also settles it, without counting it as filled in.
+  await insurer.fill("");
+  await expect(progress).toContainText("23 of 24 filled in, 1 needs you");
+  await policy.getByLabel("Not on the certificate: Insurer").check();
+  await expect(progress).toContainText(
+    "23 of 24 filled in, 1 not on the certificate",
+  );
+  await expect(progress).not.toContainText("needs you");
+});
+
+test("a phone shows the document or the fields and keeps both", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await openSample(page);
+  const pages = page.getByRole("region", { name: "Pages of the certificate" });
+  const insured = page.getByLabel("Insured", { exact: true });
+  await insured.fill("Typed on a phone");
+  await expect(pages).toBeHidden();
+
+  const policy = page.getByRole("group", { name: "Umbrella" });
+  await policy
+    .getByRole("button", { name: /^Show on page 1 ?: Limit/ })
+    .click();
+  await expect(pages).toBeVisible();
+  await expect(insured).toBeHidden();
+  await expect(mark(page)).toBeInViewport();
+
+  await page.getByRole("button", { name: "Fields", exact: true }).click();
+  await expect(pages).toBeHidden();
+  // Back at the same place, with everything that was typed.
+  await expect(policy).toBeInViewport();
+  await expect(insured).toHaveValue("Typed on a phone");
+
+  await page.getByRole("button", { name: "Document", exact: true }).click();
+  await expect(page.locator("canvas").first()).toBeVisible();
+});
+
+test("zooming keeps the mark on its text", async ({ page }) => {
+  await openSample(page);
+  await expect(page.locator("canvas").first()).toBeVisible();
+  await page.getByLabel("Insured", { exact: true }).focus();
+  await expect(mark(page)).toBeVisible();
+  const before = await markOnPage(page);
+
+  const zoomIn = page.getByRole("button", { name: "Zoom in" });
+  await expect(page.getByText("100%")).toBeVisible();
+  for (let step = 0; step < 3; step += 1) await zoomIn.click();
+  await expect(page.getByText("200%")).toBeVisible();
+  await expect(zoomIn).toBeDisabled();
+  const enlarged = await markOnPage(page);
+  expect(enlarged.pageWidth / before.pageWidth).toBeCloseTo(2, 1);
+  expect(enlarged.x).toBeCloseTo(before.x, 1);
+  expect(enlarged.y).toBeCloseTo(before.y, 1);
+
+  await page.getByRole("button", { name: "Fit width" }).click();
+  await expect(page.getByText("100%")).toBeVisible();
+  expect((await markOnPage(page)).pageWidth).toBe(before.pageWidth);
+});
+
+test("another zoom stays where the person was reading", async ({ page }) => {
+  await openLongCertificate(page);
+  await page.getByLabel("Insured", { exact: true }).focus();
+  await expect(mark(page)).toBeInViewport();
+  const view = page.getByRole("region", { name: "Pages of the certificate" });
+  const middle = () =>
+    view.evaluate(
+      (element) =>
+        (element.scrollTop + element.clientHeight / 2) / element.scrollHeight,
+    );
+  await view.evaluate((element) => {
+    element.scrollTop = element.scrollHeight * 0.6;
+  });
+  const before = await middle();
+
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect(page.getByText("125%")).toBeVisible();
+  // Long enough for the page to be drawn again, which used to scroll back to the mark.
+  await page.waitForTimeout(1_000);
+  expect(await middle()).toBeCloseTo(before, 1);
+});
+
+test("the page buttons reach every page at any size", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await openLongCertificate(page);
+  await page.getByRole("button", { name: "Document", exact: true }).click();
+  const toolbar = page.getByRole("group", { name: "Document view" });
+  await expect(toolbar).toContainText("Page 1 of 5");
+  for (let step = 0; step < 2; step += 1) {
+    await toolbar.getByRole("button", { name: "Zoom out" }).click();
+  }
+  await expect(toolbar).toContainText("50%");
+
+  for (const number of [2, 3, 4, 5]) {
+    await toolbar.getByRole("button", { name: "Next page" }).click();
+    await expect(toolbar).toContainText(`Page ${number} of 5`);
+  }
+  for (const number of [4, 3, 2, 1]) {
+    await toolbar.getByRole("button", { name: "Previous page" }).click();
+    await expect(toolbar).toContainText(`Page ${number} of 5`);
+  }
+});
+
+// No recorded certificate lacks a policy, so this checks the counting without a browser.
+test("missing fields need one tick for their group, or their values", () => {
+  const fields = FIELD_GROUPS.flatMap((group) =>
+    group.fields.map(({ name }): ReviewedField => ({
+      name,
+      value: null,
+      status: group.title === "Umbrella" ? "missing" : "unclear",
+      evidence: null,
+      confirmed_value: null,
+    })),
+  );
+  const texts: Record<string, string> = {};
+  for (const { name } of fields) {
+    if (name.startsWith("umbrella_")) continue;
+    texts[name] = /_date$/.test(name)
+      ? "2027-01-31"
+      : /_limit$/.test(name)
+        ? "1,000,000"
+        : /additional|waiver/.test(name)
+          ? "yes"
+          : "Example";
+  }
+
+  const open = readAnswers(fields, { texts, absent: new Set() });
+  expect(Object.keys(open.errors)).toEqual(["Umbrella"]);
+  expect(progressOf(open)).toBe("19 of 24 filled in, 5 need you");
+
+  const ticked = readAnswers(fields, { texts, absent: new Set(["Umbrella"]) });
+  expect(ticked.errors).toEqual({});
+  expect(ticked.notOnCertificate).toHaveLength(5);
+  expect(ticked.values["umbrella_limit"]).toBeNull();
+  expect(progressOf(ticked)).toBe(
+    "19 of 24 filled in, 5 not on the certificate",
+  );
+
+  const partly = readAnswers(fields, {
+    texts: { ...texts, umbrella_insurer: "Example" },
+    absent: new Set(["Umbrella"]),
+  });
+  expect(partly.values["umbrella_insurer"]).toBe("Example");
+  expect(partly.notOnCertificate).toHaveLength(4);
+});
+
+test("a finished review compares the confirmed dates with the day", async ({
+  page,
+}) => {
+  await openSample(page);
+  await page
+    .getByRole("group", { name: "Auto liability" })
+    .getByLabel("Insurer", { exact: true })
+    .fill("Placeholder Casualty Group");
+  await page.getByRole("button", { name: "Confirm fields" }).click();
+
+  const timeline = page.getByRole("region", { name: "Policy dates" });
+  await expect(timeline).toContainText("Dec 1, 2026");
+  await expect(
+    timeline.getByRole("listitem").filter({ hasText: "General liability" }),
+  ).toContainText("expired Feb 28, 2026");
+  await expect(
+    timeline.getByRole("listitem").filter({ hasText: "Umbrella" }),
+  ).toContainText("until Jun 30, 2027");
+
+  await page.getByRole("link", { name: "See each step, or break it" }).click();
+  const read = page
+    .getByRole("list", { name: "Steps" })
+    .getByRole("listitem")
+    .filter({ hasText: "Certificate read" });
+  await expect(read).toContainText("later");
+  // The time before a person decides is waiting, not work.
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Fields confirmed" }),
+  ).not.toContainText("later");
+  const details = page.getByRole("table", { name: "Technical details" });
+  await expect(details).toBeHidden();
+  await page.getByText("Technical details").first().click();
+  await expect(details).toContainText("fields_extracted");
+});
+
+async function openSample(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: "Expired policy" }) })
+    .getByRole("button")
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Confirm fields" }),
+  ).toBeEnabled();
+}
+
+/** Shows five pages in place of the sample's one. The fields stay the same. */
+async function openLongCertificate(page: Page) {
+  const maker = await page.context().newPage();
+  await maker.setContent(
+    "<div style='height: 9in; break-after: page'>Synthetic page</div>".repeat(
+      4,
+    ) + "<div>Synthetic page</div>",
+  );
+  const body = await maker.pdf({ format: "Letter" });
+  await maker.close();
+  await page.route("**/certificate", (route) =>
+    route.fulfill({ contentType: "application/pdf", body }),
+  );
+  await openSample(page);
+}
+
+function mark(page: Page) {
+  return page.locator("[data-evidence]").first();
+}
+
+async function boxOf(locator: ReturnType<Page["locator"]>) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("Not visible");
+  return box;
+}
+
+/** Where the mark lies on its page, as a part of the page's size. */
+async function markOnPage(page: Page) {
+  const onPage = await boxOf(page.locator("[data-page-number]").first());
+  const marked = await boxOf(mark(page));
+  return {
+    pageWidth: onPage.width,
+    x: (marked.x + marked.width / 2 - onPage.x) / onPage.width,
+    y: (marked.y + marked.height / 2 - onPage.y) / onPage.height,
+  };
+}

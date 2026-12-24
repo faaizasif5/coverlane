@@ -28,6 +28,8 @@ const web = {
   PASSWORD_SIGN_IN_ENABLED: "false",
   GOOGLE_SIGN_IN_ENABLED: "false",
   SITE_URL: "http://localhost:3100",
+  // Only for this test. The host sends the real one with its daily call.
+  CRON_SECRET: "e2e-daily-call",
   E2E_EMAIL,
   E2E_MAIL_URL: MAIL_URL,
 };

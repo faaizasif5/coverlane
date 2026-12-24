@@ -1,4 +1,13 @@
+import {
+  CircleAlert,
+  CircleX,
+  Clock,
+  type LucideIcon,
+  MailCheck,
+} from "lucide-react";
+
 import { LocalTime } from "@/components/local-time";
+import { Card, CardTitle } from "@/components/ui/card";
 import type { Email } from "@/lib/api/checks";
 
 export function DecidedEmail({
@@ -8,49 +17,78 @@ export function DecidedEmail({
   email: Email;
   hasFailed: boolean;
 }) {
+  const { title, icon: Icon, color } = outcomeOf(email, hasFailed);
   return (
-    <section
-      aria-labelledby="email"
-      className="space-y-4 rounded-lg border bg-card p-6"
-    >
-      <div>
-        <h2 id="email" className="font-medium">
-          {title(email, hasFailed)}
-        </h2>
-        {email.sent_at ? (
-          <LocalTime label="Sent" value={email.sent_at} />
-        ) : (
-          email.decided_at && (
-            <LocalTime
-              label={email.decision === "approved" ? "Approved" : "Rejected"}
-              value={email.decided_at}
-            />
-          )
-        )}
-      </div>
-      <dl className="space-y-2 text-sm">
-        <div>
-          <dt className="text-muted-foreground">To</dt>
-          <dd className="break-words">{email.recipient}</dd>
+    <section aria-labelledby="email">
+      <Card>
+        <div className="flex items-start gap-3 border-b px-5 py-4">
+          <Icon aria-hidden className={`mt-0.5 size-4 shrink-0 ${color}`} />
+          <div className="min-w-0">
+            <CardTitle id="email">{title}</CardTitle>
+            {email.sent_at ? (
+              <LocalTime label="Sent" value={email.sent_at} />
+            ) : (
+              email.decided_at && (
+                <LocalTime
+                  label={
+                    email.decision === "approved" ? "Approved" : "Rejected"
+                  }
+                  value={email.decided_at}
+                />
+              )
+            )}
+          </div>
         </div>
-        <div>
-          <dt className="text-muted-foreground">Subject</dt>
-          <dd className="break-words">{email.subject}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Text</dt>
-          <dd className="break-words whitespace-pre-wrap">{email.body}</dd>
-        </div>
-      </dl>
+        <dl className="text-sm">
+          {[
+            { label: "To", value: email.recipient },
+            { label: "Subject", value: email.subject },
+          ].map(({ label, value }) => (
+            <div key={label} className="flex gap-4 border-b px-5 py-2.5">
+              <dt className="w-14 shrink-0 text-muted-foreground">{label}</dt>
+              <dd className="min-w-0 wrap-anywhere">{value}</dd>
+            </div>
+          ))}
+          <div className="px-5 py-4">
+            <dt className="sr-only">Text</dt>
+            <dd className="leading-relaxed wrap-anywhere whitespace-pre-wrap">
+              {email.body}
+            </dd>
+          </div>
+        </dl>
+      </Card>
     </section>
   );
 }
 
-function title(email: Email, hasFailed: boolean): string {
-  if (email.decision === "rejected") return "Email rejected, not sent";
-  if (email.sent_at) return "Email sent to the test inbox";
+function outcomeOf(
+  email: Email,
+  hasFailed: boolean,
+): { title: string; icon: LucideIcon; color: string } {
+  if (email.decision === "rejected") {
+    return {
+      title: "Email rejected, not sent",
+      icon: CircleX,
+      color: "text-muted-foreground",
+    };
+  }
+  if (email.sent_at) {
+    return {
+      title: "Email sent to the test inbox",
+      icon: MailCheck,
+      color: "text-success",
+    };
+  }
   // A failed check can still have sent it (ADR 5).
   return hasFailed
-    ? "Email approved, but we could not confirm that it was sent"
-    : "Email approved, not sent yet";
+    ? {
+        title: "Email approved, but we could not confirm that it was sent",
+        icon: CircleAlert,
+        color: "text-warning",
+      }
+    : {
+        title: "Email approved, not sent yet",
+        icon: Clock,
+        color: "text-info",
+      };
 }

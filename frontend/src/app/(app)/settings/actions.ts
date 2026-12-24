@@ -42,6 +42,8 @@ export interface RequirementsState {
   typed: TypedRequirements;
   version: number;
   error?: string;
+  /** Someone else saved first. */
+  hasConflict?: boolean;
   isSaved?: boolean;
 }
 
@@ -78,6 +80,7 @@ export async function saveRequirements(
       refresh();
       return {
         ...shown(current.data),
+        hasConflict: true,
         error:
           "These have changed since you opened this page, so yours were not saved. Here are the current ones.",
       };

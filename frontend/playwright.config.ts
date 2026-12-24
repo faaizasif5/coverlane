@@ -15,6 +15,8 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   // A test that passes only sometimes points to a real problem.
   retries: 0,
+  // One worker reads every certificate, so more browsers would only wait for each other.
+  workers: 2,
   timeout: 90_000,
   expect: { timeout: 15_000 },
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
@@ -32,6 +34,22 @@ export default defineConfig({
       url: `${WEB_URL}/sign-in`,
       // It must not get the key that can read every file (ADR 15).
       env: { API_URL, E2E_STORAGE_KEY: "" },
+    },
+    {
+      command: "pnpm exec next start --port 3101",
+      url: "http://localhost:3101/sign-in",
+      // Cloudflare's own site key for tests.
+      env: {
+        API_URL,
+        E2E_STORAGE_KEY: "",
+        TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
+      },
+    },
+    {
+      command: "pnpm exec next start --port 3102",
+      url: "http://localhost:3102/sign-in",
+      // Nothing listens there, as while the API sleeps.
+      env: { API_URL: "http://127.0.0.1:8199", E2E_STORAGE_KEY: "" },
     },
   ],
 });

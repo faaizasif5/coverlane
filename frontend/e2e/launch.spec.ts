@@ -1,0 +1,232 @@
+import { createServer } from "node:http";
+
+import { expect, type Page, test } from "@playwright/test";
+
+const VENDOR = "Northwind Example Roofing LLC";
+// The same web app with other settings. See playwright.config.ts.
+const WITH_BOT_CHECK = "http://localhost:3101";
+const WITHOUT_API = "http://localhost:3102";
+
+test("the demo opens once the app has woken up", async ({ page }) => {
+  await answerStatus(page, [false, false, true]);
+  await page.goto("/");
+  await expect(
+    page.getByText("Waking up. This can take a minute"),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await expect(page.getByRole("button", { name: "Waking up…" })).toBeDisabled();
+  await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
+});
+
+test("a visitor can try again if the app does not wake up", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const isAwake = await answerStatus(page, [false]);
+  await page.goto("/");
+  await expect(page.getByText("Waking up. This can take")).toBeVisible();
+
+  await page.clock.fastForward("04:00");
+  await expect(page.getByText("is not answering right now")).toBeVisible();
+
+  isAwake.push(true);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("is not answering right now")).toHaveCount(0);
+  await expect(page.getByText("Waking up")).toHaveCount(0);
+});
+
+test("a page without its data waits for the app, then reloads once", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
+
+  await answerStatus(page, [false, true]);
+  let reloads = 0;
+  page.on("request", (request) => {
+    // The menu also loads the page ahead of time, which is no reload.
+    const isAhead = "next-router-prefetch" in request.headers();
+    if (request.url().includes("/dashboard?_rsc=") && !isAhead) reloads += 1;
+  });
+  await page.goto(`${WITHOUT_API}/dashboard`);
+  await expect(page.getByText("Waking up. This can take")).toBeVisible();
+  // Something else is wrong here, so it must not reload forever.
+  await expect(page.getByText("This could not be loaded")).toBeVisible();
+  await page.waitForTimeout(2_000);
+  expect(reloads).toBe(1);
+});
+
+test("the demo opens after the bot check", async ({ page }) => {
+  const scripts = await replaceBotCheck(page, "options.callback('a-token')");
+  await page.goto(`${WITH_BOT_CHECK}/`);
+  // Cloudflare learns nothing about people who only read the page.
+  expect(scripts.loaded).toBe(0);
+
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
+  expect(scripts.loaded).toBe(1);
+
+  // Coming back needs no new account, so also no check.
+  await page.goto(`${WITH_BOT_CHECK}/`);
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await expect(page.getByRole("link", { name: VENDOR })).toBeVisible();
+  expect(scripts.loaded).toBe(1);
+});
+
+test("the demo stays closed without the bot check", async ({ page }) => {
+  await replaceBotCheck(page, "options['error-callback']('110200')");
+  await page.goto(`${WITH_BOT_CHECK}/`);
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await expect(
+    page.getByText("We could not check that you are not a bot"),
+  ).toBeVisible();
+  await expect(page).toHaveURL(`${WITH_BOT_CHECK}/`);
+
+  // Our server refuses too, whatever the page sends.
+  await replaceBotCheck(page, "options.callback('')");
+  await page.reload();
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await expect(
+    page.getByText("We could not check that you are not a bot"),
+  ).toBeVisible();
+});
+
+test("the demo says so if the bot check never loads", async ({ page }) => {
+  await page.clock.install();
+  await page.route("https://challenges.cloudflare.com/**", () => {
+    // Never answers, like some firewalls.
+  });
+  await page.goto(`${WITH_BOT_CHECK}/`);
+  const asked = page.waitForRequest("https://challenges.cloudflare.com/**");
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await asked;
+  await page.clock.fastForward("00:20");
+  await expect(
+    page.getByText("We could not check that you are not a bot"),
+  ).toBeVisible();
+});
+
+test("anyone can read the privacy page", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Privacy" }).click();
+  await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
+});
+
+test("every public page has the same frame", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await page.waitForURL("**/vendors/*");
+  for (const path of ["/", "/privacy", "/sign-in", "/demo-ended", "/welcome"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(path);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expect(
+      page.getByRole("banner").getByRole("link", { name: "Coverlane" }),
+      path,
+    ).toHaveAttribute("href", "/");
+    const footer = page.getByRole("contentinfo");
+    await expect(footer).toContainText("not insurance or legal advice");
+    await expect(footer.getByRole("link", { name: "Privacy" })).toBeVisible();
+  }
+});
+
+test("the landing page shows the demo and the app at once", async ({
+  page,
+}) => {
+  const demo = page.getByRole("button", { name: "Try the demo" });
+  const screen = page.getByRole("img", { name: /^The review screen/ });
+  // A phone gets a picture of the phone view, because the wide one would be too small to read.
+  for (const { width, height, file } of [
+    { width: 375, height: 667, file: /review-screen-phone\./ },
+    { width: 1440, height: 900, file: /review-screen\./ },
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await expect(demo).toBeInViewport({ ratio: 1 });
+    await expect(screen).toHaveCount(1);
+    await expect(screen).toBeInViewport();
+    expect(await screen.evaluate(shownFile)).toMatch(file);
+  }
+});
+
+test("only the host can make the daily call that wakes the app", async ({
+  request,
+}) => {
+  const call = async (headers = {}) => {
+    const response = await request.get("/api/keep-awake", {
+      headers,
+      maxRedirects: 0,
+    });
+    return response.status();
+  };
+  expect(await call()).toBe(401);
+  expect(await call({ authorization: "Bearer undefined" })).toBe(401);
+  expect(await call({ authorization: "Bearer e2e-daily-wrong" })).toBe(401);
+  // The same length as what the server compares it with.
+  expect(await call({ authorization: "Bearer e2e-daily-calk" })).toBe(401);
+  expect(
+    await call({ authorization: `Bearer ${process.env.CRON_SECRET}` }),
+  ).toBe(200);
+});
+
+test("the daily call waits until the API has woken up", async ({ request }) => {
+  let isDone = false;
+  const answer = request
+    .get(`${WITHOUT_API}/api/keep-awake`, {
+      headers: { authorization: `Bearer ${process.env.CRON_SECRET}` },
+    })
+    .finally(() => {
+      isDone = true;
+    });
+  await new Promise((resolve) => setTimeout(resolve, 2_000));
+  expect(isDone).toBe(false);
+
+  const asked: (string | undefined)[] = [];
+  const api = createServer((incoming, response) => {
+    asked.push(incoming.url);
+    // Render's own answers while it starts the container are no success either.
+    response.writeHead(asked.length === 1 ? 503 : 200).end();
+  }).listen(8199, "127.0.0.1");
+  try {
+    expect((await answer).status()).toBe(200);
+    expect(asked).toEqual(["/health", "/health"]);
+  } finally {
+    api.close();
+  }
+});
+
+/** The file that the browser chose, once it is loaded. */
+async function shownFile(image: HTMLElement | SVGElement) {
+  const chosen = image as HTMLImageElement;
+  await chosen.decode();
+  return new URL(chosen.currentSrc).searchParams.get("url");
+}
+
+/** Answers in this order, and keeps giving the last one. */
+async function answerStatus(page: Page, answers: boolean[]) {
+  let asked = 0;
+  await page.route("**/api-status", (route) => {
+    const available = answers[Math.min(asked, answers.length - 1)];
+    asked += 1;
+    return route.fulfill({ json: { available } });
+  });
+  return answers;
+}
+
+/** Stands in for Cloudflare's script, so that tests need no internet. */
+async function replaceBotCheck(page: Page, outcome: string) {
+  const scripts = { loaded: 0 };
+  await page.route("https://challenges.cloudflare.com/**", (route) => {
+    scripts.loaded += 1;
+    return route.fulfill({
+      contentType: "text/javascript",
+      body: `window.turnstile = {
+        render(container, options) { setTimeout(() => ${outcome}); return "1"; },
+        remove() {},
+      };`,
+    });
+  });
+  return scripts;
+}

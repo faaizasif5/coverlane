@@ -76,3 +76,12 @@ Login comes first, because every screen needs to know the user's organization. E
 Landing page, deployment, README with architecture diagram, screenshots, measured results and known limitations.
 
 **Done when** the live link works in a private browser window.
+
+| Status | Branch | Delivers |
+|---|---|---|
+| Done | `feat/landing-page` | Landing page, a "waking up" state while the API starts, a privacy page, and a bot check on the demo |
+| Done | `feat/redesign-app` | Design system, menu, Overview, a Vendors page with search, vendor pages, forms and settings (ADR 22) |
+| Done | `feat/redesign-review` | Certificate review with a PDF toolbar, progress and a phone view, and live steps as a timeline |
+| Done | `feat/redesign-public` | Landing page, sign-in, welcome, demo ended and privacy, and new screenshots |
+| Done | `feat/deploy` | One container for the API and worker (ADR 23), hosting settings, a [deployment guide](deploy.md), and a first test of the whole workflow on the real hosts |
+| Done | `docs/launch` | README with live link, diagram, screenshots, measured results and known limitations, and the changelog |

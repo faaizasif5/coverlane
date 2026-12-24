@@ -37,7 +37,7 @@ export function isFinished({ status }: Run): boolean {
 }
 
 /** What was done, or null for an event that only says what the run waits for. */
-export function describe(action: string, run: Run): string | null {
+function describe(action: string, run: Run): string | null {
   switch (action) {
     case "check_started":
       return run.sample ? "Sample check started" : "Certificate uploaded";
@@ -74,6 +74,47 @@ export function describe(action: string, run: Run): string | null {
     default:
       return null;
   }
+}
+
+// The time before any other step is mostly spent waiting, for a person or on purpose.
+const AUTOMATIC = new Set([
+  "fields_extracted",
+  "certificate_evaluated",
+  "email_drafted",
+  "email_sent",
+]);
+
+type ListedStep = Run["steps"][number] & {
+  label: string;
+  /** Since the step before it, or null if that says nothing about the work. */
+  msLater: number | null;
+};
+
+/** The steps that are worth showing. */
+export function listSteps(run: Run): ListedStep[] {
+  const steps: ListedStep[] = [];
+  for (const step of run.steps) {
+    const label = describe(step.action, run);
+    if (!label) continue;
+    const previous = steps.at(-1);
+    steps.push({
+      ...step,
+      label,
+      msLater:
+        previous && AUTOMATIC.has(step.action)
+          ? Date.parse(step.at) - Date.parse(previous.at)
+          : null,
+    });
+  }
+  return steps;
+}
+
+export function formatLater(ms: number): string {
+  if (ms < 100) return "less than 0.1 seconds later";
+  const seconds = ms / 1000;
+  return seconds < 60
+    ? `${seconds.toFixed(1)} seconds later`
+    : `${Math.round(seconds / 60)} min later`;
 }
 
 /** What is left, starting with what happens now. Empty once the check has finished. */

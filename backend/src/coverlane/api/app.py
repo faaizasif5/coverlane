@@ -58,6 +58,11 @@ def build_app(settings: ApiSettings) -> FastAPI:
     app.include_router(vendors_router)
     app.include_router(checks_router)
 
+    @app.get("/alive", include_in_schema=False)
+    def get_alive() -> HealthResponse:  # pyright: ignore[reportUnusedFunction]
+        """For the host, which would restart us if this failed. That cannot repair a database."""
+        return HealthResponse(status="ok")
+
     @app.get(
         "/health",
         operation_id="getHealth",
