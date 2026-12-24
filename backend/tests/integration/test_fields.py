@@ -59,6 +59,7 @@ from coverlane.workflow import graph
 from tests.storage_server import SECRET_KEY, storage_server
 
 Values = Mapping[FieldName, FieldValue | None]
+Fields = dict[FieldName, ExtractedField]
 EXPIRY = FieldName.GENERAL_LIABILITY_EXPIRY_DATE
 UNTIL_CONFIRMATION = ["fields_extracted", "confirmation_requested"]
 
@@ -344,14 +345,12 @@ def test_a_stale_worker_cannot_save_fields_and_a_late_one_changes_none(
 UNSURE = ExtractedField(FieldStatus.UNCONFIRMED, date(2027, 6, 30))
 
 
-def save(
-    pool: ConnectionPool, admin: psycopg.Connection, run_id: UUID, expiry: ExtractedField
-) -> None:
-    """Save a certificate that states only one field, and wait for a person."""
+def save(pool: ConnectionPool, admin: psycopg.Connection, run_id: UUID, stated: Fields) -> None:
+    """Save a certificate that states only these fields, and wait for a person."""
     with pool.connection() as connection:
         job = claim_job(connection, "worker", timedelta(minutes=1))
     assert job is not None
-    fields = dict.fromkeys(FieldName, ExtractedField(FieldStatus.MISSING)) | {EXPIRY: expiry}
+    fields = dict.fromkeys(FieldName, ExtractedField(FieldStatus.MISSING)) | stated
     with organization_transaction(pool, job.organization_id) as connection:
         save_fields(connection, job, fields)
         complete_job(connection, job)
@@ -366,7 +365,7 @@ def save(
 def test_an_unconfirmed_value_is_saved_with_or_without_its_place(
     admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID, evidence: Evidence | None
 ) -> None:
-    save(worker_pool, admin, run_id, replace(UNSURE, evidence=evidence))
+    save(worker_pool, admin, run_id, {EXPIRY: replace(UNSURE, evidence=evidence)})
 
     row = admin.execute(
         """
@@ -391,7 +390,7 @@ def test_an_unconfirmed_value_is_saved_with_or_without_its_place(
 def test_the_database_refuses_a_value_that_does_not_fit_its_status(
     admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID, change: LiteralString
 ) -> None:
-    save(worker_pool, admin, run_id, UNSURE)
+    save(worker_pool, admin, run_id, {EXPIRY: UNSURE})
 
     with pytest.raises(psycopg.errors.CheckViolation):
         admin.execute(
@@ -409,7 +408,7 @@ def test_an_unconfirmed_value_is_not_accepted_until_a_person_compared_it(
     tenant: Tenant,
     run_id: UUID,
 ) -> None:
-    save(worker_pool, admin, run_id, UNSURE)
+    save(worker_pool, admin, run_id, {EXPIRY: UNSURE})
     values = extracted(admin, run_id)
 
     for compared in (set[FieldName](), {FieldName.UMBRELLA_LIMIT}):
@@ -423,6 +422,16 @@ def test_an_unconfirmed_value_is_not_accepted_until_a_person_compared_it(
     assert events(admin, run_id)[-1] == "fields_confirmed"
 
 
+def test_a_value_is_saved_without_spaces_around_it(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID
+) -> None:
+    """The web app and the API trim what a person sends, so it would look changed."""
+    number = FieldName.UMBRELLA_POLICY_NUMBER
+    save(worker_pool, admin, run_id, {number: ExtractedField(FieldStatus.UNCONFIRMED, " UM 1 \n")})
+
+    assert extracted(admin, run_id)[number] == "UM 1"
+
+
 @pytest.mark.parametrize("answer", [date(2027, 6, 29), None])
 def test_an_unconfirmed_value_can_be_changed_or_removed_instead(
     admin: psycopg.Connection,
@@ -432,7 +441,7 @@ def test_an_unconfirmed_value_can_be_changed_or_removed_instead(
     run_id: UUID,
     answer: date | None,
 ) -> None:
-    save(worker_pool, admin, run_id, UNSURE)
+    save(worker_pool, admin, run_id, {EXPIRY: UNSURE})
 
     confirm(api_pool, tenant, run_id, extracted(admin, run_id) | {EXPIRY: answer})
 

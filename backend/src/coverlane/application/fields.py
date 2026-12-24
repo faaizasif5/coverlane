@@ -137,7 +137,8 @@ def save_fields(
 
 
 def _columns(field: ExtractedField) -> list[object]:
-    value = None if field.value is None else value_to_text(field.value)
+    # Whatever a person sends is trimmed too, so the same value never looks changed.
+    value = None if field.value is None else value_to_text(field.value).strip()
     evidence = field.evidence
     if evidence is None:
         return [field.status, value, *[None] * 6]

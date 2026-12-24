@@ -135,7 +135,8 @@ _ANSWERS: dict[type[Exception], tuple[int, str, str]] = {
     InvalidFieldsError: (
         status.HTTP_422_UNPROCESSABLE_CONTENT,
         "invalid_fields",
-        "Every field needs a valid value, or must be marked as not on the certificate.",
+        "Every field needs a valid value, or must be marked as not on the certificate. "
+        "An unconfirmed value must be changed or marked as compared.",
     ),
     RequirementsNotFoundError: (
         status.HTTP_409_CONFLICT,
