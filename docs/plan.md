@@ -85,3 +85,12 @@ Landing page, deployment, README with architecture diagram, screenshots, measure
 | Done | `feat/redesign-public` | Landing page, sign-in, welcome, demo ended and privacy, and new screenshots |
 | Done | `feat/deploy` | One container for the API and worker (ADR 23), hosting settings, a [deployment guide](deploy.md), and a first test of the whole workflow on the real hosts |
 | Done | `docs/launch` | README with live link, diagram, screenshots, measured results and known limitations, and the changelog |
+
+## Phase 6: Real certificates
+
+A first test with 20 public real certificates failed our pass mark. **Done when** the two fixes are in and measured on real certificates that we did not use while fixing.
+
+| Status | Branch | Delivers |
+|---|---|---|
+| Done | `fix/standard-form` | A check that understands the industry's standard form, and policy numbers on scans left to a person (ADR 24) |
+| Next | `fix/incomplete-replies` | A reply that lacks some fields is still used, yes/no columns are read, and a new measurement |

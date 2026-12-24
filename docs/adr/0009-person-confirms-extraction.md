@@ -39,7 +39,7 @@ A review later made the checks stricter. Scoring the saved replies from run 4 ag
 - No result counts without a person, so every check takes someone's time.
 - Rules only see confirmed values, so they return `pass` or `issue`.
 - One certificate used about 3,300 tokens. Within 200,000 a day, that is about 59 certificates for all users together, and fewer if real ones are longer.
-- The search for values left out is broad. An issue date marks every date unclear, and real certificates often have one. It only affects highlighting, so we can narrow it later.
+- The search for values left out is broad. An issue date marks every date unclear, and real certificates often have one. It only affects highlighting, so we can narrow it later. ADR 24 does that for the standard form.
 - The checks cannot see values written in words, a shortened name, or a name or policy number stated twice.
 - A policy that the model skips looks the same as one the certificate does not have, so missing fields need as much attention as unclear ones.
 - Model replies can be invalid (1 of 106 requests).

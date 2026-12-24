@@ -56,3 +56,5 @@ class Line:
 @dataclass(frozen=True)
 class Document:
     lines: tuple[Line, ...]
+    # The text was recognized in a picture, so letters can be wrong.
+    scanned: bool = False

@@ -5,6 +5,7 @@ from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
 
 from coverlane.application.policies import policies_named
+from coverlane.application.standard_form import FormPage, split_pages
 from coverlane.domain.certificate import (
     YES_OR_NO,
     Evidence,
@@ -24,6 +25,13 @@ _LABELS = {
         r"\b(?:additional|addl|add'l)[ .-]+(?:insureds?|insd)\b", re.I
     ),
     FieldName.WAIVER_OF_SUBROGATION: re.compile(r"\b(?:waiver of )?subr(?:ogation)?\b", re.I),
+}
+# On the standard form, one of these is next to each limit.
+_LIMIT_LABELS = {
+    FieldName.GENERAL_LIABILITY_EACH_OCCURRENCE_LIMIT: re.compile(r"occurren", re.I),
+    FieldName.GENERAL_LIABILITY_AGGREGATE_LIMIT: re.compile(r"general agg|gen'?l agg", re.I),
+    FieldName.AUTO_LIABILITY_LIMIT: re.compile(r"single|combined", re.I),
+    FieldName.UMBRELLA_LIMIT: re.compile(r"occurren|aggreg", re.I),
 }
 _COMPANIES = frozenset(
     name
@@ -79,17 +87,26 @@ def check_claims(
 
     The LLM sometimes ignores a remark that contradicts a policy. So a date, an amount or a yes/no
     label that no claim explains makes the fields it could belong to unclear.
+
+    The standard form always prints some of those, so there only its remarks count (ADR 24).
     """
     matches = {
         name: [_confirm(name, claim, document) for claim in claims[name]] for name in FieldName
     }
     confirmed = {name: [match for match in found if match] for name, found in matches.items()}
-    left_out = _fields_left_out(confirmed, document)
+    forms, others = split_pages(document)
+    searched = [line for form in forms for line in form.remarks] + others
+    doubtful = _fields_left_out(confirmed, searched)
+    for form in forms:
+        doubtful |= _limits_without_label(confirmed, form) | _policies_skipped(confirmed, form)
+    if document.scanned:
+        # O looks like 0 there, and nothing else on the page would show the mistake.
+        doubtful |= {name for name in _POLICY_NUMBERS if confirmed[name]}
 
     fields: dict[FieldName, ExtractedField] = {}
     for name, found in confirmed.items():
         agree = all(_same(match.value, found[0].value) for match in found)
-        if name in left_out or len(found) < len(matches[name]) or not agree:
+        if name in doubtful or len(found) < len(matches[name]) or not agree:
             fields[name] = ExtractedField(FieldStatus.UNCLEAR)
         elif not found:
             fields[name] = ExtractedField(FieldStatus.MISSING)
@@ -159,7 +176,7 @@ def _find_answers(name: FieldName, words: tuple[Word, ...]) -> list[tuple[Word, 
 
 
 def _fields_left_out(
-    confirmed: Mapping[FieldName, Sequence[_Match]], document: Document
+    confirmed: Mapping[FieldName, Sequence[_Match]], lines: Sequence[Line]
 ) -> set[FieldName]:
     # Only a field of the same kind explains a date or an amount. A long name could hide one.
     policy_numbers = _policy_number_words(confirmed)
@@ -167,7 +184,7 @@ def _fields_left_out(
     amounts = _words_of(confirmed, _LIMITS) | policy_numbers
 
     left_out: set[FieldName] = set()
-    for line in document.lines:
+    for line in lines:
         for index, word in enumerate(line.words):
             if (line.number, word) not in dates and _looks_like_date(line.words, index):
                 left_out |= _could_belong_to(line, _DATES, confirmed)
@@ -180,6 +197,42 @@ def _fields_left_out(
                 if (line.number, last_word) not in explained:
                     left_out.add(name)
     return left_out
+
+
+def _limits_without_label(
+    confirmed: Mapping[FieldName, Sequence[_Match]], form: FormPage
+) -> set[FieldName]:
+    """Find limits taken from another row, such as the one for medical expenses."""
+    return {
+        name
+        for name, label in _LIMIT_LABELS.items()
+        for match in confirmed[name]
+        if match.line in form.policies
+        # An amount is often a little above or below its label.
+        and not any(
+            label.search(line.text)
+            for line in form.policies
+            if abs(line.number - match.line.number) <= 1
+        )
+    }
+
+
+def _policies_skipped(
+    confirmed: Mapping[FieldName, Sequence[_Match]], form: FormPage
+) -> set[FieldName]:
+    """Return the empty fields of each policy that has a date which nothing explains."""
+    dates = _words_of(confirmed, _DATES) | _policy_number_words(confirmed)
+    skipped: set[FieldName] = set()
+    for line, policies in form.rows():
+        if any(
+            (line.number, word) not in dates and _looks_like_date(line.words, index)
+            for index, word in enumerate(line.words)
+        ):
+            prefixes = tuple(policies)
+            skipped |= {
+                name for name in FieldName if name.startswith(prefixes) and not confirmed[name]
+            }
+    return skipped
 
 
 def _could_belong_to(

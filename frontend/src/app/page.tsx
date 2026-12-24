@@ -159,8 +159,8 @@ export default async function HomePage() {
             {(isGoogleEnabled() || isEmailLinkEnabled()) && (
               <Fact title="PDFs that you upload are read live">
                 Sign in to upload up to 5 a day. Please use made-up
-                certificates. It cannot read scans, and it has been tested only
-                on simple layouts.
+                certificates. It leaves many fields of real ones for you to fill
+                in, and it cannot read scans well.
               </Fact>
             )}
             <Fact title="A person decides">
