@@ -126,27 +126,38 @@ export default function CertificatePages({ url }: { url: string }) {
     setZoom(next);
   }
 
+  // A button's page counts as the current one, even if the document cannot scroll that far.
+  const isScrolledByButton = useRef(false);
+
   function findCurrent() {
+    if (isScrolledByButton.current) {
+      isScrolledByButton.current = false;
+      return;
+    }
     const container = containerRef.current;
     if (!container) return;
-    const line =
-      container.getBoundingClientRect().top + container.clientHeight / 2;
-    const above = pagesIn(container).filter(
-      (page) => page.getBoundingClientRect().top <= line,
-    );
-    setCurrent(Math.max(1, above.length));
+    const { top } = container.getBoundingClientRect();
+    // The first page of which at least half is still in view.
+    const index = pagesIn(container).findIndex((page) => {
+      const box = page.getBoundingClientRect();
+      return box.top + box.height / 2 > top;
+    });
+    if (index >= 0) setCurrent(index + 1);
   }
 
   function goTo(number: number) {
     const container = containerRef.current;
     const page = container && pagesIn(container)[number - 1];
     if (!container || !page) return;
+    const before = container.scrollTop;
     container.scrollTo({
       top:
-        container.scrollTop +
+        before +
         page.getBoundingClientRect().top -
         container.getBoundingClientRect().top,
     });
+    isScrolledByButton.current = container.scrollTop !== before;
+    setCurrent(number);
   }
 
   const width = fittingWidth && Math.floor((fittingWidth * zoom) / FITS);
@@ -156,7 +167,7 @@ export default function CertificatePages({ url }: { url: string }) {
     <>
       {pageCount > 0 && (
         <div
-          role="toolbar"
+          role="group"
           aria-label="Document view"
           className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 border-b bg-muted/60 px-2 py-1 text-sm"
         >
@@ -243,10 +254,12 @@ export default function CertificatePages({ url }: { url: string }) {
                     renderAnnotationLayer={false}
                     loading={<Message />}
                     onLoadSuccess={({ view, rotate }) =>
-                      setSizes((known) => ({
-                        ...known,
-                        [number]: visibleSize(view, rotate),
-                      }))
+                      // Also called after each zoom. Only a new page may scroll to its mark.
+                      setSizes((known) =>
+                        known[number]
+                          ? known
+                          : { ...known, [number]: visibleSize(view, rotate) },
+                      )
                     }
                   >
                     <Highlights

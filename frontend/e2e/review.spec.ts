@@ -1,5 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import type { ReviewedField } from "../src/lib/api/checks";
+import { FIELD_GROUPS, progressOf, readAnswers } from "../src/lib/fields";
+
 const PHONE = { width: 375, height: 812 };
 
 test("the review counts what needs a person and leads to it", async ({
@@ -48,7 +51,9 @@ test("a phone shows the document or the fields and keeps both", async ({
   await expect(pages).toBeHidden();
 
   const policy = page.getByRole("group", { name: "Umbrella" });
-  await policy.getByRole("button", { name: /^Show on page 1 ?: Limit/ }).click();
+  await policy
+    .getByRole("button", { name: /^Show on page 1 ?: Limit/ })
+    .click();
   await expect(pages).toBeVisible();
   await expect(insured).toBeHidden();
   await expect(mark(page)).toBeInViewport();
@@ -83,6 +88,92 @@ test("zooming keeps the mark on its text", async ({ page }) => {
   await page.getByRole("button", { name: "Fit width" }).click();
   await expect(page.getByText("100%")).toBeVisible();
   expect((await markOnPage(page)).pageWidth).toBe(before.pageWidth);
+});
+
+test("another zoom stays where the person was reading", async ({ page }) => {
+  await openLongCertificate(page);
+  await page.getByLabel("Insured", { exact: true }).focus();
+  await expect(mark(page)).toBeInViewport();
+  const view = page.getByRole("region", { name: "Pages of the certificate" });
+  const middle = () =>
+    view.evaluate(
+      (element) =>
+        (element.scrollTop + element.clientHeight / 2) / element.scrollHeight,
+    );
+  await view.evaluate((element) => {
+    element.scrollTop = element.scrollHeight * 0.6;
+  });
+  const before = await middle();
+
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect(page.getByText("125%")).toBeVisible();
+  // Long enough for the page to be drawn again, which used to scroll back to the mark.
+  await page.waitForTimeout(1_000);
+  expect(await middle()).toBeCloseTo(before, 1);
+});
+
+test("the page buttons reach every page at any size", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await openLongCertificate(page);
+  await page.getByRole("button", { name: "Document", exact: true }).click();
+  const toolbar = page.getByRole("group", { name: "Document view" });
+  await expect(toolbar).toContainText("Page 1 of 5");
+  for (let step = 0; step < 2; step += 1) {
+    await toolbar.getByRole("button", { name: "Zoom out" }).click();
+  }
+  await expect(toolbar).toContainText("50%");
+
+  for (const number of [2, 3, 4, 5]) {
+    await toolbar.getByRole("button", { name: "Next page" }).click();
+    await expect(toolbar).toContainText(`Page ${number} of 5`);
+  }
+  for (const number of [4, 3, 2, 1]) {
+    await toolbar.getByRole("button", { name: "Previous page" }).click();
+    await expect(toolbar).toContainText(`Page ${number} of 5`);
+  }
+});
+
+// No recorded certificate lacks a policy, so this checks the counting without a browser.
+test("missing fields need one tick for their group, or their values", () => {
+  const fields = FIELD_GROUPS.flatMap((group) =>
+    group.fields.map(({ name }): ReviewedField => ({
+      name,
+      value: null,
+      status: group.title === "Umbrella" ? "missing" : "unclear",
+      evidence: null,
+      confirmed_value: null,
+    })),
+  );
+  const texts: Record<string, string> = {};
+  for (const { name } of fields) {
+    if (name.startsWith("umbrella_")) continue;
+    texts[name] = /_date$/.test(name)
+      ? "2027-01-31"
+      : /_limit$/.test(name)
+        ? "1,000,000"
+        : /additional|waiver/.test(name)
+          ? "yes"
+          : "Example";
+  }
+
+  const open = readAnswers(fields, { texts, absent: new Set() });
+  expect(Object.keys(open.errors)).toEqual(["Umbrella"]);
+  expect(progressOf(open)).toBe("19 of 24 filled in, 5 need you");
+
+  const ticked = readAnswers(fields, { texts, absent: new Set(["Umbrella"]) });
+  expect(ticked.errors).toEqual({});
+  expect(ticked.notOnCertificate).toHaveLength(5);
+  expect(ticked.values["umbrella_limit"]).toBeNull();
+  expect(progressOf(ticked)).toBe(
+    "19 of 24 filled in, 5 not on the certificate",
+  );
+
+  const partly = readAnswers(fields, {
+    texts: { ...texts, umbrella_insurer: "Example" },
+    absent: new Set(["Umbrella"]),
+  });
+  expect(partly.values["umbrella_insurer"]).toBe("Example");
+  expect(partly.notOnCertificate).toHaveLength(4);
 });
 
 test("a finished review compares the confirmed dates with the day", async ({
@@ -131,6 +222,22 @@ async function openSample(page: Page) {
   await expect(
     page.getByRole("button", { name: "Confirm fields" }),
   ).toBeEnabled();
+}
+
+/** Shows five pages in place of the sample's one. The fields stay the same. */
+async function openLongCertificate(page: Page) {
+  const maker = await page.context().newPage();
+  await maker.setContent(
+    "<div style='height: 9in; break-after: page'>Synthetic page</div>".repeat(
+      4,
+    ) + "<div>Synthetic page</div>",
+  );
+  const body = await maker.pdf({ format: "Letter" });
+  await maker.close();
+  await page.route("**/certificate", (route) =>
+    route.fulfill({ contentType: "application/pdf", body }),
+  );
+  await openSample(page);
 }
 
 function mark(page: Page) {

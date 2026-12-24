@@ -88,7 +88,7 @@ function Summary({
   return (
     <span className="text-muted-foreground">
       {until
-        ? `until ${formatDay(until)}`
+        ? `until ${formatDay(until)}${from ? "" : ", no effective date on the certificate"}`
         : "no expiry date on the certificate"}
     </span>
   );

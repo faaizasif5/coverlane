@@ -125,7 +125,10 @@ export function FieldsForm({
     next.focus();
   }
 
-  const problems = Object.values(errors).filter(Boolean).length;
+  // Without those that were settled another way, such as by filling in every missing field.
+  const problems = Object.keys(errors).filter(
+    (key) => errors[key] && reading.errors[key],
+  ).length;
   return (
     <form
       ref={formRef}
