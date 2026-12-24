@@ -79,8 +79,8 @@ export default async function HomePage() {
         <figure className="-mt-36 sm:-mt-52">
           <ReviewScreen />
           <figcaption className="mt-5 text-sm text-muted-foreground">
-            A sample certificate, next to what was read from it. Every company
-            in it is made up.
+            Checking what was read from a sample certificate. Every company in
+            it is made up.
           </figcaption>
         </figure>
 
@@ -110,7 +110,8 @@ export default async function HomePage() {
           <h2 id="steps" className={`${HEADING} text-3xl`}>
             From PDF to follow-up
           </h2>
-          <ol className="grid gap-x-10 md:grid-cols-3">
+          {/* Safari would not call it a list without the role, because it has no markers. */}
+          <ol role="list" className="grid gap-x-10 md:grid-cols-3">
             {STEPS.map(({ title, text }, index) => (
               <li
                 key={title}
@@ -176,7 +177,7 @@ export default async function HomePage() {
 /** A phone gets a picture of the phone view, because the wide one would be too small to read. */
 function ReviewScreen() {
   const alt =
-    "A certificate and the values read from it, with one that needs a person.";
+    "The review screen, with values that were read from a sample certificate. One of them needs a person.";
   const wide = getImageProps({
     src: reviewScreen,
     alt,
