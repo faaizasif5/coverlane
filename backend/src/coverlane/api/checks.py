@@ -146,6 +146,8 @@ class Confirmation(BaseModel):
     # Every field, written as in FieldResponse. Without a value, it must be in the list below.
     values: dict[FieldName, str | None]
     not_on_certificate: list[FieldName]
+    # Every unconfirmed value that stays as it is, because the person compared it.
+    compared: list[FieldName] = []
 
 
 class Approval(BaseModel):
@@ -308,7 +310,14 @@ def post_confirmation(
     values = _confirmed_values(confirmation)
     with organization_transaction(pool, organization_id) as connection:
         get_check(connection, organization_id, check_id)
-        confirm_fields(connection, organization_id, check_id, values, actor=str(user_id))
+        confirm_fields(
+            connection,
+            organization_id,
+            check_id,
+            values,
+            compared=set(confirmation.compared),
+            actor=str(user_id),
+        )
 
 
 def _confirmed_values(confirmation: Confirmation) -> dict[FieldName, FieldValue | None]:

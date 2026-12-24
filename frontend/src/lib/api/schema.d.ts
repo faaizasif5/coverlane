@@ -425,6 +425,11 @@ export interface components {
             };
             /** Not On Certificate */
             not_on_certificate: components["schemas"]["FieldName"][];
+            /**
+             * Compared
+             * @default []
+             */
+            compared: components["schemas"]["FieldName"][];
         };
         /** CurrentOrganizationResponse */
         CurrentOrganizationResponse: {
@@ -512,7 +517,7 @@ export interface components {
          * FieldStatus
          * @enum {string}
          */
-        FieldStatus: "found" | "missing" | "unclear";
+        FieldStatus: "found" | "unconfirmed" | "missing" | "unclear";
         /** FindingResponse */
         FindingResponse: {
             rule: components["schemas"]["Rule"];

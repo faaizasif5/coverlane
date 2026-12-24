@@ -145,35 +145,58 @@ export interface Answers {
   texts: Record<string, string>;
   /** Names of fields, and titles of groups for their missing fields. */
   absent: ReadonlySet<string>;
+  /** Unconfirmed values that the person says they compared with the document. */
+  compared: ReadonlySet<string>;
 }
 
 export interface Reading {
   values: Record<string, string | null>;
   notOnCertificate: FieldName[];
+  compared: FieldName[];
   /** What stops the confirmation, by the name of a field or the title of a group. */
   errors: Record<string, string>;
   /** How many fields the errors are about. */
   open: number;
 }
 
+/** Whether the field still has a value that nothing else on the certificate confirms. */
+export function mustCompare(
+  { name, status, value }: ReviewedField,
+  text: string,
+): boolean {
+  return status === "unconfirmed" && text === editable(name, value);
+}
+
 /**
  * Reads a person's answers. A field can only stay empty if they say that it is not on the
- * certificate: one by one, or together for the ones reported as missing.
+ * certificate: one by one, or together for the ones reported as missing. An unconfirmed value can
+ * only stay as it is if they say that they compared it.
  */
 export function readAnswers(
   fields: ReviewedField[],
-  { texts, absent }: Answers,
+  { texts, absent, compared }: Answers,
 ): Reading {
   const byName = new Map(fields.map((field) => [field.name, field]));
   const reading: Reading = {
     values: {},
     notOnCertificate: [],
+    compared: [],
     errors: {},
     open: 0,
   };
   for (const group of FIELD_GROUPS) {
     for (const { name } of group.fields) {
       const text = texts[name] ?? "";
+      const field = byName.get(name);
+      if (field && mustCompare(field, text)) {
+        if (!compared.has(name)) {
+          reading.errors[name] =
+            "Compare it with the certificate. Correct it, or tick this box.";
+          reading.open += 1;
+          continue;
+        }
+        reading.compared.push(name);
+      }
       if (text.trim()) {
         const typed = readTyped(name, text);
         if ("error" in typed) {
@@ -184,7 +207,7 @@ export function readAnswers(
         }
         continue;
       }
-      const isMissing = byName.get(name)?.status === "missing";
+      const isMissing = field?.status === "missing";
       const key = isMissing ? group.title : name;
       if (absent.has(key)) {
         reading.values[name] = null;

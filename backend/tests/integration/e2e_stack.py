@@ -2,12 +2,15 @@
 
 Usage: python e2e_stack.py prepare | api | worker | clean
 
-They differ from the real ones in three ways: their own database, recorded LLM replies, and a
-fixed date, because the policies on the sample certificates expire.
+They differ from the real ones in four ways: their own database, recorded LLM replies, a fixed
+date, because the policies on the sample certificates expire, and one file with values that nothing
+confirms, because the real reader never returns those yet.
 """
 
+import hashlib
 import os
 import sys
+from dataclasses import replace
 from datetime import date
 from functools import partial
 from threading import Event
@@ -16,11 +19,12 @@ import psycopg
 import uvicorn
 from databases import ADMIN_URL, create_database, drop_database, log_in_as, url_of
 from pydantic import SecretStr
-from recorded import RecordedLlm
+from recorded import CERTIFICATES, RecordedLlm
 
 from coverlane.api.app import build_app
 from coverlane.api.caller import current_date
-from coverlane.application.fields import CertificateReader
+from coverlane.application.fields import CertificateFile, CertificateReader
+from coverlane.domain.certificate import ExtractedField, FieldName, FieldStatus
 from coverlane.infrastructure.database import create_pool
 from coverlane.infrastructure.pdf_process import read_pdf_safely
 from coverlane.infrastructure.supabase_storage import SupabaseStorage
@@ -31,6 +35,26 @@ from coverlane.worker.runner import Worker
 DATABASE = "coverlane_e2e"
 TODAY = date(2027, 1, 15)
 PORT = 8100
+# The browser test adds the same comment to the end of the file.
+UNSURE_FILE = hashlib.sha256(
+    (CERTIFICATES / "complete_table.pdf").read_bytes() + b"\n%unsure\n"
+).hexdigest()
+
+
+class UnsureReader(CertificateReader):
+    """Reads one file as if nothing confirmed two of its values, one of them without a place."""
+
+    def read(self, file: CertificateFile) -> dict[FieldName, ExtractedField]:
+        fields = super().read(file)
+        if file.sha256 == UNSURE_FILE:
+            auto, umbrella = (
+                FieldName.AUTO_LIABILITY_POLICY_NUMBER,
+                FieldName.UMBRELLA_POLICY_NUMBER,
+            )
+            unsure = FieldStatus.UNCONFIRMED
+            fields[auto] = replace(fields[auto], status=unsure, evidence=None)
+            fields[umbrella] = replace(fields[umbrella], status=unsure)
+        return fields
 
 
 def prepare() -> None:
@@ -55,7 +79,7 @@ def work() -> None:
     llm = RecordedLlm()
     url = log_in_as(url_of(DATABASE), "coverlane_worker:local-worker")
     with _storage() as storage, create_pool(url, max_size=3) as pool:
-        reader = CertificateReader(storage, read_pdf_safely, llm)
+        reader = UnsureReader(storage, read_pdf_safely, llm)
         Worker(pool, partial(run_check, reader, llm), poll_interval_seconds=0.2).run(Event())
 
 

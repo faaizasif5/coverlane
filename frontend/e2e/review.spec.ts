@@ -172,11 +172,19 @@ test("missing fields need one tick for their group, or their values", () => {
           : "Example";
   }
 
-  const open = readAnswers(fields, { texts, absent: new Set() });
+  const open = readAnswers(fields, {
+    texts,
+    absent: new Set(),
+    compared: new Set(),
+  });
   expect(Object.keys(open.errors)).toEqual(["Umbrella"]);
   expect(progressOf(open)).toBe("19 of 24 filled in, 5 need you");
 
-  const ticked = readAnswers(fields, { texts, absent: new Set(["Umbrella"]) });
+  const ticked = readAnswers(fields, {
+    texts,
+    absent: new Set(["Umbrella"]),
+    compared: new Set(),
+  });
   expect(ticked.errors).toEqual({});
   expect(ticked.notOnCertificate).toHaveLength(5);
   expect(ticked.values["umbrella_limit"]).toBeNull();
@@ -187,6 +195,7 @@ test("missing fields need one tick for their group, or their values", () => {
   const partly = readAnswers(fields, {
     texts: { ...texts, umbrella_insurer: "Example" },
     absent: new Set(["Umbrella"]),
+    compared: new Set(),
   });
   expect(partly.values["umbrella_insurer"]).toBe("Example");
   expect(partly.notOnCertificate).toHaveLength(4);
