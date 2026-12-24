@@ -7,6 +7,7 @@ Notable changes to Coverlane, one entry per release.
 ### Changed
 
 - The page says so if the bot check before a demo takes longer than three seconds
+- A new logo
 
 ## v0.5.0 - 2026-12-24
 
