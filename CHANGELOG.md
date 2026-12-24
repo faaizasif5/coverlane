@@ -8,6 +8,7 @@ Notable changes to Coverlane, one entry per release.
 
 - The page says so if the bot check before a demo takes longer than three seconds
 - A new logo
+- More fields are read from real certificates on the industry's standard form, and uncertain ones on scans go to a person. It still does not read them well enough ([results](docs/evals.md))
 
 ## v0.5.0 - 2026-12-24
 

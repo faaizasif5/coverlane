@@ -83,23 +83,23 @@ These choices matter most:
 
 **All certificates are our own synthetic ones in simple layouts. These numbers do not show accuracy on real certificates.**
 
-One run on 2026-12-23 with `openai/gpt-oss-120b` on Groq, over 29 certificates with 24 fields each. Ten of them were held out, so nothing was tuned on them.
+One run on 2026-12-24 with `openai/gpt-oss-120b` on Groq, over 29 certificates with 24 fields each. Ten of them were held out, so nothing was tuned on them before this run.
 
 | Result | All (696 fields) | Held out (240 fields) |
 |---|---|---|
-| Correct value, or correctly not stated | 631 (90.7%) | 235 (97.9%) |
+| Correct value, or correctly not stated | 640 (92.0%) | 211 (87.9%) |
 | Contradiction correctly left to a person | 11 | 4 |
-| Left to a person without need | 46 | 1 |
-| Reported missing, but stated | 8 | 0 |
+| Left to a person without need | 35 | 15 |
+| Reported missing, but stated | 10 | 10 |
 | Wrong value accepted | 0 | 0 |
 
-The held-out certificates turned out to be no harder than the others. [More about these results](docs/evals.md)
+24 of the 25 mistakes on the held-out certificates come from one with hidden instructions, where the AI listed nothing at all. The app now sends every field to a person if that happens. [More about these results](docs/evals.md)
 
 On the real hosts on 2026-12-24, reading one certificate took 5.2 seconds and writing one email 0.8 seconds, each measured once. Waking the sleeping API took 23, 60 and 24 seconds. [All measurements](docs/adr/0006-free-hosting.md)
 
 ## Known limitations
 
-- **It does not read real certificates well enough yet.** In a first test with 20 public ones, it handled 19% of the fields correctly and left most of the rest to a person. [What fails and why](docs/evals.md)
+- **It does not read real certificates well enough yet.** On 20 public ones, it handles 42% of the fields correctly and leaves most of the rest to a person. That was 19% in the first test, and we improved it on the same certificates. Most are scans, and the app reads only the damaged text behind the picture. [What fails and why](docs/evals.md)
 - **Only PDFs with real text work.** Scans without text and filled-in PDF forms are refused with a message. Scans with recognized text are accepted, but that text often has mistakes.
 - **Emails are never really sent.** They go to a test inbox.
 - **It is a demo, not a service.** It runs on free plans that sleep, without backups or monitoring. One worker handles one check at a time, and all users share one free AI quota.

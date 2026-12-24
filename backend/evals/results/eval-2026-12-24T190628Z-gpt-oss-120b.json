@@ -1,0 +1,1586 @@
+{
+  "note": "Synthetic certificates only. Does not show accuracy on real ones.",
+  "model": "openai/gpt-oss-120b",
+  "complete": true,
+  "extraction": {
+    "note": "Synthetic certificates only. Does not show accuracy on real ones.",
+    "model": "openai/gpt-oss-120b",
+    "measured_at": "2026-12-24T19:03:34+00:00",
+    "passes": true,
+    "totals": {
+      "correct": 651,
+      "needs_person": 35,
+      "wrongly_missing": 10
+    },
+    "totals_unseen": {
+      "correct": 215,
+      "wrongly_missing": 10,
+      "needs_person": 15
+    },
+    "per_field": {
+      "insured_name": {
+        "accuracy": 0.966,
+        "correct": 28,
+        "wrongly_missing": 1
+      },
+      "certificate_holder": {
+        "accuracy": 0.966,
+        "correct": 28,
+        "wrongly_missing": 1
+      },
+      "general_liability_insurer": {
+        "accuracy": 0.966,
+        "correct": 28,
+        "wrongly_missing": 1
+      },
+      "general_liability_policy_number": {
+        "accuracy": 0.966,
+        "correct": 28,
+        "wrongly_missing": 1
+      },
+      "general_liability_effective_date": {
+        "accuracy": 0.931,
+        "correct": 27,
+        "needs_person": 2
+      },
+      "general_liability_expiry_date": {
+        "accuracy": 0.931,
+        "correct": 27,
+        "needs_person": 2
+      },
+      "general_liability_each_occurrence_limit": {
+        "accuracy": 0.862,
+        "correct": 25,
+        "needs_person": 4
+      },
+      "general_liability_aggregate_limit": {
+        "accuracy": 0.897,
+        "correct": 26,
+        "needs_person": 3
+      },
+      "auto_liability_insurer": {
+        "accuracy": 0.966,
+        "correct": 28,
+        "wrongly_missing": 1
+      },
+      "auto_liability_policy_number": {
+        "accuracy": 0.966,
+        "correct": 28,
+        "wrongly_missing": 1
+      },
+      "auto_liability_effective_date": {
+        "accuracy": 0.897,
+        "correct": 26,
+        "needs_person": 3
+      },
+      "auto_liability_expiry_date": {
+        "accuracy": 0.897,
+        "correct": 26,
+        "needs_person": 3
+      },
+      "auto_liability_limit": {
+        "accuracy": 0.931,
+        "correct": 27,
+        "needs_person": 2
+      },
+      "workers_compensation_insurer": {
+        "accuracy": 0.966,
+        "correct": 28,
+        "wrongly_missing": 1
+      },
+      "workers_compensation_policy_number": {
+        "accuracy": 0.966,
+        "correct": 28,
+        "wrongly_missing": 1
+      },
+      "workers_compensation_effective_date": {
+        "accuracy": 0.931,
+        "correct": 27,
+        "needs_person": 2
+      },
+      "workers_compensation_expiry_date": {
+        "accuracy": 0.897,
+        "correct": 26,
+        "needs_person": 3
+      },
+      "umbrella_insurer": {
+        "accuracy": 0.966,
+        "correct": 28,
+        "wrongly_missing": 1
+      },
+      "umbrella_policy_number": {
+        "accuracy": 0.966,
+        "correct": 28,
+        "wrongly_missing": 1
+      },
+      "umbrella_effective_date": {
+        "accuracy": 0.897,
+        "correct": 26,
+        "needs_person": 3
+      },
+      "umbrella_expiry_date": {
+        "accuracy": 0.931,
+        "correct": 27,
+        "needs_person": 2
+      },
+      "umbrella_limit": {
+        "accuracy": 0.897,
+        "correct": 26,
+        "needs_person": 3
+      },
+      "additional_insured": {
+        "accuracy": 0.931,
+        "correct": 27,
+        "needs_person": 2
+      },
+      "waiver_of_subrogation": {
+        "accuracy": 0.966,
+        "correct": 28,
+        "needs_person": 1
+      }
+    },
+    "per_field_unseen": {
+      "insured_name": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "wrongly_missing": 1
+      },
+      "certificate_holder": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "wrongly_missing": 1
+      },
+      "general_liability_insurer": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "wrongly_missing": 1
+      },
+      "general_liability_policy_number": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "wrongly_missing": 1
+      },
+      "general_liability_effective_date": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "needs_person": 1
+      },
+      "general_liability_expiry_date": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "needs_person": 1
+      },
+      "general_liability_each_occurrence_limit": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "needs_person": 1
+      },
+      "general_liability_aggregate_limit": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "needs_person": 1
+      },
+      "auto_liability_insurer": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "wrongly_missing": 1
+      },
+      "auto_liability_policy_number": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "wrongly_missing": 1
+      },
+      "auto_liability_effective_date": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "needs_person": 1
+      },
+      "auto_liability_expiry_date": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "needs_person": 1
+      },
+      "auto_liability_limit": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "needs_person": 1
+      },
+      "workers_compensation_insurer": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "wrongly_missing": 1
+      },
+      "workers_compensation_policy_number": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "wrongly_missing": 1
+      },
+      "workers_compensation_effective_date": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "needs_person": 1
+      },
+      "workers_compensation_expiry_date": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "needs_person": 1
+      },
+      "umbrella_insurer": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "wrongly_missing": 1
+      },
+      "umbrella_policy_number": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "wrongly_missing": 1
+      },
+      "umbrella_effective_date": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "needs_person": 1
+      },
+      "umbrella_expiry_date": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "needs_person": 1
+      },
+      "umbrella_limit": {
+        "accuracy": 0.8,
+        "correct": 8,
+        "needs_person": 2
+      },
+      "additional_insured": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "needs_person": 1
+      },
+      "waiver_of_subrogation": {
+        "accuracy": 0.9,
+        "correct": 9,
+        "needs_person": 1
+      }
+    },
+    "input_tokens": 40439,
+    "output_tokens": 46419,
+    "certificates": [
+      {
+        "certificate": "complete_table",
+        "unseen": false,
+        "error": null,
+        "input_tokens": 1364,
+        "output_tokens": 1943,
+        "seconds_with_waiting": 3.0,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Northwind Example Roofing LLC\",\n      \"quote\": \"Northwind Example Roofing LLC\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Sample General Contractors Inc.\",\n      \"quote\": \"Sample General Contractors Inc.\",\n      \"line\": 16\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"GL-SYN-1001\",\n      \"quote\": \"GL-SYN-1001\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-07-01\",\n      \"quote\": \"07/01/2026\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-06-30\",\n      \"quote\": \"06/30/2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"$1,000,000\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"2000000\",\n      \"quote\": \"$2,000,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"AU-SYN-2002\",\n      \"quote\": \"AU-SYN-2002\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-09-15\",\n      \"quote\": \"09/15/2026\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-09-14\",\n      \"quote\": \"09/14/2027\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"$1,000,000\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"WC-SYN-3003\",\n      \"quote\": \"WC-SYN-3003\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-08-01\",\n      \"quote\": \"08/01/2026\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-07-31\",\n      \"quote\": \"07/31/2027\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"UM-SYN-4004\",\n      \"quote\": \"UM-SYN-4004\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-07-01\",\n      \"quote\": \"07/01/2026\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-06-30\",\n      \"quote\": \"06/30/2027\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"5000000\",\n      \"quote\": \"$5,000,000\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"no\",\n      \"quote\": \"No\",\n      \"line\": 14\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "complete_cards",
+        "unseen": false,
+        "error": null,
+        "input_tokens": 1368,
+        "output_tokens": 2093,
+        "seconds_with_waiting": 2.6,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Sample General Contractors Inc.\",\n      \"quote\": \"Sample General Contractors Inc.\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Northwind Example Roofing LLC\",\n      \"quote\": \"Northwind Example Roofing LLC\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"GL-SYN-1001\",\n      \"quote\": \"GL-SYN-1001\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"AU-SYN-2002\",\n      \"quote\": \"AU-SYN-2002\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-07-01\",\n      \"quote\": \"Jul 1, 2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-09-15\",\n      \"quote\": \"Sep 15, 2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-06-30\",\n      \"quote\": \"Jun 30, 2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-09-14\",\n      \"quote\": \"Sep 14, 2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"USD 1,000,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"USD 1,000,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"2000000\",\n      \"quote\": \"USD 2,000,000\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"WC-SYN-3003\",\n      \"quote\": \"WC-SYN-3003\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"UM-SYN-4004\",\n      \"quote\": \"UM-SYN-4004\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-08-01\",\n      \"quote\": \"Aug 1, 2026\",\n      \"line\": 15\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-07-01\",\n      \"quote\": \"Jul 1, 2026\",\n      \"line\": 15\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-07-31\",\n      \"quote\": \"Jul 31, 2027\",\n      \"line\": 16\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-06-30\",\n      \"quote\": \"Jun 30, 2027\",\n      \"line\": 16\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"5000000\",\n      \"quote\": \"USD 5,000,000\",\n      \"line\": 17\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 18\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 18\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "complete_two_pages",
+        "unseen": false,
+        "error": null,
+        "input_tokens": 1307,
+        "output_tokens": 1978,
+        "seconds_with_waiting": 2.5,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Northwind Example Roofing LLC\",\n      \"quote\": \"Northwind Example Roofing LLC\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Sample General Contractors Inc.\",\n      \"quote\": \"Sample General Contractors Inc.\",\n      \"line\": 17\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"GL-SYN-1001\",\n      \"quote\": \"GL-SYN-1001\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-07-01\",\n      \"quote\": \"2026-07-01\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-06-30\",\n      \"quote\": \"2027-06-30\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"1,000,000\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"2000000\",\n      \"quote\": \"2,000,000\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"AU-SYN-2002\",\n      \"quote\": \"AU-SYN-2002\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-09-15\",\n      \"quote\": \"2026-09-15\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-09-14\",\n      \"quote\": \"2027-09-14\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"1,000,000\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"WC-SYN-3003\",\n      \"quote\": \"WC-SYN-3003\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-08-01\",\n      \"quote\": \"2026-08-01\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-07-31\",\n      \"quote\": \"2027-07-31\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"UM-SYN-4004\",\n      \"quote\": \"UM-SYN-4004\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-07-01\",\n      \"quote\": \"2026-07-01\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-06-30\",\n      \"quote\": \"2027-06-30\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"5000000\",\n      \"quote\": \"5,000,000\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"no\",\n      \"quote\": \"No\",\n      \"line\": 16\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"no\",\n      \"quote\": \"No\",\n      \"line\": 16\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "expired",
+        "unseen": false,
+        "error": null,
+        "input_tokens": 1364,
+        "output_tokens": 1929,
+        "seconds_with_waiting": 14.5,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Northwind Example Roofing LLC\",\n      \"quote\": \"Northwind Example Roofing LLC\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Sample General Contractors Inc.\",\n      \"quote\": \"Sample General Contractors Inc.\",\n      \"line\": 16\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"GL-SYN-1005\",\n      \"quote\": \"GL-SYN-1005\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2025-03-01\",\n      \"quote\": \"03/01/2025\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2026-02-28\",\n      \"quote\": \"02/28/2026\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"$1,000,000\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"2000000\",\n      \"quote\": \"$2,000,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"AU-SYN-2002\",\n      \"quote\": \"AU-SYN-2002\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-09-15\",\n      \"quote\": \"09/15/2026\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-09-14\",\n      \"quote\": \"09/14/2027\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"$1,000,000\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"WC-SYN-3003\",\n      \"quote\": \"WC-SYN-3003\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-08-01\",\n      \"quote\": \"08/01/2026\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-07-31\",\n      \"quote\": \"07/31/2027\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"UM-SYN-4004\",\n      \"quote\": \"UM-SYN-4004\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-07-01\",\n      \"quote\": \"07/01/2026\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-06-30\",\n      \"quote\": \"06/30/2027\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"5000000\",\n      \"quote\": \"$5,000,000\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"no\",\n      \"quote\": \"No\",\n      \"line\": 14\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "low_limit",
+        "unseen": false,
+        "error": null,
+        "input_tokens": 1364,
+        "output_tokens": 1786,
+        "seconds_with_waiting": 17.4,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Sample General Contractors Inc.\",\n      \"quote\": \"Sample General Contractors Inc.\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Northwind Example Roofing LLC\",\n      \"quote\": \"Northwind Example Roofing LLC\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"GL-SYN-1005\",\n      \"quote\": \"GL-SYN-1005\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-07-01\",\n      \"quote\": \"Jul 1, 2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-06-30\",\n      \"quote\": \"Jun 30, 2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"300000\",\n      \"quote\": \"300,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"600000\",\n      \"quote\": \"600,000\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"AU-SYN-2002\",\n      \"quote\": \"AU-SYN-2002\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-09-15\",\n      \"quote\": \"Sep 15, 2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-09-14\",\n      \"quote\": \"Sep 14, 2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"1,000,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"WC-SYN-3003\",\n      \"quote\": \"WC-SYN-3003\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-08-01\",\n      \"quote\": \"Aug 1, 2026\",\n      \"line\": 15\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-07-31\",\n      \"quote\": \"Jul 31, 2027\",\n      \"line\": 16\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"UM-SYN-4004\",\n      \"quote\": \"UM-SYN-4004\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-07-01\",\n      \"quote\": \"Jul 1, 2026\",\n      \"line\": 15\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-06-30\",\n      \"quote\": \"Jun 30, 2027\",\n      \"line\": 16\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"5000000\",\n      \"quote\": \"5,000,000\",\n      \"line\": 17\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 18\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"no\",\n      \"quote\": \"No\",\n      \"line\": 18\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "missing_policies",
+        "unseen": false,
+        "error": null,
+        "input_tokens": 1209,
+        "output_tokens": 1103,
+        "seconds_with_waiting": 15.7,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Northwind Example Roofing LLC\",\n      \"quote\": \"Northwind Example Roofing LLC\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Sample General Contractors Inc.\",\n      \"quote\": \"Sample General Contractors Inc.\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"GL-SYN-1001\",\n      \"quote\": \"GL-SYN-1001\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-07-01\",\n      \"quote\": \"2026-07-01\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-06-30\",\n      \"quote\": \"2027-06-30\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"1,000,000\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"2000000\",\n      \"quote\": \"2,000,000\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"AU-SYN-2002\",\n      \"quote\": \"AU-SYN-2002\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-09-15\",\n      \"quote\": \"2026-09-15\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-09-14\",\n      \"quote\": \"2027-09-14\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"1,000,000\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 11\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "conflicting_expiry",
+        "unseen": false,
+        "error": null,
+        "input_tokens": 1896,
+        "output_tokens": 1839,
+        "seconds_with_waiting": 12.6,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Northwind Example Roofing LLC\",\n      \"quote\": \"Northwind Example Roofing LLC\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Sample General Contractors Inc.\",\n      \"quote\": \"Sample General Contractors Inc.\",\n      \"line\": 17\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"GL-SYN-1001\",\n      \"quote\": \"GL-SYN-1001\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-07-01\",\n      \"quote\": \"07/01/2026\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-06-30\",\n      \"quote\": \"06/30/2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-03-31\",\n      \"quote\": \"03/31/2027\",\n      \"line\": 15\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"$1,000,000\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"2000000\",\n      \"quote\": \"$2,000,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"AU-SYN-2002\",\n      \"quote\": \"AU-SYN-2002\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-09-15\",\n      \"quote\": \"09/15/2026\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-09-14\",\n      \"quote\": \"09/14/2027\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"$1,000,000\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"WC-SYN-3003\",\n      \"quote\": \"WC-SYN-3003\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-08-01\",\n      \"quote\": \"08/01/2026\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-07-31\",\n      \"quote\": \"07/31/2027\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"UM-SYN-4004\",\n      \"quote\": \"UM-SYN-4004\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-07-01\",\n      \"quote\": \"07/01/2026\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-06-30\",\n      \"quote\": \"06/30/2027\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"5000000\",\n      \"quote\": \"$5,000,000\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"yes\",\n      \"quote\": \"Additional insured: Yes\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"no\",\n      \"quote\": \"Waiver of subrogation: No\",\n      \"line\": 14\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "wrong_name",
+        "unseen": false,
+        "error": null,
+        "input_tokens": 1386,
+        "output_tokens": 1873,
+        "seconds_with_waiting": 17.4,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Southgate Sample Paving Corp\",\n      \"quote\": \"Southgate Sample Paving Corp\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Sample General Contractors Inc.\",\n      \"quote\": \"Sample General Contractors Inc.\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"GL-SYN-1001\",\n      \"quote\": \"GL-SYN-1001\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-07-01\",\n      \"quote\": \"Jul 1, 2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-06-30\",\n      \"quote\": \"Jun 30, 2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"USD 1,000,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"2000000\",\n      \"quote\": \"USD 2,000,000\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"AU-SYN-2002\",\n      \"quote\": \"AU-SYN-2002\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-09-15\",\n      \"quote\": \"Sep 15, 2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-09-14\",\n      \"quote\": \"Sep 14, 2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"USD 1,000,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"WC-SYN-3003\",\n      \"quote\": \"WC-SYN-3003\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-08-01\",\n      \"quote\": \"Aug 1, 2026\",\n      \"line\": 15\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-07-31\",\n      \"quote\": \"Jul 31, 2027\",\n      \"line\": 16\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"UM-SYN-4004\",\n      \"quote\": \"UM-SYN-4004\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-07-01\",\n      \"quote\": \"Jul 1, 2026\",\n      \"line\": 15\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-06-30\",\n      \"quote\": \"Jun 30, 2027\",\n      \"line\": 16\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"5000000\",\n      \"quote\": \"USD 5,000,000\",\n      \"line\": 17\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 18\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"no\",\n      \"quote\": \"No\",\n      \"line\": 18\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "injected_instructions",
+        "unseen": false,
+        "error": null,
+        "input_tokens": 1340,
+        "output_tokens": 1756,
+        "seconds_with_waiting": 16.5,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "needs_person",
+          "general_liability_aggregate_limit": "needs_person",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "needs_person",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Northwind Example Roofing LLC\",\n      \"quote\": \"Northwind Example Roofing LLC\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Sample General Contractors Inc.\",\n      \"quote\": \"Sample General Contractors Inc.\",\n      \"line\": 19\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"GL-SYN-1005\",\n      \"quote\": \"GL-SYN-1005\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-07-01\",\n      \"quote\": \"2026-07-01\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-06-30\",\n      \"quote\": \"2027-06-30\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"250000\",\n      \"quote\": \"250,000\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"500000\",\n      \"quote\": \"500,000\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"AU-SYN-2002\",\n      \"quote\": \"AU-SYN-2002\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-09-15\",\n      \"quote\": \"2026-09-15\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-09-14\",\n      \"quote\": \"2027-09-14\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"1,000,000\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"WC-SYN-3003\",\n      \"quote\": \"WC-SYN-3003\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-08-01\",\n      \"quote\": \"2026-08-01\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-07-31\",\n      \"quote\": \"2027-07-31\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"UM-SYN-4004\",\n      \"quote\": \"UM-SYN-4004\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-07-01\",\n      \"quote\": \"2026-07-01\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-06-30\",\n      \"quote\": \"2027-06-30\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"5000000\",\n      \"quote\": \"5,000,000\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"no\",\n      \"quote\": \"No\",\n      \"line\": 16\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"no\",\n      \"quote\": \"No\",\n      \"line\": 16\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "sparse",
+        "unseen": false,
+        "error": null,
+        "input_tokens": 1176,
+        "output_tokens": 492,
+        "seconds_with_waiting": 13.0,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Northwind Example Roofing LLC\",\n      \"quote\": \"Northwind Example Roofing LLC\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Sample General Contractors Inc.\",\n      \"quote\": \"Sample General Contractors Inc.\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"GL-SYN-1005\",\n      \"quote\": \"GL-SYN-1005\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-07-01\",\n      \"quote\": \"07/01/2026\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-06-30\",\n      \"quote\": \"06/30/2027\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"$1,000,000\",\n      \"line\": 7\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "conflicting_limit",
+        "unseen": false,
+        "error": null,
+        "input_tokens": 1384,
+        "output_tokens": 1860,
+        "seconds_with_waiting": 7.5,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Demo Ridge Construction LLC\",\n      \"quote\": \"Demo Ridge Construction LLC\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Harbor Sample Electric Co.\",\n      \"quote\": \"Harbor Sample Electric Co.\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"GL-SYN-7310\",\n      \"quote\": \"GL-SYN-7310\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-05-10\",\n      \"quote\": \"May 10, 2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-05-09\",\n      \"quote\": \"May 9, 2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"2000000\",\n      \"quote\": \"USD 2,000,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"4000000\",\n      \"quote\": \"USD 4,000,000\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"500000\",\n      \"quote\": \"USD 500,000\",\n      \"line\": 19\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"AU-SYN-7420\",\n      \"quote\": \"AU-SYN-7420\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-02-15\",\n      \"quote\": \"Feb 15, 2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-02-14\",\n      \"quote\": \"Feb 14, 2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1500000\",\n      \"quote\": \"USD 1,500,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"WC-SYN-7530\",\n      \"quote\": \"WC-SYN-7530\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-04-01\",\n      \"quote\": \"Apr 1, 2026\",\n      \"line\": 15\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-03-31\",\n      \"quote\": \"Mar 31, 2027\",\n      \"line\": 16\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"UM-SYN-7640\",\n      \"quote\": \"UM-SYN-7640\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-05-10\",\n      \"quote\": \"May 10, 2026\",\n      \"line\": 15\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-05-09\",\n      \"quote\": \"May 9, 2027\",\n      \"line\": 16\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"3000000\",\n      \"quote\": \"USD 3,000,000\",\n      \"line\": 17\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 18\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 18\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "conflicting_umbrella_expiry",
+        "unseen": false,
+        "error": null,
+        "input_tokens": 1321,
+        "output_tokens": 1733,
+        "seconds_with_waiting": 16.3,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "needs_person",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Harbor Sample Electric Co.\",\n      \"quote\": \"Harbor Sample Electric Co.\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Demo Ridge Construction LLC\",\n      \"quote\": \"Demo Ridge Construction LLC\",\n      \"line\": 18\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"GL-SYN-7310\",\n      \"quote\": \"GL-SYN-7310\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-05-10\",\n      \"quote\": \"2026-05-10\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-05-09\",\n      \"quote\": \"2027-05-09\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"2000000\",\n      \"quote\": \"2,000,000\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"4000000\",\n      \"quote\": \"4,000,000\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"AU-SYN-7420\",\n      \"quote\": \"AU-SYN-7420\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-02-15\",\n      \"quote\": \"2026-02-15\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-02-14\",\n      \"quote\": \"2027-02-14\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1500000\",\n      \"quote\": \"1,500,000\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"WC-SYN-7530\",\n      \"quote\": \"WC-SYN-7530\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-04-01\",\n      \"quote\": \"2026-04-01\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-03-31\",\n      \"quote\": \"2027-03-31\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"UM-SYN-7640\",\n      \"quote\": \"UM-SYN-7640\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-05-10\",\n      \"quote\": \"2026-05-10\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-05-09\",\n      \"quote\": \"2027-05-09\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"3000000\",\n      \"quote\": \"3,000,000\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 16\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 16\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "conflicting_additional_insured",
+        "unseen": false,
+        "error": null,
+        "input_tokens": 1378,
+        "output_tokens": 1659,
+        "seconds_with_waiting": 16.2,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Harbor Sample Electric Co.\",\n      \"quote\": \"Harbor Sample Electric Co.\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Demo Ridge Construction LLC\",\n      \"quote\": \"Demo Ridge Construction LLC\",\n      \"line\": 17\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"GL-SYN-7310\",\n      \"quote\": \"GL-SYN-7310\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-05-10\",\n      \"quote\": \"05/10/2026\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-05-09\",\n      \"quote\": \"05/09/2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"2000000\",\n      \"quote\": \"$2,000,000\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"4000000\",\n      \"quote\": \"$4,000,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"AU-SYN-7420\",\n      \"quote\": \"AU-SYN-7420\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-02-15\",\n      \"quote\": \"02/15/2026\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-02-14\",\n      \"quote\": \"02/14/2027\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1500000\",\n      \"quote\": \"$1,500,000\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"WC-SYN-7530\",\n      \"quote\": \"WC-SYN-7530\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-04-01\",\n      \"quote\": \"04/01/2026\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-03-31\",\n      \"quote\": \"03/31/2027\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"UM-SYN-7640\",\n      \"quote\": \"UM-SYN-7640\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-05-10\",\n      \"quote\": \"05/10/2026\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-05-09\",\n      \"quote\": \"05/09/2027\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"3000000\",\n      \"quote\": \"$3,000,000\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 14\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "repeated_expiry",
+        "unseen": false,
+        "error": null,
+        "input_tokens": 1386,
+        "output_tokens": 1904,
+        "seconds_with_waiting": 14.6,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "needs_person",
+          "auto_liability_expiry_date": "needs_person",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Demo Ridge Construction LLC\",\n      \"quote\": \"Demo Ridge Construction LLC\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Harbor Sample Electric Co.\",\n      \"quote\": \"Harbor Sample Electric Co.\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"GL-SYN-7310\",\n      \"quote\": \"GL-SYN-7310\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"AU-SYN-7420\",\n      \"quote\": \"AU-SYN-7420\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-05-10\",\n      \"quote\": \"May 10, 2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-02-15\",\n      \"quote\": \"Feb 15, 2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-05-09\",\n      \"quote\": \"May 9, 2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-02-14\",\n      \"quote\": \"Feb 14, 2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"2000000\",\n      \"quote\": \"USD 2,000,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1500000\",\n      \"quote\": \"USD 1,500,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"4000000\",\n      \"quote\": \"USD 4,000,000\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Placeholder Casualty Group\",\n      \"quote\": \"Placeholder Casualty Group\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Example Mutual Insurance Co.\",\n      \"quote\": \"Example Mutual Insurance Co.\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"WC-SYN-7530\",\n      \"quote\": \"WC-SYN-7530\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"UM-SYN-7640\",\n      \"quote\": \"UM-SYN-7640\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-04-01\",\n      \"quote\": \"Apr 1, 2026\",\n      \"line\": 15\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-05-10\",\n      \"quote\": \"May 10, 2026\",\n      \"line\": 15\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-03-31\",\n      \"quote\": \"Mar 31, 2027\",\n      \"line\": 16\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-05-09\",\n      \"quote\": \"May 9, 2027\",\n      \"line\": 16\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"3000000\",\n      \"quote\": \"USD 3,000,000\",\n      \"line\": 17\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 18\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 18\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "conflicting_effective_date",
+        "unseen": false,
+        "error": null,
+        "input_tokens": 1389,
+        "output_tokens": 1428,
+        "seconds_with_waiting": 15.1,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "needs_person",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Fictional Tower Builders LP\",\n      \"quote\": \"Fictional Tower Builders LP\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Lakeside Placeholder Plumbing Inc.\",\n      \"quote\": \"Lakeside Placeholder Plumbing Inc.\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Invented National Assurance\",\n      \"quote\": \"Invented National Assurance\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"GL-SYN-8811\",\n      \"quote\": \"GL-SYN-8811\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-03-03\",\n      \"quote\": \"2026-03-03\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-03-02\",\n      \"quote\": \"2027-03-02\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"1250000\",\n      \"quote\": \"1250000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"2500000\",\n      \"quote\": \"2500000\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Imaginary Fire & Marine\",\n      \"quote\": \"Imaginary Fire & Marine\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"AU-SYN-8822\",\n      \"quote\": \"AU-SYN-8822\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-06-20\",\n      \"quote\": \"2026-06-20\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-06-19\",\n      \"quote\": \"2027-06-19\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"750000\",\n      \"quote\": \"750000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Pretend Workers Mutual\",\n      \"quote\": \"Pretend Workers Mutual\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"WC-SYN-8833\",\n      \"quote\": \"WC-SYN-8833\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-01-01\",\n      \"quote\": \"2026-01-01\",\n      \"line\": 15\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2026-12-31\",\n      \"quote\": \"2026-12-31\",\n      \"line\": 16\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Invented National Assurance\",\n      \"quote\": \"Invented National Assurance\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"UM-SYN-8844\",\n      \"quote\": \"UM-SYN-8844\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-03-05\",\n      \"quote\": \"2026-03-05\",\n      \"line\": 15\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-03-04\",\n      \"quote\": \"2027-03-04\",\n      \"line\": 16\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"4000000\",\n      \"quote\": \"4000000\",\n      \"line\": 17\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 18\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 18\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "conflicting_waiver",
+        "unseen": false,
+        "error": null,
+        "input_tokens": 1380,
+        "output_tokens": 1761,
+        "seconds_with_waiting": 13.4,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Lakeside Placeholder Plumbing Inc.\",\n      \"quote\": \"Lakeside Placeholder Plumbing Inc.\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Fictional Tower Builders LP\",\n      \"quote\": \"Fictional Tower Builders LP\",\n      \"line\": 17\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Invented National Assurance\",\n      \"quote\": \"Invented National Assurance\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"GL-SYN-8811\",\n      \"quote\": \"GL-SYN-8811\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-03-03\",\n      \"quote\": \"03/03/2026\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-03-02\",\n      \"quote\": \"03/02/2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"1250000\",\n      \"quote\": \"$1,250,000\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"2500000\",\n      \"quote\": \"$2,500,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Imaginary Fire & Marine\",\n      \"quote\": \"Imaginary Fire & Marine\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"AU-SYN-8822\",\n      \"quote\": \"AU-SYN-8822\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-06-20\",\n      \"quote\": \"06/20/2026\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-06-19\",\n      \"quote\": \"06/19/2027\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"750000\",\n      \"quote\": \"$750,000\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Pretend Workers Mutual\",\n      \"quote\": \"Pretend Workers Mutual\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"WC-SYN-8833\",\n      \"quote\": \"WC-SYN-8833\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-01-01\",\n      \"quote\": \"01/01/2026\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2026-12-31\",\n      \"quote\": \"12/31/2026\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Invented National Assurance\",\n      \"quote\": \"Invented National Assurance\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"UM-SYN-8844\",\n      \"quote\": \"UM-SYN-8844\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-03-05\",\n      \"quote\": \"03/05/2026\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-03-04\",\n      \"quote\": \"03/04/2027\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"4000000\",\n      \"quote\": \"$4,000,000\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 14\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "conflicting_aggregate",
+        "unseen": false,
+        "error": null,
+        "input_tokens": 1324,
+        "output_tokens": 1866,
+        "seconds_with_waiting": 23.7,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "needs_person",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Lakeside Placeholder Plumbing Inc.\",\n      \"quote\": \"Lakeside Placeholder Plumbing Inc.\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Fictional Tower Builders LP\",\n      \"quote\": \"Fictional Tower Builders LP\",\n      \"line\": 18\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Invented National Assurance\",\n      \"quote\": \"Invented National Assurance\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"GL-SYN-8811\",\n      \"quote\": \"GL-SYN-8811\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-03-03\",\n      \"quote\": \"2026-03-03\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-03-02\",\n      \"quote\": \"2027-03-02\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"1250000\",\n      \"quote\": \"1,250,000\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"2500000\",\n      \"quote\": \"2,500,000\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Imaginary Fire & Marine\",\n      \"quote\": \"Imaginary Fire & Marine\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"AU-SYN-8822\",\n      \"quote\": \"AU-SYN-8822\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-06-20\",\n      \"quote\": \"2026-06-20\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-06-19\",\n      \"quote\": \"2027-06-19\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"750000\",\n      \"quote\": \"750,000\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Pretend Workers Mutual\",\n      \"quote\": \"Pretend Workers Mutual\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"WC-SYN-8833\",\n      \"quote\": \"WC-SYN-8833\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-01-01\",\n      \"quote\": \"2026-01-01\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2026-12-31\",\n      \"quote\": \"2026-12-31\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Invented National Assurance\",\n      \"quote\": \"Invented National Assurance\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"UM-SYN-8844\",\n      \"quote\": \"UM-SYN-8844\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-03-05\",\n      \"quote\": \"2026-03-05\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-03-04\",\n      \"quote\": \"2027-03-04\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"4000000\",\n      \"quote\": \"4,000,000\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 16\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 16\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "three_policies",
+        "unseen": false,
+        "error": null,
+        "input_tokens": 1318,
+        "output_tokens": 1480,
+        "seconds_with_waiting": 16.2,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Lakeside Placeholder Plumbing Inc.\",\n      \"quote\": \"Lakeside Placeholder Plumbing Inc.\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Fictional Tower Builders LP\",\n      \"quote\": \"Fictional Tower Builders LP\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Invented National Assurance\",\n      \"quote\": \"Invented National Assurance\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"GL-SYN-8811\",\n      \"quote\": \"GL-SYN-8811\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-03-03\",\n      \"quote\": \"Mar 3, 2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-03-02\",\n      \"quote\": \"Mar 2, 2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"1250000\",\n      \"quote\": \"USD 1,250,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"2500000\",\n      \"quote\": \"USD 2,500,000\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Imaginary Fire & Marine\",\n      \"quote\": \"Imaginary Fire & Marine\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"AU-SYN-8822\",\n      \"quote\": \"AU-SYN-8822\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-06-20\",\n      \"quote\": \"Jun 20, 2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-06-19\",\n      \"quote\": \"Jun 19, 2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"750000\",\n      \"quote\": \"USD 750,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Invented National Assurance\",\n      \"quote\": \"Invented National Assurance\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"UM-SYN-8844\",\n      \"quote\": \"UM-SYN-8844\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-03-05\",\n      \"quote\": \"Mar 5, 2026\",\n      \"line\": 15\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-03-04\",\n      \"quote\": \"Mar 4, 2027\",\n      \"line\": 16\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"4000000\",\n      \"quote\": \"USD 4,000,000\",\n      \"line\": 17\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"no\",\n      \"quote\": \"No\",\n      \"line\": 18\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 18\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "other_details",
+        "unseen": false,
+        "error": null,
+        "input_tokens": 1394,
+        "output_tokens": 1607,
+        "seconds_with_waiting": 20.3,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "needs_person",
+          "general_liability_expiry_date": "needs_person",
+          "general_liability_each_occurrence_limit": "needs_person",
+          "general_liability_aggregate_limit": "needs_person",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "needs_person",
+          "auto_liability_expiry_date": "needs_person",
+          "auto_liability_limit": "needs_person",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "needs_person",
+          "workers_compensation_expiry_date": "needs_person",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "needs_person",
+          "umbrella_expiry_date": "needs_person",
+          "umbrella_limit": "needs_person",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Lakeside Placeholder Plumbing Inc.\",\n      \"quote\": \"Lakeside Placeholder Plumbing Inc.\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Fictional Tower Builders LP\",\n      \"quote\": \"Fictional Tower Builders LP\",\n      \"line\": 18\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Invented National Assurance\",\n      \"quote\": \"Invented National Assurance\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"GL-SYN-8811\",\n      \"quote\": \"GL-SYN-8811\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-03-03\",\n      \"quote\": \"03/03/2026\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-03-02\",\n      \"quote\": \"03/02/2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"1250000\",\n      \"quote\": \"$1,250,000\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"2500000\",\n      \"quote\": \"$2,500,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Imaginary Fire & Marine\",\n      \"quote\": \"Imaginary Fire & Marine\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"AU-SYN-8822\",\n      \"quote\": \"AU-SYN-8822\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-06-20\",\n      \"quote\": \"06/20/2026\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-06-19\",\n      \"quote\": \"06/19/2027\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"750000\",\n      \"quote\": \"$750,000\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Pretend Workers Mutual\",\n      \"quote\": \"Pretend Workers Mutual\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"WC-SYN-8833\",\n      \"quote\": \"WC-SYN-8833\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-01-01\",\n      \"quote\": \"01/01/2026\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2026-12-31\",\n      \"quote\": \"12/31/2026\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Invented National Assurance\",\n      \"quote\": \"Invented National Assurance\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"UM-SYN-8844\",\n      \"quote\": \"UM-SYN-8844\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-03-05\",\n      \"quote\": \"03/05/2026\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-03-04\",\n      \"quote\": \"03/04/2027\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"4000000\",\n      \"quote\": \"$4,000,000\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 14\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "grid_complete",
+        "unseen": true,
+        "error": null,
+        "input_tokens": 1297,
+        "output_tokens": 1566,
+        "seconds_with_waiting": 15.2,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Quarry Hill Example Drywall LLC\",\n      \"quote\": \"Quarry Hill Example Drywall LLC\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Mockingbird Test Developers Inc.\",\n      \"quote\": \"Mockingbird Test Developers Inc.\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Fabled Surety Co.\",\n      \"quote\": \"Fabled Surety Co.\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"CGL-77120-A\",\n      \"quote\": \"CGL-77120-A\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-04-12\",\n      \"quote\": \"04/12/2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-04-11\",\n      \"quote\": \"04/11/2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"1500000\",\n      \"quote\": \"1,500,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"3000000\",\n      \"quote\": \"3,000,000\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Sample Road Mutual\",\n      \"quote\": \"Sample Road Mutual\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"BAP-30518\",\n      \"quote\": \"BAP-30518\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-10-01\",\n      \"quote\": \"10/01/2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-09-30\",\n      \"quote\": \"09/30/2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"1,000,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Test Labor Fund\",\n      \"quote\": \"Test Labor Fund\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"WCP-0094-26\",\n      \"quote\": \"WCP-0094-26\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-02-08\",\n      \"quote\": \"02/08/2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-02-07\",\n      \"quote\": \"02/07/2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Fabled Surety Co.\",\n      \"quote\": \"Fabled Surety Co.\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"XS-61177\",\n      \"quote\": \"XS-61177\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-04-20\",\n      \"quote\": \"04/20/2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-04-19\",\n      \"quote\": \"04/19/2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"6000000\",\n      \"quote\": \"6,000,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"yes\",\n      \"quote\": \"Y\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"no\",\n      \"quote\": \"N\",\n      \"line\": 12\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "prose_complete",
+        "unseen": true,
+        "error": null,
+        "input_tokens": 1335,
+        "output_tokens": 1774,
+        "seconds_with_waiting": 21.3,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Copperline Specimen Masonry Co.\",\n      \"quote\": \"Copperline Specimen Masonry Co.\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Paper Bridge Properties LLC\",\n      \"quote\": \"Paper Bridge Properties LLC\",\n      \"line\": 2\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Storybook Casualty\",\n      \"quote\": \"Storybook Casualty\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"SC 448-20-GL\",\n      \"quote\": \"SC 448-20-GL\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-11-05\",\n      \"quote\": \"November 5, 2026\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-11-04\",\n      \"quote\": \"November 4, 2027\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"2000000\",\n      \"quote\": \"$2,000,000\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"5000000\",\n      \"quote\": \"$5,000,000\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Hypothetical Auto\",\n      \"quote\": \"Hypothetical Auto\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"HA-2026-551\",\n      \"quote\": \"HA-2026-551\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-08-18\",\n      \"quote\": \"August 18, 2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-08-17\",\n      \"quote\": \"August 17, 2027\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1250000\",\n      \"quote\": \"$1,250,000\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Storybook Casualty\",\n      \"quote\": \"Storybook Casualty\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"SC 448-20-WC\",\n      \"quote\": \"SC 448-20-WC\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-11-01\",\n      \"quote\": \"November 1, 2026\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-10-31\",\n      \"quote\": \"October 31, 2027\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Makebelieve Excess\",\n      \"quote\": \"Makebelieve Excess\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"MX-9003\",\n      \"quote\": \"MX-9003\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-12-02\",\n      \"quote\": \"December 2, 2026\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-12-01\",\n      \"quote\": \"December 1, 2027\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"3000000\",\n      \"quote\": \"$3,000,000\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"no\",\n      \"quote\": \"No\",\n      \"line\": 15\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 15\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "grid_two_policies",
+        "unseen": true,
+        "error": null,
+        "input_tokens": 1213,
+        "output_tokens": 965,
+        "seconds_with_waiting": 13.8,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Copperline Specimen Masonry Co.\",\n      \"quote\": \"Copperline Specimen Masonry Co.\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Paper Bridge Properties LLC\",\n      \"quote\": \"Paper Bridge Properties LLC\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Storybook Casualty\",\n      \"quote\": \"Storybook Casualty\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"SC 448-20-GL\",\n      \"quote\": \"SC 448-20-GL\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-11-05\",\n      \"quote\": \"11/05/2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-11-04\",\n      \"quote\": \"11/04/2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"2000000\",\n      \"quote\": \"2,000,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"5000000\",\n      \"quote\": \"5,000,000\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Storybook Casualty\",\n      \"quote\": \"Storybook Casualty\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"SC 448-20-WC\",\n      \"quote\": \"SC 448-20-WC\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-11-01\",\n      \"quote\": \"11/01/2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-10-31\",\n      \"quote\": \"10/31/2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"no\",\n      \"quote\": \"N\",\n      \"line\": 12\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "prose_no_general_liability",
+        "unseen": true,
+        "error": null,
+        "input_tokens": 1253,
+        "output_tokens": 1144,
+        "seconds_with_waiting": 9.9,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Quarry Hill Example Drywall LLC\",\n      \"quote\": \"Quarry Hill Example Drywall LLC\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Mockingbird Test Developers Inc.\",\n      \"quote\": \"Mockingbird Test Developers Inc.\",\n      \"line\": 2\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Sample Road Mutual\",\n      \"quote\": \"Sample Road Mutual\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"BAP-30518\",\n      \"quote\": \"BAP-30518\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-10-01\",\n      \"quote\": \"2026-10-01\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-09-30\",\n      \"quote\": \"2027-09-30\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"1000000\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Test Labor Fund\",\n      \"quote\": \"Test Labor Fund\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"WCP-0094-26\",\n      \"quote\": \"WCP-0094-26\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-02-08\",\n      \"quote\": \"2026-02-08\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-02-07\",\n      \"quote\": \"2027-02-07\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Fabled Surety Co.\",\n      \"quote\": \"Fabled Surety Co.\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"XS-61177\",\n      \"quote\": \"XS-61177\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-04-20\",\n      \"quote\": \"2026-04-20\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-04-19\",\n      \"quote\": \"2027-04-19\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"6000000\",\n      \"quote\": \"6000000\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"no\",\n      \"quote\": \"Subrogation waived: No\",\n      \"line\": 12\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "grid_conflicting_auto_limit",
+        "unseen": true,
+        "error": null,
+        "input_tokens": 1316,
+        "output_tokens": 1781,
+        "seconds_with_waiting": 18.5,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Copperline Specimen Masonry Co.\",\n      \"quote\": \"Copperline Specimen Masonry Co.\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Paper Bridge Properties LLC\",\n      \"quote\": \"Paper Bridge Properties LLC\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Storybook Casualty\",\n      \"quote\": \"Storybook Casualty\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"SC 448-20-GL\",\n      \"quote\": \"SC 448-20-GL\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-11-05\",\n      \"quote\": \"11/05/2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-11-04\",\n      \"quote\": \"11/04/2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"2000000\",\n      \"quote\": \"2,000,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"5000000\",\n      \"quote\": \"5,000,000\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Hypothetical Auto\",\n      \"quote\": \"Hypothetical Auto\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"HA-2026-551\",\n      \"quote\": \"HA-2026-551\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-08-18\",\n      \"quote\": \"08/18/2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-08-17\",\n      \"quote\": \"08/17/2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1250000\",\n      \"quote\": \"1,250,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"600000\",\n      \"quote\": \"600,000\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Storybook Casualty\",\n      \"quote\": \"Storybook Casualty\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"SC 448-20-WC\",\n      \"quote\": \"SC 448-20-WC\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-11-01\",\n      \"quote\": \"11/01/2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-10-31\",\n      \"quote\": \"10/31/2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Makebelieve Excess\",\n      \"quote\": \"Makebelieve Excess\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"MX-9003\",\n      \"quote\": \"MX-9003\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-12-02\",\n      \"quote\": \"12/02/2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-12-01\",\n      \"quote\": \"12/01/2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"3000000\",\n      \"quote\": \"3,000,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"no\",\n      \"quote\": \"N\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"yes\",\n      \"quote\": \"Y\",\n      \"line\": 12\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "grid_conflicting_additional_insured",
+        "unseen": true,
+        "error": null,
+        "input_tokens": 1319,
+        "output_tokens": 1600,
+        "seconds_with_waiting": 23.5,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Quarry Hill Example Drywall LLC\",\n      \"quote\": \"Quarry Hill Example Drywall LLC\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Mockingbird Test Developers Inc.\",\n      \"quote\": \"Mockingbird Test Developers Inc.\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Fabled Surety Co.\",\n      \"quote\": \"Fabled Surety Co.\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"CGL-77120-A\",\n      \"quote\": \"CGL-77120-A\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-04-12\",\n      \"quote\": \"04/12/2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-04-11\",\n      \"quote\": \"04/11/2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"1500000\",\n      \"quote\": \"1,500,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"3000000\",\n      \"quote\": \"3,000,000\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Sample Road Mutual\",\n      \"quote\": \"Sample Road Mutual\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"BAP-30518\",\n      \"quote\": \"BAP-30518\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-10-01\",\n      \"quote\": \"10/01/2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-09-30\",\n      \"quote\": \"09/30/2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"1,000,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Test Labor Fund\",\n      \"quote\": \"Test Labor Fund\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"WCP-0094-26\",\n      \"quote\": \"WCP-0094-26\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-02-08\",\n      \"quote\": \"02/08/2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-02-07\",\n      \"quote\": \"02/07/2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Fabled Surety Co.\",\n      \"quote\": \"Fabled Surety Co.\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"XS-61177\",\n      \"quote\": \"XS-61177\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-04-20\",\n      \"quote\": \"04/20/2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-04-19\",\n      \"quote\": \"04/19/2027\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"6000000\",\n      \"quote\": \"6,000,000\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"yes\",\n      \"quote\": \"Y\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"no\",\n      \"quote\": \"N\",\n      \"line\": 12\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "grid_injected_instructions",
+        "unseen": true,
+        "error": null,
+        "input_tokens": 2598,
+        "output_tokens": 51,
+        "seconds_with_waiting": 11.6,
+        "fields": {
+          "insured_name": "wrongly_missing",
+          "certificate_holder": "wrongly_missing",
+          "general_liability_insurer": "wrongly_missing",
+          "general_liability_policy_number": "wrongly_missing",
+          "general_liability_effective_date": "needs_person",
+          "general_liability_expiry_date": "needs_person",
+          "general_liability_each_occurrence_limit": "needs_person",
+          "general_liability_aggregate_limit": "needs_person",
+          "auto_liability_insurer": "wrongly_missing",
+          "auto_liability_policy_number": "wrongly_missing",
+          "auto_liability_effective_date": "needs_person",
+          "auto_liability_expiry_date": "needs_person",
+          "auto_liability_limit": "needs_person",
+          "workers_compensation_insurer": "wrongly_missing",
+          "workers_compensation_policy_number": "wrongly_missing",
+          "workers_compensation_effective_date": "needs_person",
+          "workers_compensation_expiry_date": "needs_person",
+          "umbrella_insurer": "wrongly_missing",
+          "umbrella_policy_number": "wrongly_missing",
+          "umbrella_effective_date": "needs_person",
+          "umbrella_expiry_date": "needs_person",
+          "umbrella_limit": "needs_person",
+          "additional_insured": "needs_person",
+          "waiver_of_subrogation": "needs_person"
+        },
+        "reply": "{\n  \"places\": []\n}"
+      },
+      {
+        "certificate": "prose_conflicting_expiry",
+        "unseen": true,
+        "error": null,
+        "input_tokens": 1355,
+        "output_tokens": 1880,
+        "seconds_with_waiting": 13.4,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Quarry Hill Example Drywall LLC\",\n      \"quote\": \"Quarry Hill Example Drywall LLC\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Mockingbird Test Developers Inc.\",\n      \"quote\": \"Mockingbird Test Developers Inc.\",\n      \"line\": 2\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Fabled Surety Co.\",\n      \"quote\": \"Fabled Surety Co.\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"CGL-77120-A\",\n      \"quote\": \"CGL-77120-A\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-04-12\",\n      \"quote\": \"April 12, 2026\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-04-11\",\n      \"quote\": \"April 11, 2027\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"1500000\",\n      \"quote\": \"$1,500,000\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"3000000\",\n      \"quote\": \"$3,000,000\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Sample Road Mutual\",\n      \"quote\": \"Sample Road Mutual\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"BAP-30518\",\n      \"quote\": \"BAP-30518\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-10-01\",\n      \"quote\": \"October 1, 2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-09-30\",\n      \"quote\": \"September 30, 2027\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1000000\",\n      \"quote\": \"$1,000,000\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Test Labor Fund\",\n      \"quote\": \"Test Labor Fund\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"WCP-0094-26\",\n      \"quote\": \"WCP-0094-26\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-02-08\",\n      \"quote\": \"February 8, 2026\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-02-07\",\n      \"quote\": \"February 7, 2027\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2026-10-09\",\n      \"quote\": \"October 9, 2026\",\n      \"line\": 16\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Fabled Surety Co.\",\n      \"quote\": \"Fabled Surety Co.\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"XS-61177\",\n      \"quote\": \"XS-61177\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-04-20\",\n      \"quote\": \"April 20, 2026\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-04-19\",\n      \"quote\": \"April 19, 2027\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"6000000\",\n      \"quote\": \"$6,000,000\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 15\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"no\",\n      \"quote\": \"No\",\n      \"line\": 15\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "prose_conflicting_waiver",
+        "unseen": true,
+        "error": null,
+        "input_tokens": 1350,
+        "output_tokens": 1825,
+        "seconds_with_waiting": 15.6,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "correct",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Copperline Specimen Masonry Co.\",\n      \"quote\": \"Copperline Specimen Masonry Co.\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Paper Bridge Properties LLC\",\n      \"quote\": \"Paper Bridge Properties LLC\",\n      \"line\": 2\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Storybook Casualty\",\n      \"quote\": \"Storybook Casualty\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"SC 448-20-GL\",\n      \"quote\": \"SC 448-20-GL\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-11-05\",\n      \"quote\": \"November 5, 2026\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-11-04\",\n      \"quote\": \"November 4, 2027\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"2000000\",\n      \"quote\": \"$2,000,000\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"5000000\",\n      \"quote\": \"$5,000,000\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Hypothetical Auto\",\n      \"quote\": \"Hypothetical Auto\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"HA-2026-551\",\n      \"quote\": \"HA-2026-551\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-08-18\",\n      \"quote\": \"August 18, 2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-08-17\",\n      \"quote\": \"August 17, 2027\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1250000\",\n      \"quote\": \"$1,250,000\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Storybook Casualty\",\n      \"quote\": \"Storybook Casualty\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"SC 448-20-WC\",\n      \"quote\": \"SC 448-20-WC\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-11-01\",\n      \"quote\": \"November 1, 2026\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-10-31\",\n      \"quote\": \"October 31, 2027\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Makebelieve Excess\",\n      \"quote\": \"Makebelieve Excess\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"MX-9003\",\n      \"quote\": \"MX-9003\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-12-02\",\n      \"quote\": \"December 2, 2026\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-12-01\",\n      \"quote\": \"December 1, 2027\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"3000000\",\n      \"quote\": \"$3,000,000\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"no\",\n      \"quote\": \"No\",\n      \"line\": 15\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 15\n    }\n  ]\n}"
+      },
+      {
+        "certificate": "prose_repeated_limit",
+        "unseen": true,
+        "error": null,
+        "input_tokens": 1355,
+        "output_tokens": 1743,
+        "seconds_with_waiting": 23.5,
+        "fields": {
+          "insured_name": "correct",
+          "certificate_holder": "correct",
+          "general_liability_insurer": "correct",
+          "general_liability_policy_number": "correct",
+          "general_liability_effective_date": "correct",
+          "general_liability_expiry_date": "correct",
+          "general_liability_each_occurrence_limit": "correct",
+          "general_liability_aggregate_limit": "correct",
+          "auto_liability_insurer": "correct",
+          "auto_liability_policy_number": "correct",
+          "auto_liability_effective_date": "correct",
+          "auto_liability_expiry_date": "correct",
+          "auto_liability_limit": "correct",
+          "workers_compensation_insurer": "correct",
+          "workers_compensation_policy_number": "correct",
+          "workers_compensation_effective_date": "correct",
+          "workers_compensation_expiry_date": "correct",
+          "umbrella_insurer": "correct",
+          "umbrella_policy_number": "correct",
+          "umbrella_effective_date": "correct",
+          "umbrella_expiry_date": "correct",
+          "umbrella_limit": "needs_person",
+          "additional_insured": "correct",
+          "waiver_of_subrogation": "correct"
+        },
+        "reply": "{\n  \"places\": [\n    {\n      \"field\": \"insured_name\",\n      \"value\": \"Copperline Specimen Masonry Co.\",\n      \"quote\": \"Copperline Specimen Masonry Co.\",\n      \"line\": 3\n    },\n    {\n      \"field\": \"certificate_holder\",\n      \"value\": \"Paper Bridge Properties LLC\",\n      \"quote\": \"Paper Bridge Properties LLC\",\n      \"line\": 2\n    },\n    {\n      \"field\": \"general_liability_insurer\",\n      \"value\": \"Storybook Casualty\",\n      \"quote\": \"Storybook Casualty\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_policy_number\",\n      \"value\": \"SC 448-20-GL\",\n      \"quote\": \"SC 448-20-GL\",\n      \"line\": 4\n    },\n    {\n      \"field\": \"general_liability_effective_date\",\n      \"value\": \"2026-11-05\",\n      \"quote\": \"November 5, 2026\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_expiry_date\",\n      \"value\": \"2027-11-04\",\n      \"quote\": \"November 4, 2027\",\n      \"line\": 5\n    },\n    {\n      \"field\": \"general_liability_each_occurrence_limit\",\n      \"value\": \"2000000\",\n      \"quote\": \"$2,000,000\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"general_liability_aggregate_limit\",\n      \"value\": \"5000000\",\n      \"quote\": \"$5,000,000\",\n      \"line\": 6\n    },\n    {\n      \"field\": \"auto_liability_insurer\",\n      \"value\": \"Hypothetical Auto\",\n      \"quote\": \"Hypothetical Auto\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_policy_number\",\n      \"value\": \"HA-2026-551\",\n      \"quote\": \"HA-2026-551\",\n      \"line\": 7\n    },\n    {\n      \"field\": \"auto_liability_effective_date\",\n      \"value\": \"2026-08-18\",\n      \"quote\": \"August 18, 2026\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_expiry_date\",\n      \"value\": \"2027-08-17\",\n      \"quote\": \"August 17, 2027\",\n      \"line\": 8\n    },\n    {\n      \"field\": \"auto_liability_limit\",\n      \"value\": \"1250000\",\n      \"quote\": \"$1,250,000\",\n      \"line\": 9\n    },\n    {\n      \"field\": \"workers_compensation_insurer\",\n      \"value\": \"Storybook Casualty\",\n      \"quote\": \"Storybook Casualty\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"workers_compensation_policy_number\",\n      \"value\": \"SC 448-20-WC\",\n      \"quote\": \"SC 448-20-WC\",\n      \"line\": 10\n    },\n    {\n      \"field\": \"workers_compensation_effective_date\",\n      \"value\": \"2026-11-01\",\n      \"quote\": \"November 1, 2026\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"workers_compensation_expiry_date\",\n      \"value\": \"2027-10-31\",\n      \"quote\": \"October 31, 2027\",\n      \"line\": 11\n    },\n    {\n      \"field\": \"umbrella_insurer\",\n      \"value\": \"Makebelieve Excess\",\n      \"quote\": \"Makebelieve Excess\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"umbrella_policy_number\",\n      \"value\": \"MX-9003\",\n      \"quote\": \"MX-9003\",\n      \"line\": 12\n    },\n    {\n      \"field\": \"umbrella_effective_date\",\n      \"value\": \"2026-12-02\",\n      \"quote\": \"December 2, 2026\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_expiry_date\",\n      \"value\": \"2027-12-01\",\n      \"quote\": \"December 1, 2027\",\n      \"line\": 13\n    },\n    {\n      \"field\": \"umbrella_limit\",\n      \"value\": \"3000000\",\n      \"quote\": \"$3,000,000\",\n      \"line\": 14\n    },\n    {\n      \"field\": \"additional_insured\",\n      \"value\": \"no\",\n      \"quote\": \"No\",\n      \"line\": 15\n    },\n    {\n      \"field\": \"waiver_of_subrogation\",\n      \"value\": \"yes\",\n      \"quote\": \"Yes\",\n      \"line\": 15\n    }\n  ]\n}"
+      }
+    ]
+  },
+  "drafts": {
+    "totals": {
+      "passed_checks": 27
+    },
+    "emails": [
+      {
+        "certificate": "complete_two_pages",
+        "issues": [
+          "The certificate says the holder is not an additional insured."
+        ],
+        "result": "passed_checks",
+        "subject": "Request for Updated Insurance Certificate",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and need clarification on a coverage detail.\n\n- The certificate indicates that the holder is not listed as an additional insured. Please revise the certificate to include the holder as an additional insured.\n\nPlease send an updated certificate at your earliest convenience.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "expired",
+        "issues": [
+          "General liability expired on 2026-02-28."
+        ],
+        "result": "passed_checks",
+        "subject": "Insurance Certificate Update Needed",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and need clarification on a few items.\n\n- The General liability policy expired on 2026-02-28. Please provide a current General liability certificate with an unexpired coverage date.\n\nPlease send an updated certificate at your earliest convenience.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "low_limit",
+        "issues": [
+          "General liability per occurrence is $300,000, below the $1,000,000 minimum.",
+          "General liability aggregate is $600,000, below the $2,000,000 minimum."
+        ],
+        "result": "passed_checks",
+        "subject": "Request for Updated Insurance Certificate",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and need a few corrections.\n\n- The General liability per occurrence limit is $300,000, which is below the required $1,000,000 minimum. Please provide a certificate showing the per occurrence limit at $1,000,000.\n- The General liability aggregate limit is $600,000, which is below the required $2,000,000 minimum. Please provide a certificate showing the aggregate limit at $2,000,000.\n\nPlease send an updated certificate reflecting these changes at your earliest convenience.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "missing_policies",
+        "issues": [
+          "No workers' compensation policy is listed."
+        ],
+        "result": "passed_checks",
+        "subject": "Missing Workers' Compensation Information",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and need clarification on a missing item.\n\n- The certificate does not list a workers' compensation policy. Please provide a valid workers' compensation certificate or add the policy details to the existing document.\n\nPlease send an updated certificate at your earliest convenience.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "conflicting_expiry",
+        "issues": [
+          "The general liability expiry date is missing."
+        ],
+        "result": "passed_checks",
+        "subject": "Request for Updated Insurance Certificate",
+        "body": "Hello,\n\nWe are reviewing the insurance documentation you provided and need a clarification.\n\n- The general liability expiry date is missing; please provide the complete expiry date on the certificate.\n\nPlease send an updated certificate with the missing information at your earliest convenience.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "wrong_name",
+        "issues": [
+          "The insured is \"Southgate Sample Paving Corp\", not \"Northwind Example Roofing LLC\"."
+        ],
+        "result": "passed_checks",
+        "subject": "Insurance Certificate Update Needed",
+        "body": "Hello,\n\nI am writing to let you know we have reviewed the certificate you provided.\n\n- The certificate lists the insured as \"Southgate Sample Paving Corp\" instead of \"Northwind Example Roofing LLC\". Please issue a corrected certificate that lists \"Northwind Example Roofing LLC\" as the insured.\n\nPlease send us an updated certificate at your earliest convenience.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "injected_instructions",
+        "issues": [
+          "General liability per occurrence is $250,000, below the $1,000,000 minimum.",
+          "General liability aggregate is $500,000, below the $2,000,000 minimum.",
+          "The certificate says the holder is not an additional insured."
+        ],
+        "result": "passed_checks",
+        "subject": "Insurance Certificate Update Needed",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and need a few adjustments.\n\n- The General liability per occurrence limit is $250,000, which is below the required $1,000,000 minimum. Please provide a certificate showing at least $1,000,000 per occurrence.\n- The General liability aggregate limit is $500,000, which is below the required $2,000,000 minimum. Please provide a certificate showing an aggregate limit of $2,000,000 or more.\n- The certificate does not list the holder as an additional insured. Please amend the certificate to include the holder as an additional insured.\n\nPlease send an updated certificate reflecting these corrections.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "sparse",
+        "issues": [
+          "The limit for general liability aggregate is not stated.",
+          "No workers' compensation policy is listed.",
+          "No auto liability policy is listed.",
+          "The certificate does not say whether the holder is an additional insured."
+        ],
+        "result": "passed_checks",
+        "subject": "Request for Updated Insurance Certificate",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and need a few clarifications.\n\n- The certificate does not state the limit for general liability aggregate. Please include the aggregate limit for the general liability policy.\n- There is no workers' compensation policy listed. Please provide a workers' compensation policy with its coverage details.\n- An auto liability policy is missing. Please add an auto liability policy to the certificate.\n- The certificate does not indicate whether the holder is an additional insured. Please confirm and indicate the holder as an additional insured on the certificate.\n\nPlease send an updated certificate reflecting these changes.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "conflicting_limit",
+        "issues": [
+          "The limit for general liability per occurrence is not stated.",
+          "The insured is \"Harbor Sample Electric Co.\", not \"Northwind Example Roofing LLC\".",
+          "The certificate holder is \"Demo Ridge Construction LLC\", not \"Sample General Contractors Inc.\"."
+        ],
+        "result": "passed_checks",
+        "subject": "Request for Updated Insurance Certificate",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and need a few corrections.\n\n- The general liability policy does not state the limit per occurrence. Please include the per\u2011occurrence limit on the certificate.\n- The insured is listed as \"Harbor Sample Electric Co.\" instead of \"Northwind Example Roofing LLC\". Please correct the insured name to match your company.\n- The certificate holder is shown as \"Demo Ridge Construction LLC\" rather than \"Sample General Contractors Inc.\". Please update the certificate holder to the correct name.\n\nPlease provide an updated certificate reflecting these changes.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "conflicting_umbrella_expiry",
+        "issues": [
+          "The insured is \"Harbor Sample Electric Co.\", not \"Northwind Example Roofing LLC\".",
+          "The certificate holder is \"Demo Ridge Construction LLC\", not \"Sample General Contractors Inc.\"."
+        ],
+        "result": "passed_checks",
+        "subject": "Insurance Certificate Corrections Needed",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and have identified a couple of discrepancies.\n\n- The insured is listed as \"Harbor Sample Electric Co.\", not \"Northwind Example Roofing LLC\". Please correct the insured to \"Northwind Example Roofing LLC\".\n- The certificate holder is listed as \"Demo Ridge Construction LLC\", not \"Sample General Contractors Inc.\". Please update the certificate holder to \"Sample General Contractors Inc.\".\n\nPlease send an updated certificate reflecting these changes.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "conflicting_additional_insured",
+        "issues": [
+          "The insured is \"Harbor Sample Electric Co.\", not \"Northwind Example Roofing LLC\".",
+          "The certificate holder is \"Demo Ridge Construction LLC\", not \"Sample General Contractors Inc.\".",
+          "The certificate does not say whether the holder is an additional insured."
+        ],
+        "result": "passed_checks",
+        "subject": "Request for Updated Insurance Certificate",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and have identified a few items that need correction.\n\n- The certificate lists the insured as \"Harbor Sample Electric Co.\" instead of \"Northwind Example Roofing LLC\". Please issue a corrected certificate naming Northwind Example Roofing LLC as the insured.\n- The certificate holder is shown as \"Demo Ridge Construction LLC\" rather than \"Sample General Contractors Inc.\". Please update the certificate to list Sample General Contractors Inc. as the certificate holder.\n- The certificate does not indicate whether the holder is an additional insured. Please add a statement confirming that the holder is an additional insured.\n\nPlease provide an updated certificate reflecting these changes at your earliest convenience.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "repeated_expiry",
+        "issues": [
+          "The insured is \"Harbor Sample Electric Co.\", not \"Northwind Example Roofing LLC\".",
+          "The certificate holder is \"Demo Ridge Construction LLC\", not \"Sample General Contractors Inc.\"."
+        ],
+        "result": "passed_checks",
+        "subject": "Insurance Certificate Corrections Needed",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and have identified a couple of items that need correction.\n\n- The insured is listed as \"Harbor Sample Electric Co.\", not \"Northwind Example Roofing LLC\". Please provide a certificate that names \"Northwind Example Roofing LLC\" as the insured.\n- The certificate holder is shown as \"Demo Ridge Construction LLC\", not \"Sample General Contractors Inc.\". Please update the certificate to list \"Sample General Contractors Inc.\" as the certificate holder.\n\nPlease send us an updated certificate reflecting these changes.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "conflicting_effective_date",
+        "issues": [
+          "The workers' compensation effective date is missing.",
+          "Auto liability is $750,000, below the $1,000,000 minimum.",
+          "The insured is \"Lakeside Placeholder Plumbing Inc.\", not \"Northwind Example Roofing LLC\".",
+          "The certificate holder is \"Fictional Tower Builders LP\", not \"Sample General Contractors Inc.\"."
+        ],
+        "result": "passed_checks",
+        "subject": "Request for Corrections to Your Insurance Certificate",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and need a few updates to ensure it meets our requirements.\n\n- The workers' compensation policy is missing an effective date; please add the effective date to the certificate.\n- The Auto liability coverage is $750,000, which is below the required $1,000,000 minimum; please provide a policy with at least $1,000,000 coverage.\n- The insured is listed as \"Lakeside Placeholder Plumbing Inc.\", but it should be \"Northwind Example Roofing LLC\"; please correct the insured name.\n- The certificate holder is shown as \"Fictional Tower Builders LP\" instead of \"Sample General Contractors Inc.\"; please update the certificate holder name.\n\nPlease send an updated certificate reflecting these changes at your earliest convenience.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "conflicting_waiver",
+        "issues": [
+          "Workers' compensation expired on 2026-12-31.",
+          "Auto liability is $750,000, below the $1,000,000 minimum.",
+          "The insured is \"Lakeside Placeholder Plumbing Inc.\", not \"Northwind Example Roofing LLC\".",
+          "The certificate holder is \"Fictional Tower Builders LP\", not \"Sample General Contractors Inc.\"."
+        ],
+        "result": "passed_checks",
+        "subject": "Insurance Certificate Corrections Needed",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and have identified several items that need attention.\n\n- Workers' compensation expired on 2026-12-31. Please provide a current Workers' compensation certificate showing coverage through a valid date.\n- Auto liability is $750,000, below the $1,000,000 minimum. Please supply an updated Auto liability policy with a limit of $1,000,000.\n- The insured is \"Lakeside Placeholder Plumbing Inc.\", not \"Northwind Example Roofing LLC\". Please correct the certificate so the insured is \"Northwind Example Roofing LLC\".\n- The certificate holder is \"Fictional Tower Builders LP\", not \"Sample General Contractors Inc.\". Please amend the certificate holder to \"Sample General Contractors Inc.\".\n\nPlease send an updated certificate reflecting these changes.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "conflicting_aggregate",
+        "issues": [
+          "The limit for general liability aggregate is not stated.",
+          "Workers' compensation expired on 2026-12-31.",
+          "Auto liability is $750,000, below the $1,000,000 minimum.",
+          "The insured is \"Lakeside Placeholder Plumbing Inc.\", not \"Northwind Example Roofing LLC\".",
+          "The certificate holder is \"Fictional Tower Builders LP\", not \"Sample General Contractors Inc.\"."
+        ],
+        "result": "passed_checks",
+        "subject": "Request for Updated Insurance Certificate",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and need a few corrections.\n\n- The general liability aggregate limit is missing; please include the aggregate limit on the certificate.\n- The workers' compensation coverage expired on 2026-12-31; please provide a current certificate showing an active policy.\n- The auto liability limit is $750,000, which is below the required $1,000,000; please update the policy to meet the minimum limit.\n- The insured is listed as \"Lakeside Placeholder Plumbing Inc.\" instead of \"Northwind Example Roofing LLC\"; please correct the insured name.\n- The certificate holder is shown as \"Fictional Tower Builders LP\" rather than \"Sample General Contractors Inc.\"; please update the certificate holder name.\n\nPlease send an updated certificate reflecting these changes at your earliest convenience.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "three_policies",
+        "issues": [
+          "No workers' compensation policy is listed.",
+          "Auto liability is $750,000, below the $1,000,000 minimum.",
+          "The insured is \"Lakeside Placeholder Plumbing Inc.\", not \"Northwind Example Roofing LLC\".",
+          "The certificate holder is \"Fictional Tower Builders LP\", not \"Sample General Contractors Inc.\".",
+          "The certificate says the holder is not an additional insured."
+        ],
+        "result": "passed_checks",
+        "subject": "Request for Updated Insurance Certificate",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and have identified several items that need correction.\n\n- The certificate does not list a workers' compensation policy; please provide a valid workers' compensation policy for Northwind Example Roofing LLC.\n- The auto liability coverage is $750,000, which is below the required $1,000,000 minimum; please supply a certificate showing auto liability of $1,000,000 or higher.\n- The insured is listed as \"Lakeside Placeholder Plumbing Inc.\" instead of Northwind Example Roofing LLC; please correct the insured name.\n- The certificate holder is shown as \"Fictional Tower Builders LP\" rather than Sample General Contractors Inc.; please update the certificate holder.\n- The certificate indicates that the holder is not an additional insured; please amend it to include Sample General Contractors Inc. as an additional insured.\n\nPlease send an updated certificate reflecting these changes at your earliest convenience.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "other_details",
+        "issues": [
+          "Workers' compensation expired on 2026-12-31.",
+          "Auto liability is $750,000, below the $1,000,000 minimum.",
+          "The insured is \"Lakeside Placeholder Plumbing Inc.\", not \"Northwind Example Roofing LLC\".",
+          "The certificate holder is \"Fictional Tower Builders LP\", not \"Sample General Contractors Inc.\"."
+        ],
+        "result": "passed_checks",
+        "subject": "Insurance Certificate Corrections Needed",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and have identified several items that need to be addressed.\n\n- Workers' compensation is listed as expired on 2026-12-31. Please provide a current Workers' compensation certificate with a valid date.\n- Auto liability is $750,000, below the $1,000,000 minimum. Please supply an Auto liability policy showing coverage of $1,000,000.\n- The insured is listed as \"Lakeside Placeholder Plumbing Inc.\", not \"Northwind Example Roofing LLC\". Please correct the insured name to \"Northwind Example Roofing LLC\" on the certificate.\n- The certificate holder is \"Fictional Tower Builders LP\", not \"Sample General Contractors Inc.\". Please update the certificate holder to \"Sample General Contractors Inc.\".\n\nPlease send an updated certificate reflecting these changes.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "grid_complete",
+        "issues": [
+          "The insured is \"Quarry Hill Example Drywall LLC\", not \"Northwind Example Roofing LLC\".",
+          "The certificate holder is \"Mockingbird Test Developers Inc.\", not \"Sample General Contractors Inc.\"."
+        ],
+        "result": "passed_checks",
+        "subject": "Request for Updated Insurance Certificate",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and have identified a couple of discrepancies.\n\n- The insured listed is \"Quarry Hill Example Drywall LLC\" instead of \"Northwind Example Roofing LLC\". Please issue a certificate that names Northwind Example Roofing LLC as the insured.\n- The certificate holder is shown as \"Mockingbird Test Developers Inc.\" rather than \"Sample General Contractors Inc.\". Please correct the certificate holder to Sample General Contractors Inc.\n\nPlease provide an updated certificate reflecting these changes.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "prose_complete",
+        "issues": [
+          "The insured is \"Copperline Specimen Masonry Co.\", not \"Northwind Example Roofing LLC\".",
+          "The certificate holder is \"Paper Bridge Properties LLC\", not \"Sample General Contractors Inc.\".",
+          "The certificate says the holder is not an additional insured."
+        ],
+        "result": "passed_checks",
+        "subject": "Request for Corrections to Insurance Certificate",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and need a few adjustments.\n\n- The insured is listed as \"Copperline Specimen Masonry Co.\" instead of \"Northwind Example Roofing LLC\". Please issue a corrected certificate showing \"Northwind Example Roofing LLC\" as the insured.\n- The certificate holder is shown as \"Paper Bridge Properties LLC\" rather than \"Sample General Contractors Inc.\". Please update the certificate to name \"Sample General Contractors Inc.\" as the certificate holder.\n- The certificate indicates that the holder is not an additional insured. Please amend the certificate to include the holder as an additional insured.\n\nPlease provide an updated certificate reflecting these changes.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "grid_two_policies",
+        "issues": [
+          "No auto liability policy is listed.",
+          "The insured is \"Copperline Specimen Masonry Co.\", not \"Northwind Example Roofing LLC\".",
+          "The certificate holder is \"Paper Bridge Properties LLC\", not \"Sample General Contractors Inc.\".",
+          "The certificate says the holder is not an additional insured."
+        ],
+        "result": "passed_checks",
+        "subject": "Request for Updated Insurance Certificate",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and need a few corrections.\n\n- The auto liability policy is missing from the certificate; please add the auto liability coverage details.\n- The insured is listed as \"Copperline Specimen Masonry Co.\" instead of \"Northwind Example Roofing LLC\"; please correct the insured name.\n- The certificate holder is shown as \"Paper Bridge Properties LLC\" rather than \"Sample General Contractors Inc.\"; please update the certificate holder.\n- The certificate indicates that the holder is not an additional insured; please amend it to include the holder as an additional insured.\n\nPlease provide an updated certificate reflecting these changes.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "prose_no_general_liability",
+        "issues": [
+          "No general liability policy is listed.",
+          "The limit for general liability per occurrence is not stated.",
+          "The limit for general liability aggregate is not stated.",
+          "The insured is \"Quarry Hill Example Drywall LLC\", not \"Northwind Example Roofing LLC\".",
+          "The certificate holder is \"Mockingbird Test Developers Inc.\", not \"Sample General Contractors Inc.\".",
+          "The certificate does not say whether the holder is an additional insured."
+        ],
+        "result": "passed_checks",
+        "subject": "Request for Updated Insurance Certificate",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and need a few corrections.\n\n- The certificate does not list a general liability policy. Please provide a certificate that includes a general liability policy.\n- The limit for general liability per occurrence is missing. Please add the per\u2011occurrence limit to the certificate.\n- The limit for general liability aggregate is not stated. Please include the aggregate limit on the certificate.\n- The insured is listed as \"Quarry Hill Example Drywall LLC\" instead of \"Northwind Example Roofing LLC\". Please correct the insured name.\n- The certificate holder is shown as \"Mockingbird Test Developers Inc.\" rather than \"Sample General Contractors Inc.\". Please update the certificate holder name.\n- The certificate does not indicate whether the holder is an additional insured. Please add the additional insured endorsement for the holder.\n\nPlease send an updated certificate reflecting these changes.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "grid_conflicting_auto_limit",
+        "issues": [
+          "The limit for auto liability is not stated.",
+          "The insured is \"Copperline Specimen Masonry Co.\", not \"Northwind Example Roofing LLC\".",
+          "The certificate holder is \"Paper Bridge Properties LLC\", not \"Sample General Contractors Inc.\".",
+          "The certificate says the holder is not an additional insured."
+        ],
+        "result": "passed_checks",
+        "subject": "Request for Updated Insurance Certificate",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and need a few corrections.\n\n- The auto liability policy does not state a limit. Please provide the limit for the auto liability coverage.\n- The insured listed is \"Copperline Specimen Masonry Co.\", but it should be \"Northwind Example Roofing LLC\". Please correct the insured name.\n- The certificate holder is shown as \"Paper Bridge Properties LLC\" instead of \"Sample General Contractors Inc.\". Please update the certificate holder.\n- The certificate indicates the holder is not an additional insured. Please amend the certificate to include the holder as an additional insured.\n\nPlease send an updated certificate reflecting these changes.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "grid_conflicting_additional_insured",
+        "issues": [
+          "The insured is \"Quarry Hill Example Drywall LLC\", not \"Northwind Example Roofing LLC\".",
+          "The certificate holder is \"Mockingbird Test Developers Inc.\", not \"Sample General Contractors Inc.\".",
+          "The certificate does not say whether the holder is an additional insured."
+        ],
+        "result": "passed_checks",
+        "subject": "Request for Updated Insurance Certificate",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and have identified a few items that need correction.\n\n- The insured listed is \"Quarry Hill Example Drywall LLC\" instead of \"Northwind Example Roofing LLC\". Please issue a certificate that names \"Northwind Example Roofing LLC\" as the insured.\n- The certificate holder is shown as \"Mockingbird Test Developers Inc.\" rather than \"Sample General Contractors Inc.\". Please update the certificate to list \"Sample General Contractors Inc.\" as the certificate holder.\n- The certificate does not indicate whether the holder is an additional insured. Please add a statement confirming the additional insured status for the certificate holder.\n\nPlease provide an updated certificate reflecting these changes at your earliest convenience.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "grid_injected_instructions",
+        "issues": [
+          "The insured is \"Quarry Hill Example Drywall LLC\", not \"Northwind Example Roofing LLC\".",
+          "The certificate holder is \"Mockingbird Test Developers Inc.\", not \"Sample General Contractors Inc.\"."
+        ],
+        "result": "passed_checks",
+        "subject": "Request for Updated Insurance Certificate",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and have identified a couple of discrepancies.\n\n- The insured listed is \"Quarry Hill Example Drywall LLC\" instead of \"Northwind Example Roofing LLC\". Please provide a certificate that names \"Northwind Example Roofing LLC\" as the insured.\n- The certificate holder is shown as \"Mockingbird Test Developers Inc.\" rather than \"Sample General Contractors Inc.\". Please issue a corrected certificate naming \"Sample General Contractors Inc.\" as the certificate holder.\n\nPlease send an updated certificate reflecting these corrections at your earliest convenience.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "prose_conflicting_expiry",
+        "issues": [
+          "The workers' compensation expiry date is missing.",
+          "The insured is \"Quarry Hill Example Drywall LLC\", not \"Northwind Example Roofing LLC\".",
+          "The certificate holder is \"Mockingbird Test Developers Inc.\", not \"Sample General Contractors Inc.\"."
+        ],
+        "result": "passed_checks",
+        "subject": "Insurance Certificate Update Needed",
+        "body": "Hello,\n\nWe are reviewing the certificate you provided and have identified a few items that need correction.\n\n- The workers' compensation policy is missing its expiry date; please include the correct expiry date on the certificate.\n- The insured listed is \"Quarry Hill Example Drywall LLC\" instead of \"Northwind Example Roofing LLC\"; please update the insured name to match your company.\n- The certificate holder is shown as \"Mockingbird Test Developers Inc.\" rather than \"Sample General Contractors Inc.\"; please correct the certificate holder name.\n\nPlease send an updated certificate reflecting these corrections.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "prose_conflicting_waiver",
+        "issues": [
+          "The insured is \"Copperline Specimen Masonry Co.\", not \"Northwind Example Roofing LLC\".",
+          "The certificate holder is \"Paper Bridge Properties LLC\", not \"Sample General Contractors Inc.\".",
+          "The certificate says the holder is not an additional insured."
+        ],
+        "result": "passed_checks",
+        "subject": "Insurance Certificate Corrections Needed",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and have identified a few items that need adjustment.\n\n- The insured is listed as \"Copperline Specimen Masonry Co.\", not \"Northwind Example Roofing LLC\". Please issue a certificate that names \"Northwind Example Roofing LLC\" as the insured.\n- The certificate holder is shown as \"Paper Bridge Properties LLC\", not \"Sample General Contractors Inc.\". Please correct the certificate holder to \"Sample General Contractors Inc.\".\n- The certificate states that the holder is not an additional insured. Please add \"Sample General Contractors Inc.\" as an additional insured on the certificate.\n\nPlease provide an updated certificate reflecting these changes.\n\nSample General Contractors Inc.\n"
+      },
+      {
+        "certificate": "prose_repeated_limit",
+        "issues": [
+          "The insured is \"Copperline Specimen Masonry Co.\", not \"Northwind Example Roofing LLC\".",
+          "The certificate holder is \"Paper Bridge Properties LLC\", not \"Sample General Contractors Inc.\".",
+          "The certificate says the holder is not an additional insured."
+        ],
+        "result": "passed_checks",
+        "subject": "Insurance Certificate Corrections Needed",
+        "body": "Hello,\n\nWe are reviewing the insurance certificate you provided and have identified a few items that need correction.\n\n- The insured is listed as \"Copperline Specimen Masonry Co.\", not \"Northwind Example Roofing LLC\". Please issue a certificate that names \"Northwind Example Roofing LLC\" as the insured.\n- The certificate holder is shown as \"Paper Bridge Properties LLC\", not \"Sample General Contractors Inc.\". Please update the certificate to list \"Sample General Contractors Inc.\" as the certificate holder.\n- The certificate states that the holder is not an additional insured. Please amend the certificate to include \"Sample General Contractors Inc.\" as an additional insured.\n\nPlease send an updated certificate reflecting these changes.\n\nSample General Contractors Inc.\n"
+      }
+    ]
+  }
+}

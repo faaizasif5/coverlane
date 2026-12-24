@@ -4,8 +4,8 @@ import re
 from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
 
-from coverlane.application.policies import policies_named
-from coverlane.application.standard_form import FormPage, split_pages
+from coverlane.application.policies import POLICIES, policies_named
+from coverlane.application.standard_form import FormPage, Mark, split_pages
 from coverlane.domain.certificate import (
     YES_OR_NO,
     Evidence,
@@ -42,6 +42,9 @@ _COMPANIES = frozenset(
     for name in FieldName
     if name.endswith("_insurer") or name in (FieldName.INSURED_NAME, FieldName.CERTIFICATE_HOLDER)
 )
+# Recognized text has O for 0 and "Comnanv" for "Company", or moves a name to another line, and
+# nothing else on the page shows the mistake.
+_MISREAD_ON_SCANS = _POLICY_NUMBERS | (_COMPANIES - {FieldName.INSURED_NAME})
 # Words that can mean policies the line does not name. "Excess" can also mean the umbrella.
 _OTHER_POLICIES = re.compile(
     r"\bexcess\b|\b(?:all|any|both|each|every|other)\b(?: \w+)? (?:polic(?:y|ies)|coverages?)\b",
@@ -94,19 +97,32 @@ def check_claims(
 
     The standard form always prints some of those, so there only its remarks count (ADR 24).
     """
+    forms, others = split_pages(document)
+    marks = {name: [mark for form in forms for mark in form.marks()[name]] for name in _LABELS}
     matches = {
-        name: [_confirm(name, claim, document) for claim in claims[name]] for name in FieldName
+        name: [
+            _confirm_mark(claim, marks.get(name, [])) or _confirm(name, claim, document)
+            for claim in claims.get(name, [])
+        ]
+        for name in FieldName
     }
     confirmed = {name: [match for match in found if match] for name, found in matches.items()}
-    forms, others = split_pages(document)
     searched = [line for form in forms for line in form.remarks] + others
     doubtful = _fields_left_out(confirmed, searched)
+    if forms:
+        doubtful |= _incomplete_policies(matches)
+    # Policies can have different answers, and the LLM can leave some out.
+    doubtful |= {
+        name
+        for name, found in marks.items()
+        if found and ({mark.value for mark in found} != {m.value for m in confirmed[name]})
+    }
     for form in forms:
         doubtful |= _from_the_wrong_place(confirmed, form)
         doubtful |= _rows_with_unexplained_dates(confirmed, form)
+        doubtful |= _insurers_with_another_letter(confirmed, form)
     if document.scanned:
-        # O looks like 0 there, and nothing else on the page would show the mistake.
-        doubtful |= {name for name in _POLICY_NUMBERS if confirmed[name]}
+        doubtful |= {name for name in _MISREAD_ON_SCANS if confirmed[name]}
 
     fields: dict[FieldName, ExtractedField] = {}
     for name, found in confirmed.items():
@@ -120,10 +136,42 @@ def check_claims(
     return fields
 
 
+def _incomplete_policies(matches: Mapping[FieldName, Sequence[object]]) -> set[FieldName]:
+    """Return what the LLM did not find of each policy that it did find, and names it left out.
+
+    On the standard form, every policy has an insurer, a number and dates, so the LLM may have
+    forgotten them. An insurer alone is not a policy.
+    """
+    doubtful = {
+        name for name in (FieldName.INSURED_NAME, FieldName.CERTIFICATE_HOLDER) if not matches[name]
+    }
+    for policy in POLICIES:
+        names = {name for name in FieldName if name.startswith(policy)}
+        stated = {name for name in names if matches[name]}
+        if stated:
+            doubtful |= names - stated
+        if all(name.endswith("_insurer") for name in stated):
+            doubtful |= stated
+    return doubtful
+
+
 def _accept(match: _Match) -> ExtractedField:
     box = _around([word for copy in match.copies for word in copy])
     evidence = Evidence(match.line.page, box, _text(match.copies[0]))
     return ExtractedField(FieldStatus.FOUND, match.value, evidence)
+
+
+def _confirm_mark(claim: Claim, marks: Sequence[Mark]) -> _Match | None:
+    """Confirm an answer that is only an X, a Y or an N in a column of the standard form."""
+    for mark in marks:
+        if (
+            mark.is_ours
+            and mark.line.number == claim.line
+            and _comparable(claim.quote) == _comparable(mark.word.text)
+            and claim.value.strip().casefold() == ("yes" if mark.value else "no")
+        ):
+            return _Match(mark.value, mark.line, [(mark.word,)])
+    return None
 
 
 def _confirm(name: FieldName, claim: Claim, document: Document) -> _Match | None:
@@ -218,11 +266,31 @@ def _from_the_wrong_place(
             number = match.line.number
             if match.line.page != page or number in remarks:
                 continue
-            # A row without a policy is one whose name could not be read.
+            # Empty if the name of the policy could not be read.
             policies = rows.get(number)
             own_row = policies is not None and (not policies or name.startswith(tuple(policies)))
             if not own_row or (name in _LIMITS and not _has_label(name, match.line, form)):
                 wrong.add(name)
+    return wrong
+
+
+def _insurers_with_another_letter(
+    confirmed: Mapping[FieldName, Sequence[_Match]], form: FormPage
+) -> set[FieldName]:
+    """Find insurers whose letter in the list is not the one beside the policy."""
+    wrong: set[FieldName] = set()
+    for policy in POLICIES:
+        insurer = FieldName(f"{policy}insurer")
+        rows = [
+            match.line
+            for name in _DATES | _POLICY_NUMBERS
+            if name.startswith(policy)
+            for match in confirmed[name]
+        ]
+        expected = form.letters_of_policy(policy, rows)
+        given = {letter for m in confirmed[insurer] if (letter := form.letter_of_company(m.line))}
+        if expected and given and expected != given:
+            wrong.add(insurer)
     return wrong
 
 
@@ -255,7 +323,8 @@ def _rows_with_unexplained_dates(
             doubtful |= {
                 name
                 for name in FieldName
-                if name.startswith(tuple(policies)) and (name in _DATES or not confirmed[name])
+                if name.startswith(tuple(policies or ()))
+                and (name in _DATES or not confirmed[name])
             }
     return doubtful
 
