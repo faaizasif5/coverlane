@@ -8,11 +8,12 @@ Most US certificates use one industry form. In a first test with 20 real ones, t
 
 ## Decision
 
-A page is the standard form if it has the heading of its policy table and, below that, the heading of its remarks box. On such a page:
+A page is the standard form if it has the column headings of its policy table and, below that, the heading of its remarks box. On such a page:
 
 - **Only the remarks are searched for values left out.** That is where a policy can be contradicted in free text.
-- **A limit needs its own label** on its line or the next one, such as "each occurrence". Otherwise the limit for medical expenses could pass as another one.
-- **A policy with a date that nothing explains was probably skipped,** so its empty fields are unclear instead of missing.
+- **A date, limit or policy number must be in the row of its own policy** or in the remarks. Otherwise the issue date or another policy's date could pass.
+- **A limit needs its own label** on its line or, if that line has no other label, on the line above or below. Otherwise the limit for rented premises could pass.
+- **If a policy's row has a date that nothing explains, its dates are unclear,** and so are its empty fields. The AI skipped the policy or took a date from the wrong column.
 
 Every other page keeps the strict check, also in the same file.
 
@@ -24,8 +25,8 @@ We ran the AI's saved replies through the check before and after. No new AI call
 
 | 20 real certificates, 480 fields | Before | After |
 |---|---|---|
-| Correct | 92 | 203 |
-| Left to a person | 274 | 162 |
+| Correct | 92 | 189 |
+| Left to a person | 274 | 176 |
 | Reported missing, but stated | 46 | 58 |
 | Wrong value accepted | 20 | 9 |
 | No reading at all | 48 | 48 |
@@ -39,7 +40,8 @@ Results on our synthetic certificates did not change. **We chose these rules by 
 
 ## Consequences
 
-- A contradiction in the policy table itself, such as a second row for the same policy, is no longer noticed on this form.
+- A contradiction outside the remarks box can go unnoticed on this form. For example, a second limit in a policy's row is not noticed, but a second date is.
+- Names of policies are often misread on scans. Then a right value can seem to be in the wrong row and goes to a person.
 - More fields are reported missing although they are stated. They were unclear before. The review screen highlights both.
 - If scanning spoils one of the two headings, the page keeps the strict check. This happened on 3 of the 18 real certificates that the AI answered.
 - A document can contain both headings to get the looser check. A person still confirms every field (ADR 9).

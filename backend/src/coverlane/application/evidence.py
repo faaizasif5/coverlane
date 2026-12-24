@@ -33,6 +33,10 @@ _LIMIT_LABELS = {
     FieldName.AUTO_LIABILITY_LIMIT: re.compile(r"single|combined", re.I),
     FieldName.UMBRELLA_LIMIT: re.compile(r"occurren|aggreg", re.I),
 }
+# "Rented premises (each occurrence)" also has one of those labels.
+_OTHER_LIMITS = re.compile(
+    r"\b(?:rented|premises|med exp|personal|products|bodily|property|disease|each accident)\b", re.I
+)
 _COMPANIES = frozenset(
     name
     for name in FieldName
@@ -98,7 +102,8 @@ def check_claims(
     searched = [line for form in forms for line in form.remarks] + others
     doubtful = _fields_left_out(confirmed, searched)
     for form in forms:
-        doubtful |= _limits_without_label(confirmed, form) | _policies_skipped(confirmed, form)
+        doubtful |= _from_the_wrong_place(confirmed, form)
+        doubtful |= _rows_with_unexplained_dates(confirmed, form)
     if document.scanned:
         # O looks like 0 there, and nothing else on the page would show the mistake.
         doubtful |= {name for name in _POLICY_NUMBERS if confirmed[name]}
@@ -199,40 +204,60 @@ def _fields_left_out(
     return left_out
 
 
-def _limits_without_label(
+def _from_the_wrong_place(
     confirmed: Mapping[FieldName, Sequence[_Match]], form: FormPage
 ) -> set[FieldName]:
-    """Find limits taken from another row, such as the one for medical expenses."""
-    return {
-        name
-        for name, label in _LIMIT_LABELS.items()
-        for match in confirmed[name]
-        if match.line in form.policies
-        # An amount is often a little above or below its label.
-        and not any(
-            label.search(line.text)
-            for line in form.policies
-            if abs(line.number - match.line.number) <= 1
-        )
-    }
+    """Find values from the row of another policy, or from the row of a limit we do not check."""
+    page = form.policies[0].page if form.policies else None
+    rows = {line.number: policies for line, policies in form.rows()}
+    remarks = {line.number for line in form.remarks}
+
+    wrong: set[FieldName] = set()
+    for name in _DATES | _LIMITS | _POLICY_NUMBERS:
+        for match in confirmed[name]:
+            number = match.line.number
+            if match.line.page != page or number in remarks:
+                continue
+            # A row without a policy is one whose name could not be read.
+            policies = rows.get(number)
+            own_row = policies is not None and (not policies or name.startswith(tuple(policies)))
+            if not own_row or (name in _LIMITS and not _has_label(name, match.line, form)):
+                wrong.add(name)
+    return wrong
 
 
-def _policies_skipped(
+def _has_label(name: FieldName, line: Line, form: FormPage) -> bool:
+    label = _LIMIT_LABELS[name]
+    if _OTHER_LIMITS.search(line.text):
+        return False
+    # An amount is often a little above or below its label.
+    return any(
+        label.search(near.text) and not _OTHER_LIMITS.search(near.text)
+        for near in form.policies
+        if abs(near.number - line.number) <= 1
+    )
+
+
+def _rows_with_unexplained_dates(
     confirmed: Mapping[FieldName, Sequence[_Match]], form: FormPage
 ) -> set[FieldName]:
-    """Return the empty fields of each policy that has a date which nothing explains."""
+    """Return the dates and the empty fields of each policy with a date that nothing explains.
+
+    The LLM skipped the policy, or took a date from the wrong column.
+    """
     dates = _words_of(confirmed, _DATES) | _policy_number_words(confirmed)
-    skipped: set[FieldName] = set()
+    doubtful: set[FieldName] = set()
     for line, policies in form.rows():
         if any(
             (line.number, word) not in dates and _looks_like_date(line.words, index)
             for index, word in enumerate(line.words)
         ):
-            prefixes = tuple(policies)
-            skipped |= {
-                name for name in FieldName if name.startswith(prefixes) and not confirmed[name]
+            doubtful |= {
+                name
+                for name in FieldName
+                if name.startswith(tuple(policies)) and (name in _DATES or not confirmed[name])
             }
-    return skipped
+    return doubtful
 
 
 def _could_belong_to(

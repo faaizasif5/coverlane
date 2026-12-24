@@ -14,7 +14,7 @@ from coverlane.domain.document import Document, Line
 
 # Two headings must match, because the strict check stops for what they enclose. Recognized text
 # often spoils one of a heading's words.
-_POLICIES_HEADING = re.compile(r"\btype of insurance\b|\bpolicy number\b", re.I)
+_POLICIES_HEADING = re.compile(r"\btype of insurance\b|\bpolicy number\b.*\blimits\b", re.I)
 _REMARKS_HEADING = re.compile(
     r"\bdescription of op\w*\s*/|\boperations\s*/\s*loc|/\s*vehicles\b", re.I
 )
@@ -22,7 +22,10 @@ _REMARKS_HEADING = re.compile(
 _NEXT_HEADING = re.compile(r"\W*certificate holder\W*(?:cancellation\W*)?", re.I)
 # The form has empty rows for policies we do not check, such as professional liability. Employers'
 # liability is a part of workers' compensation.
-_OTHER_POLICY = re.compile(r"(?<!employers )(?<!employers['’] )\bliability\b|\bpollution\b", re.I)  # noqa: RUF001
+_OTHER_POLICY = re.compile(
+    r"(?<!employers )(?<!employers['’] )(?<!employer['’]s )\bliability\b|\bpollution\b",  # noqa: RUF001
+    re.I,
+)
 
 
 @dataclass(frozen=True)
@@ -64,13 +67,14 @@ def _read_form(lines: tuple[Line, ...]) -> FormPage | None:
     remarks = _first(_REMARKS_HEADING, lines, policies + 1)
     if remarks is None:
         return None
-    end = next(
+    # The last one, because a line of the remarks can look the same.
+    end = max(
         (
             index
             for index in range(remarks + 1, len(lines))
             if _NEXT_HEADING.fullmatch(lines[index].text)
         ),
-        len(lines),
+        default=len(lines),
     )
     return FormPage(lines[policies + 1 : remarks], lines[remarks:end])
 
