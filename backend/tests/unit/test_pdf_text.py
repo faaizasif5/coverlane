@@ -104,6 +104,12 @@ def test_harmless_forms_and_images_are_read(draw: Callable[[Canvas], object]) ->
     assert read_pdf(pdf(draw)).lines
 
 
+def test_text_over_a_large_image_counts_as_scanned() -> None:
+    """A scanner often puts the text it recognized behind the picture."""
+    assert read_pdf(pdf(text_over_background)).scanned
+    assert not read_pdf(pdf(write)).scanned
+
+
 def test_control_characters_are_removed() -> None:
     """A font can produce them. Nobody can see them, and a confirmed value may not hold any."""
     word = {"x0": 1, "x1": 9, "top": 1, "bottom": 9}

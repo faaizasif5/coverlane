@@ -8,6 +8,7 @@ import sys
 from io import BytesIO
 
 import pytest
+from PIL import Image
 from reportlab.pdfgen.canvas import Canvas
 
 from coverlane.application.pdf import PdfProblem, UnsupportedPdfError
@@ -36,6 +37,17 @@ def test_a_certificate_reads_the_same_as_without_a_process() -> None:
     data = (DATA / f"{CASES[0].name}.pdf").read_bytes()
 
     assert read_pdf_safely(data) == read_pdf(data)
+
+
+def test_a_scan_is_still_known_as_one() -> None:
+    buffer = BytesIO()
+    canvas = Canvas(buffer)
+    canvas.drawInlineImage(Image.new("RGB", (1, 1)), 0, 0, 600, 850)
+    for index in range(10):
+        canvas.drawString(72, 700 - index * 20, "Text behind a picture")
+    canvas.save()
+
+    assert read_pdf_safely(buffer.getvalue()).scanned
 
 
 def test_a_bad_file_keeps_its_problem() -> None:
