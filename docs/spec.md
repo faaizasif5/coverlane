@@ -136,11 +136,12 @@ Test behavior, not implementation details. Never weaken, skip or delete a test t
 
 Fields: insured name, certificate holder, insurers, policy numbers, effective and expiry dates, general liability limits, auto limit, workers' compensation, umbrella limit, additional insured, waiver of subrogation.
 
-- Each field has a status: `found`, `unconfirmed`, `missing` or `unclear`. A `found` value always has its location on the page. An `unconfirmed` value was read, but nothing else on the certificate confirms it, and its location is not always known (ADR 26). The others have no value. Nothing returns `unconfirmed` yet.
+- Each field has a status: `found`, `unconfirmed`, `missing` or `unclear`. A `found` value always has its location on the page. An `unconfirmed` value was read, but nothing else on the certificate confirms it, and its location is not always known (ADR 26). The others have no value.
 - The LLM lists every place that states a field, each with a value, a quote and a line number, never coordinates. Our code finds the value at that line, computes the box, and parses the value from the document's own words. For dates, amounts and yes/no answers, the value on that line is enough if the quote is worded differently.
 - A reply that lacks some fields, or has a field we do not know, is still used. If it lists nothing at all, every field is `unclear` (ADR 25).
 - A field is `unclear` if any place cannot be confirmed, if places disagree, or if the document has a date, amount or yes/no label of that kind that the LLM did not list. If the line with that date or amount names a policy, this affects only that policy's fields and any the LLM reported missing. A line about all policies, or about excess cover, still affects every policy.
 - On the industry's standard form, only the remarks are searched for values left out, because the form always prints dates, amounts and labels that belong to no field (ADR 24). There, a date, limit or policy number from another policy's row is `unclear`, and so is a limit without its own label nearby. If a policy's row has an unexplained date, its dates and its empty fields are `unclear`. If the LLM found only a part of a policy, the policy's empty fields are `unclear`, and so are a missing insured or certificate holder. The yes/no columns are read by position, and an insurer is `unclear` if its letter differs from its policy's (ADR 25). On a scan with recognized text, every policy number, insurer and certificate holder that was read is `unclear`.
+- If a picture model is set, scans and the standard form are read from a picture of the page (ADR 27). A copied value is `found` only if the text behind the picture has it in the right place, and `unconfirmed` otherwise. If the model copied two different values, the field is `unclear`. The contact box, the signature, phone numbers and email addresses are covered before the picture is sent, as far as they can be located. If the model fails, the text is read as described above.
 - A person confirms or corrects every field before any rule runs. A missing value is never guessed, and the reviewer sees that `missing` is the LLM's unverified claim.
 - PDFs need a text layer. Scans without recognized text and filled-in PDF forms get a clear "not supported yet" message.
 - PDFs are read in a separate process with time and memory limits. A 2 KB file can need 500 MB.
@@ -167,7 +168,7 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 - Several layouts, covering expired, low-limit, missing, conflicting, wrong-name and prompt-injection cases.
 - A held-out set that is never used to tune prompts.
 - Results are labeled as synthetic everywhere. They do not prove accuracy on real certificates.
-- Real certificates that are already public can be used to measure accuracy, by hand and on a developer's computer. They, their company names and their policy numbers are never committed. Skip any that show a private person's data, and remove phone numbers and email addresses before text goes to the LLM. Report their results separately.
+- Real certificates that are already public can be used to measure accuracy, by hand and on a developer's computer. They, their company names and their policy numbers are never committed. Skip any that show a private person's data, and remove phone numbers and email addresses before anything goes to the LLM. In pictures, cover the contact box and the signature too, and look at each one before it is sent. Report their results separately.
 
 ## 7. Product
 
@@ -192,7 +193,7 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 
 **Design.** Calm and professional, one set of colors and shared parts (ADR 22), consistent spacing, accessible, responsive, with real loading, empty and error states. No fake testimonials, customer logos or usage numbers.
 
-**Out of scope:** billing, team invites, roles, admin panel, real email, scheduled reminders, scanned documents, other certificate types, endorsement analysis, multi-agent, mobile app.
+**Out of scope:** billing, team invites, roles, admin panel, real email, scheduled reminders, scans without recognized text, other certificate types, endorsement analysis, multi-agent, mobile app.
 
 ## 8. Git workflow
 

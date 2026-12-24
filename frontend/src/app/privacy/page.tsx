@@ -17,7 +17,7 @@ export default function PrivacyPage() {
         <p className="text-muted-foreground">
           {brand.name} is a demonstration. Please do not upload certificates
           that contain information about real people or companies. Last changed
-          on December 24, 2026.
+          on December 25, 2026.
         </p>
       </div>
 
@@ -43,9 +43,13 @@ export default function PrivacyPage() {
       <Section title="Who else processes it">
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            Groq runs the AI model. It receives the text of certificates that
+            Groq runs the AI models. It receives the text of certificates that
             you upload, and the company names and issues that an email is about.
-            The demo’s samples are not sent to it.
+            It can also receive a picture of the certificate’s page. Before
+            that, the app covers the agent’s contact box, the signature, phone
+            numbers and email addresses where it finds them. On a bad scan or an
+            unusual form, it can miss some. The demo’s samples are not sent to
+            Groq.
           </li>
           <li>Supabase stores accounts, data and files.</li>
           <li>

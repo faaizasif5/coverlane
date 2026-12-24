@@ -68,6 +68,9 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - **A person confirms every certificate before the rules run** (ADR 9). One eval run met our pass mark, but only on simple synthetic layouts, so never skip this when all fields look certain.
 - **The worker reads PDFs only through `read_pdf_safely`** (ADR 10). `read_pdf` has no time or memory limit.
 - **A storage path is made by our server or read from a row of the current organization,** never taken from the caller. The storage key can read every file (ADR 15).
+- **A picture leaves the app only through `draw_page_safely`,** which covers private areas (ADR 27). A new layout or label needs a look at real pictures, not only tests.
+- **A copied value is `found` only if the text has it in its own place** (ADR 27). Never loosen this to raise the share of values that need no person.
+- **`GROQ_VISION_MODEL` stays unset on the hosts** until both run ADRs 26 and 27.
 - **Storage answers a missing file with status 400.** Read the `code` in its reply, never only the status.
 - **Decisions are read from `approvals`, not passed to LangGraph** with `Command(resume=...)` (ADR 3).
 

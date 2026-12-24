@@ -11,7 +11,7 @@ On scans, most fields go to a person as "Unclear" with an empty box, because the
 - **A new status, `unconfirmed`,** for a value that was read but that nothing else on the certificate confirms. It always has a value, and its place on the page only if we know it. The database enforces both.
 - **The review screen fills in the value and marks it "Please check".** It counts as needing a person until they correct it, remove it, or tick "I compared it with the certificate".
 - **The API refuses a confirmation that leaves such a value unticked.** The screen is not the only guard.
-- **Nothing produces this status yet.** Reading the picture comes next, with its own decision record. This part comes first, because both hosts must know the status before anything returns it.
+- **Reading the picture produces it (ADR 27).** This part came first, because both hosts must know the status before anything returns it.
 
 ## Measured
 
