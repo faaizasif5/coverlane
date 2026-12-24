@@ -107,6 +107,16 @@ def test_the_image_holds_no_secrets_and_no_tools_for_development() -> None:
     assert files == ""
 
 
+def test_the_driver_finds_the_certificate_that_proves_who_the_database_is() -> None:
+    code = (
+        "import os, ssl\n"
+        "path = os.environ['PGSSLROOTCERT']\n"
+        "names = ssl.create_default_context(cafile=path).get_ca_certs()[0]['subject']\n"
+        "print(dict(each[0] for each in names)['commonName'])"
+    )
+    assert docker("run", "--rm", IMAGE, "python", "-c", code) == "Supabase Root 2021 CA"
+
+
 def _find(container: str, name: str) -> str:
     process_id = docker("exec", container, "python", "-c", FIND, name).split()
     assert len(process_id) == 1, f"expected one {name}, found {process_id}"

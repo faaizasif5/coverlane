@@ -16,7 +16,9 @@ FROM base
 # Python's own files come without compiled ones, and the user below could not save them.
 RUN python -m compileall -q /usr/local/lib/python3.13 && useradd --no-create-home coverlane
 COPY --from=build /app/.venv /app/.venv
-ENV PATH=/app/.venv/bin:$PATH PORT=10000
 WORKDIR /app
+# Supabase's own certificate authority. Computers do not know it. It is public.
+COPY backend/supabase-ca.crt .
+ENV PATH=/app/.venv/bin:$PATH PORT=10000 PGSSLROOTCERT=/app/supabase-ca.crt
 USER coverlane
 CMD ["python", "-m", "coverlane.supervisor"]

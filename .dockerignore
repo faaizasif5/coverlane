@@ -3,4 +3,5 @@
 !backend/pyproject.toml
 !backend/uv.lock
 !backend/src
+!backend/supabase-ca.crt
 **/__pycache__
