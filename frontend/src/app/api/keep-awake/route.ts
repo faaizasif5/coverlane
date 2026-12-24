@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 
 import { isApiAvailable } from "@/lib/api/health";
 
-// In seconds. Waking takes up to about two minutes.
+// In seconds. Waking took up to a minute when we measured it (ADR 6).
 export const maxDuration = 240;
 
 const GIVE_UP_AFTER_MS = 200_000;

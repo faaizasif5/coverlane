@@ -4,7 +4,7 @@ Status: accepted, 2026-12-24
 
 ## Context
 
-The free host puts the API to sleep after 15 minutes without visitors, and waking it can take about two minutes (ADR 6). A request gives up after five seconds, so the first visitor would only see errors.
+The free host puts the API to sleep after 15 minutes without visitors, and waking it can take about a minute (ADR 6). A request gives up after five seconds, so the first visitor would only see errors.
 
 Anyone can open a demo without an account. A script could open all 200 at once, and Supabase cannot tell guests apart by address (ADR 19).
 

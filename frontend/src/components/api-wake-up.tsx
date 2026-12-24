@@ -30,4 +30,4 @@ export function ApiWakeUp() {
 }
 
 export const WAKING =
-  "Waking up. This can take two minutes if nobody was here for a while.";
+  "Waking up. This can take a minute if nobody was here for a while.";

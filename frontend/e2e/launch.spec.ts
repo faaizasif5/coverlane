@@ -10,7 +10,9 @@ const WITHOUT_API = "http://localhost:3102";
 test("the demo opens once the app has woken up", async ({ page }) => {
   await answerStatus(page, [false, false, true]);
   await page.goto("/");
-  await expect(page.getByText("Waking up. This can take")).toBeVisible();
+  await expect(
+    page.getByText("Waking up. This can take a minute"),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Try the demo" }).click();
   await expect(page.getByRole("button", { name: "Waking up…" })).toBeDisabled();

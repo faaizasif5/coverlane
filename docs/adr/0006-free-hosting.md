@@ -53,3 +53,19 @@ Measured again on the same day after the worker began reading PDFs, with recorde
 | Peak container memory, 25 certificates | 243 MB |
 | Peak container memory, stopping a hostile 2 KB PDF (ADR 10) | 377 MB |
 | Time to read one PDF at 0.1 CPU | 7 s |
+
+## Measured on the real hosts on 2026-12-24
+
+Waking the API after it had slept took 23, 60 and 24 seconds. The first is the answer of `/alive`, the others of `/health`.
+
+One check of a synthetic certificate with the live LLM, and one with a saved reply. Each time is from a single run, and includes waiting for the worker.
+
+| Measurement | Result |
+|---|---|
+| Certificate read, live LLM | 5.2 s |
+| Certificate read, saved reply | 2.6 s |
+| Email written, live LLM | 0.8 s |
+| Email sent to the test inbox | 1.1 s |
+| Continued after a worker crash on purpose | 10 s |
+
+Render shows memory only on its paid plans, so memory on the real host is unmeasured.
