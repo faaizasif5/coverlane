@@ -30,6 +30,7 @@ Press Ctrl+C to stop the apps. Supabase keeps running until you run `pnpm exec s
 |---|---|
 | `pnpm check` | Run every format, lint, type, test, build and license check. Needs Postgres running. |
 | `pnpm e2e` | Complete the whole workflow in a real browser, with recorded LLM replies. Needs Docker, and `pnpm --filter frontend exec playwright install --only-shell chromium` once. |
+| `pnpm container:test` | Build the container for the API and worker, and run it as the host does. Needs Docker and Postgres running. |
 | `pnpm eval` | Measure extraction and email drafts on synthetic certificates with live Groq calls. Takes several minutes and uses at least half of the free daily limit. |
 | `pnpm api:types` | Regenerate the web app's API types after changing the API |
 
@@ -37,6 +38,7 @@ Press Ctrl+C to stop the apps. Supabase keeps running until you run `pnpm exec s
 
 - [Specification](docs/spec.md)
 - [Delivery plan](docs/plan.md)
+- [Deployment](docs/deploy.md)
 - [Architecture decisions](docs/adr/)
 - [Eval results](docs/evals.md)
 - [Changelog](CHANGELOG.md)
