@@ -84,4 +84,4 @@ Landing page, deployment, README with architecture diagram, screenshots, measure
 | Done | `feat/redesign-review` | Certificate review with a PDF toolbar, progress and a phone view, and live steps as a timeline |
 | Done | `feat/redesign-public` | Landing page, sign-in, welcome, demo ended and privacy, and new screenshots |
 | Done | `feat/deploy` | One container for the API and worker (ADR 23), hosting settings, a [deployment guide](deploy.md), and a first test of the whole workflow on the real hosts |
-| Planned | `docs/launch` | README with live link, diagram, screenshots, measured results and known limitations, and the changelog |
+| Done | `docs/launch` | README with live link, diagram, screenshots, measured results and known limitations, and the changelog |

@@ -2,9 +2,109 @@
 
 **Catch insurance gaps before work starts.**
 
-Coverlane checks subcontractors' insurance certificates against an organization's requirements, flags issues, and drafts a follow-up email for a person to approve. Built with LangGraph, FastAPI and Next.js.
+General contractors must confirm that each subcontractor is insured before work starts. Coverlane reads the insurance certificate, compares it with the company's requirements, and drafts the follow-up email. A person confirms what was read and approves every email.
 
-**Status:** in development. The whole workflow runs in the web app. You sign in with an emailed link, name your company and set your requirements. You add a vendor and upload its certificate, and a worker reads it with an LLM. You confirm or correct the fields next to the PDF, which highlights where each value was found. Eight rules then compare them with the organization's requirements. If there is an issue, the LLM drafts an email, which you edit and approve or reject. An approved email goes to a fake inbox. You can follow each step live. In the demo, you can also make a step fail on purpose and watch the run recover. The dashboard shows which vendors have issues or a policy that expires soon, and a corrected certificate shows what it fixed. [What we measured](docs/evals.md)
+**[Open the live app](https://coverlane-beta.vercel.app)**
+
+![The review screen: a certificate with a highlighted value on the left, and the fields to confirm on the right](frontend/src/app/review-screen.png)
+
+It is a portfolio project. Every company, certificate and policy in it is invented, and its emails only reach a test inbox inside the app.
+
+## Try it
+
+1. Open the [live app](https://coverlane-beta.vercel.app) and choose **Try the demo**. It needs no account. After a quiet time, the first visit can take a minute, because the free host puts the app to sleep.
+2. Check the sample **Expired policy**. Compare the fields with the document, then approve the email.
+3. Choose **See each step, or break it**, and let the worker crash. The run continues where it stopped.
+4. Check **Corrected certificate** to see what it fixed, or **Hidden instructions**, which tries to talk the AI into a wrong result.
+
+The demo is deleted after 24 hours. With a Google account, you can also upload your own synthetic PDFs. Please never upload a real certificate.
+
+![The overview: one vendor with issues found, one with no issues found, and one not checked yet](docs/images/overview.png)
+
+## What it does
+
+```mermaid
+flowchart TD
+    upload[Upload a certificate or pick a sample] --> extract[AI lists each field with its place in the document]
+    extract --> verify[Code confirms each value against the document]
+    verify --> confirm{{A person confirms or corrects the fields}}
+    confirm --> rules[Code applies eight rules]
+    rules -->|No issues found| finish[Finish]
+    rules -->|Issues found| draft[AI drafts an email, and code checks its facts]
+    draft --> approve{{A person approves, edits or rejects it}}
+    approve -->|Rejected| finish
+    approve -->|Approved| send[Send to the test inbox, exactly once]
+    send --> finish
+```
+
+"No issues found" is a request to review, not a promise. A certificate alone does not prove coverage.
+
+## How it works
+
+```mermaid
+flowchart LR
+    browser[Browser] --> web
+    browser -.->|Bot check| turnstile[Cloudflare Turnstile]
+    subgraph Vercel
+        web[Next.js web app]
+    end
+    subgraph Render[Render, one container]
+        api[FastAPI]
+        worker[Worker with LangGraph]
+    end
+    subgraph Supabase
+        auth[Sign-in]
+        db[(Postgres: data, job queue, checkpoints)]
+        files[Private file storage]
+    end
+    web --> api
+    web --> auth
+    api --> db
+    api --> files
+    worker --> db
+    worker --> files
+    worker --> groq[Groq LLM]
+```
+
+The API saves an upload and its job in one transaction. The worker claims jobs from Postgres, runs the workflow, and saves its place after every step. While it waits for a person, no process is kept busy.
+
+These choices matter most:
+
+- **A crash never sends an email twice.** Each approval has one idempotency key, and the inbox refuses a second email with the same key. Tests kill the real worker before approval, after approval, and between sending and saving. ([ADR 2](docs/adr/0002-postgres-job-queue.md), [3](docs/adr/0003-langgraph-state.md), [5](docs/adr/0005-email-outbox.md))
+- **The AI never decides whether a requirement is met.** It lists values and where they are. Code confirms them against the document and applies the rules, and a person confirms every field before that. ([ADR 9](docs/adr/0009-person-confirms-extraction.md), [12](docs/adr/0012-requirements-and-name-matching.md))
+- **Documents are untrusted.** Each PDF is read in its own process with time and memory limits, and without any key. Text inside it is data, never an instruction. ([ADR 10](docs/adr/0010-read-pdfs-in-a-separate-process.md))
+- **The AI's emails are checked too.** Code refuses a draft with a wrong or additional amount, date or link, and then uses fixed wording. ([ADR 13](docs/adr/0013-llm-drafts-are-checked-by-code.md))
+- **Companies cannot see each other's data.** Both the queries and Postgres row-level security enforce it, and the app's database roles cannot turn that off. ([ADR 4](docs/adr/0004-tenant-isolation.md))
+- **You can break it on purpose.** The demo makes a step fail once, and the normal code recovers. ([ADR 20](docs/adr/0020-break-a-run-on-purpose.md))
+
+![The steps of a run that continued after its worker crashed](docs/images/recovered-run.png)
+
+## Measured results
+
+**All certificates are our own synthetic ones in simple layouts. These numbers do not show accuracy on real certificates.**
+
+One run on 2026-12-23 with `openai/gpt-oss-120b` on Groq, over 29 certificates with 24 fields each. Ten of them were held out, so nothing was tuned on them.
+
+| Result | All (696 fields) | Held out (240 fields) |
+|---|---|---|
+| Correct value, or correctly not stated | 631 (90.7%) | 235 (97.9%) |
+| Contradiction correctly left to a person | 11 | 4 |
+| Left to a person without need | 46 | 1 |
+| Reported missing, but stated | 8 | 0 |
+| Wrong value accepted | 0 | 0 |
+
+The held-out certificates turned out to be no harder than the others. [More about these results](docs/evals.md)
+
+On the real hosts on 2026-12-24, reading one certificate took 5.2 seconds and writing one email 0.8 seconds, each measured once. Waking the sleeping API took 23, 60 and 24 seconds. [All measurements](docs/adr/0006-free-hosting.md)
+
+## Known limitations
+
+- **Accuracy on real certificates is unknown.** That is one reason why a person confirms every field.
+- **Only PDFs with real text work.** Scans and filled-in PDF forms are refused with a message.
+- **Emails are never really sent.** They go to a test inbox.
+- **It is a demo, not a service.** It runs on free plans that sleep, without backups or monitoring. One worker handles one check at a time, and all users share one free AI quota.
+- **Memory on the real host is unmeasured,** because the free plan does not show it. In local tests, the container used at most 377 MB of its 512 MB.
+- **The demo was never timed with a person.** The goal is to run, break and recover a sample in under two minutes. Only a script has done that so far.
 
 ## Run it locally
 
