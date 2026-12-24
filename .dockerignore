@@ -1,0 +1,6 @@
+# Nothing gets into the image unless it is listed here. That keeps out .env.
+*
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/src
+**/__pycache__
