@@ -53,11 +53,17 @@ The worker's address starts with `coverlane_worker.PROJECT`. The app refuses to 
 
    Then type `\password coverlane_api`, and after it `\password coverlane_worker`.
 4. **Bucket.** Create the private bucket `certificates`, which accepts only `application/pdf` of up to 4 MB.
-5. **Branch.** Both hosts read their settings from the branch they deploy. Choose `main`, once a release with these files is on it.
+5. **Branch.** Both hosts read their settings from the branch they deploy. Choose `main`, once a release with these files is on it. In Render, the branch is under the service's settings. In Vercel, it is under Settings, Environments, Production.
 6. **Render.** Create a Blueprint from this repository. Render reads `render.yaml` and asks for the secrets.
-7. **Vercel.** Import the repository with `frontend` as its root directory, and allow files outside it. Set `API_URL`, `SITE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `CRON_SECRET`, `TURNSTILE_SITE_KEY`, `DEMO_ENABLED=true`, `BREAK_IT_ENABLED=true` and `GOOGLE_SIGN_IN_ENABLED=true`. **Choose only the Production environment for each.** Vercel also publishes a preview of every pushed branch, and an unreviewed one must not reach the live data.
-8. **Sign-in.** In Supabase, set the site URL, and allow only `SITE_URL/auth/callback` to send people back. Turn on Google and anonymous sign-ins. Turn off email.
-9. **Bot check.** Keep this order, or the demo stops working or stays unprotected: create the Turnstile widget, set its site key in Vercel and redeploy, turn on the check in Supabase with its secret key, and only then raise Supabase's limit for anonymous sign-ins.
+   - Render wants a payment card, even for the free plan. Set the spend limit for build minutes to $0. Traffic above 5 GB a month costs money, and we found no limit for it, so look at the service's bandwidth now and then.
+   - The current service was made by hand with "New Web Service", from the values in `render.yaml`. **A change to that file does not reach it.** Make the same change in Render's settings. The form there preselects a paid plan, so choose Free.
+7. **Vercel.** Import the repository with `frontend` as its root directory, and allow files outside it. Set `API_URL`, `SITE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `CRON_SECRET`, `TURNSTILE_SITE_KEY`, `DEMO_ENABLED=true`, `BREAK_IT_ENABLED=true` and `GOOGLE_SIGN_IN_ENABLED=true`. **Choose only the Production environment for each.** Vercel also publishes a preview of every pushed branch, and an unreviewed one must not reach the live data. A changed setting works only after a new deployment.
+8. **Sign-in.** In Supabase, set the site URL, and allow only `SITE_URL/auth/callback` to send people back. Turn off email. For Google, make a project in Google Cloud:
+   - On its branding page, enter the address of the site and of its privacy page, and add the site's domain.
+   - Publish the app on the audience page. Otherwise only listed test users can sign in.
+   - Create a client of the type "Web application". Its only redirect address is `https://PROJECT.supabase.co/auth/v1/callback`.
+   - Turn on Google in Supabase with the client's ID and secret.
+9. **Bot check.** Keep this order, or the demo stops working or stays unprotected: create the Turnstile widget, set its site key in Vercel and redeploy, turn on the check in Supabase with its secret key (choose Turnstile, because hCaptcha is preselected), and only then turn on anonymous sign-ins and raise their limit to 1000 an hour. The limit counts per address, and all visitors share those of Vercel.
 
 Never run `supabase config push`. `supabase/config.jsonc` has the settings for this computer and would replace the live ones.
 

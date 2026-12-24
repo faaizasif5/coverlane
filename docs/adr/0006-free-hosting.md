@@ -24,8 +24,11 @@ To soften the limits, the landing page wakes the API on load, the UI shows a "wa
 - **An always-on Oracle free VM:** no sleeping, but we would maintain a server, and idle instances may be reclaimed.
 - **Cloud Run:** its free allowance suits short requests better than a polling worker.
 
+- **Other free container hosts,** checked on 2026-12-24: Koyeb, Northflank and Fly.io also want a payment card. Railway's free use ends. A Docker app on Hugging Face needs a paid plan.
+
 ## Consequences
 
+- Render wants a payment card even for its free plan. Traffic above 5 GB a month costs money, and we found no way to cap it. The app sends little, but someone could cause traffic on purpose.
 - This suits a demo, not production use. Render says so for its free plan.
 - Both processes must fit in 512 MB. See the measurement below.
 - The image must compile Python files when it is built, or starting takes much longer.
