@@ -11,7 +11,7 @@ from datetime import date
 from difflib import SequenceMatcher
 from functools import cache, cached_property
 
-from coverlane.application.boxes import POLICY_FIELDS, Boxes
+from coverlane.application.boxes import POLICY_FIELDS, Boxes, RemarkAnswers
 from coverlane.application.evidence import (
     DATES,
     LABELS,
@@ -158,8 +158,9 @@ class _Comparison:
             is_missing = not is_mentioned and not marks
             return ExtractedField(FieldStatus.MISSING if is_missing else FieldStatus.UNCLEAR)
         told = getattr(self.boxes.remarks, name.value)
-        fits = {mark.value for mark in marks} == set(values) and (not is_mentioned or bool(told))
-        if fits:
+        # A letter in the column says nothing about an answer that came only from the remarks.
+        in_column = {mark.value for mark in marks} == set(self._values_of_rows[name])
+        if marks and in_column and (not is_mentioned or told):
             return accept(_match_of(marks[0]))
         return ExtractedField(FieldStatus.UNCONFIRMED, values[0])
 
@@ -348,6 +349,11 @@ class _Comparison:
     @cached_property
     def _values(self) -> _Values:
         return self.boxes.values()
+
+    @cached_property
+    def _values_of_rows(self) -> _Values:
+        nothing = RemarkAnswers(additional_insured=None, waiver_of_subrogation=None)
+        return self.boxes.model_copy(update={"remarks": nothing}).values()
 
     @cached_property
     def _lines(self) -> list[Line]:

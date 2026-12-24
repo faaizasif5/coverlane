@@ -439,6 +439,8 @@ def test_nothing_is_called_missing_if_another_page_is_a_certificate_too() -> Non
         ),
         pytest.param("Y", "no", "Not an additional insured.", (UNCLEAR, None), id="contradiction"),
         pytest.param(None, None, "Work at the site.", (UNCLEAR, None), id="skipped"),
+        # The printed "If yes, describe below" can stand in the column.
+        pytest.param(None, "yes", "Work at the site.", (UNCONFIRMED, True), id="only a remark"),
     ],
 )
 def test_a_yes_or_no_needs_its_column(
