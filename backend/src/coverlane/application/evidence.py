@@ -17,10 +17,10 @@ from coverlane.domain.certificate import (
 )
 from coverlane.domain.document import Box, Document, Line, Word
 
-_DATES = frozenset(name for name in FieldName if name.endswith("_date"))
-_LIMITS = frozenset(name for name in FieldName if name.endswith("_limit"))
+DATES = frozenset(name for name in FieldName if name.endswith("_date"))
+LIMITS = frozenset(name for name in FieldName if name.endswith("_limit"))
 _POLICY_NUMBERS = frozenset(name for name in FieldName if name.endswith("_policy_number"))
-_LABELS = {
+LABELS = {
     FieldName.ADDITIONAL_INSURED: re.compile(
         r"\b(?:additional|addl|add'l)[ .-]+(?:insureds?|insd)\b", re.I
     ),
@@ -80,7 +80,7 @@ class Claim:
 
 
 @dataclass(frozen=True)
-class _Match:
+class Match:
     value: FieldValue
     line: Line
     # Every copy of the value on the line, because any of them could be meant.
@@ -98,7 +98,7 @@ def check_claims(
     The standard form always prints some of those, so there only its remarks count (ADR 24).
     """
     forms, others = split_pages(document)
-    marks = {name: [mark for form in forms for mark in form.marks()[name]] for name in _LABELS}
+    marks = {name: [mark for form in forms for mark in form.marks()[name]] for name in LABELS}
     matches = {
         name: [
             _confirm_mark(claim, marks.get(name, [])) or _confirm(name, claim, document)
@@ -108,7 +108,7 @@ def check_claims(
     }
     confirmed = {name: [match for match in found if match] for name, found in matches.items()}
     searched = [line for form in forms for line in form.remarks] + others
-    doubtful = _fields_left_out(confirmed, searched)
+    doubtful = fields_left_out(confirmed, searched)
     if forms:
         doubtful |= _incomplete_policies(matches)
     # Policies can have different answers, and the LLM can leave some out.
@@ -132,7 +132,7 @@ def check_claims(
         elif not found:
             fields[name] = ExtractedField(FieldStatus.MISSING)
         else:
-            fields[name] = _accept(found[0])
+            fields[name] = accept(found[0])
     return fields
 
 
@@ -155,13 +155,13 @@ def _incomplete_policies(matches: Mapping[FieldName, Sequence[object]]) -> set[F
     return doubtful
 
 
-def _accept(match: _Match) -> ExtractedField:
+def accept(match: Match) -> ExtractedField:
     box = _around([word for copy in match.copies for word in copy])
-    evidence = Evidence(match.line.page, box, _text(match.copies[0]))
+    evidence = Evidence(match.line.page, box, text_of(match.copies[0]))
     return ExtractedField(FieldStatus.FOUND, match.value, evidence)
 
 
-def _confirm_mark(claim: Claim, marks: Sequence[Mark]) -> _Match | None:
+def _confirm_mark(claim: Claim, marks: Sequence[Mark]) -> Match | None:
     """Confirm an answer that is only an X, a Y or an N in a column of the standard form."""
     for mark in marks:
         if (
@@ -170,30 +170,30 @@ def _confirm_mark(claim: Claim, marks: Sequence[Mark]) -> _Match | None:
             and _comparable(claim.quote) == _comparable(mark.word.text)
             and claim.value.strip().casefold() == ("yes" if mark.value else "no")
         ):
-            return _Match(mark.value, mark.line, [(mark.word,)])
+            return Match(mark.value, mark.line, [(mark.word,)])
     return None
 
 
-def _confirm(name: FieldName, claim: Claim, document: Document) -> _Match | None:
+def _confirm(name: FieldName, claim: Claim, document: Document) -> Match | None:
     line = next((line for line in document.lines if line.number == claim.line), None)
     claimed = parse_value(name, claim.value)
     if not line or claimed is None:
         return None
 
     copies = _find(claim.quote, line)
-    if name in _LABELS:
+    if name in LABELS:
         # "Yes" alone could answer another question on the same line.
         copies = [copy for copy in copies if _find_answers(name, copy)]
         copies = copies or _find_answers(name, line.words)
-    elif not copies and name in _DATES | _LIMITS:
+    elif not copies and name in DATES | LIMITS:
         # The LLM often rewrites May 9, 2027 as 2027-05-09. The value must still be on the line.
         copies = _find_value(name, claimed, line)
 
     # The value comes from the document's own words, not from the LLM's copy of them.
-    values = [parse_value(name, _text(copy)) for copy in copies]
+    values = [parse_value(name, text_of(copy)) for copy in copies]
     if not values or any(value is None or not _same(value, claimed) for value in values):
         return None
-    return _Match(claimed if values[0] is None else values[0], line, copies)
+    return Match(claimed if values[0] is None else values[0], line, copies)
 
 
 def _find(quote: str, line: Line) -> list[tuple[Word, ...]]:
@@ -201,13 +201,13 @@ def _find(quote: str, line: Line) -> list[tuple[Word, ...]]:
     wanted = _comparable(quote)
     if not wanted:
         return []
-    return [words for words in _runs(line, len(wanted)) if _comparable(_text(words)) == wanted]
+    return [words for words in runs(line, len(wanted)) if _comparable(text_of(words)) == wanted]
 
 
 def _find_value(name: FieldName, value: FieldValue, line: Line) -> list[tuple[Word, ...]]:
     for size in range(1, _MAX_VALUE_WORDS + 1):
         if copies := [
-            words for words in _runs(line, size) if parse_value(name, _text(words)) == value
+            words for words in runs(line, size) if parse_value(name, text_of(words)) == value
         ]:
             return copies
     return []
@@ -215,10 +215,10 @@ def _find_value(name: FieldName, value: FieldValue, line: Line) -> list[tuple[Wo
 
 def _find_answers(name: FieldName, words: tuple[Word, ...]) -> list[tuple[Word, ...]]:
     """Find each label of a yes/no field, up to the first answer after it."""
-    text = _text(words)
-    others = [label for other, label in _LABELS.items() if other != name]
+    text = text_of(words)
+    others = [label for other, label in LABELS.items() if other != name]
     found: list[tuple[Word, ...]] = []
-    for label in _LABELS[name].finditer(text):
+    for label in LABELS[name].finditer(text):
         answer = YES_OR_NO.search(text, label.end())
         # An answer after another label belongs to that one.
         if answer and not any(other.search(text, label.end(), answer.start()) for other in others):
@@ -228,22 +228,22 @@ def _find_answers(name: FieldName, words: tuple[Word, ...]) -> list[tuple[Word, 
     return found
 
 
-def _fields_left_out(
-    confirmed: Mapping[FieldName, Sequence[_Match]], lines: Sequence[Line]
+def fields_left_out(
+    confirmed: Mapping[FieldName, Sequence[Match]], lines: Sequence[Line]
 ) -> set[FieldName]:
     # Only a field of the same kind explains a date or an amount. A long name could hide one.
     policy_numbers = _policy_number_words(confirmed)
-    dates = _words_of(confirmed, _DATES) | policy_numbers
-    amounts = _words_of(confirmed, _LIMITS) | policy_numbers
+    dates = _words_of(confirmed, DATES) | policy_numbers
+    amounts = _words_of(confirmed, LIMITS) | policy_numbers
 
     left_out: set[FieldName] = set()
     for line in lines:
         for index, word in enumerate(line.words):
-            if (line.number, word) not in dates and _looks_like_date(line.words, index):
-                left_out |= _could_belong_to(line, _DATES, confirmed)
+            if (line.number, word) not in dates and looks_like_date(line.words, index):
+                left_out |= _could_belong_to(line, DATES, confirmed)
             if (line.number, word) not in amounts and _looks_like_amount(line.words, index):
-                left_out |= _could_belong_to(line, _LIMITS, confirmed)
-        for name, label in _LABELS.items():
+                left_out |= _could_belong_to(line, LIMITS, confirmed)
+        for name, label in LABELS.items():
             explained = _words_of(confirmed, {name})
             for mention in label.finditer(line.text):
                 last_word = line.words[line.text.count(" ", 0, mention.end())]
@@ -253,7 +253,7 @@ def _fields_left_out(
 
 
 def _from_the_wrong_place(
-    confirmed: Mapping[FieldName, Sequence[_Match]], form: FormPage
+    confirmed: Mapping[FieldName, Sequence[Match]], form: FormPage
 ) -> set[FieldName]:
     """Find values from the row of another policy, or from the row of a limit we do not check."""
     page = form.policies[0].page if form.policies else None
@@ -261,7 +261,7 @@ def _from_the_wrong_place(
     remarks = {line.number for line in form.remarks}
 
     wrong: set[FieldName] = set()
-    for name in _DATES | _LIMITS | _POLICY_NUMBERS:
+    for name in DATES | LIMITS | _POLICY_NUMBERS:
         for match in confirmed[name]:
             number = match.line.number
             if match.line.page != page or number in remarks:
@@ -269,13 +269,13 @@ def _from_the_wrong_place(
             # Empty if the name of the policy could not be read.
             policies = rows.get(number)
             own_row = policies is not None and (not policies or name.startswith(tuple(policies)))
-            if not own_row or (name in _LIMITS and not _has_label(name, match.line, form)):
+            if not own_row or (name in LIMITS and not _has_label(name, match.line, form)):
                 wrong.add(name)
     return wrong
 
 
 def _insurers_with_another_letter(
-    confirmed: Mapping[FieldName, Sequence[_Match]], form: FormPage
+    confirmed: Mapping[FieldName, Sequence[Match]], form: FormPage
 ) -> set[FieldName]:
     """Find insurers whose letter in the list is not the one beside the policy."""
     wrong: set[FieldName] = set()
@@ -283,7 +283,7 @@ def _insurers_with_another_letter(
         insurer = FieldName(f"{policy}insurer")
         rows = [
             match.line
-            for name in _DATES | _POLICY_NUMBERS
+            for name in DATES | _POLICY_NUMBERS
             if name.startswith(policy)
             for match in confirmed[name]
         ]
@@ -307,30 +307,29 @@ def _has_label(name: FieldName, line: Line, form: FormPage) -> bool:
 
 
 def _rows_with_unexplained_dates(
-    confirmed: Mapping[FieldName, Sequence[_Match]], form: FormPage
+    confirmed: Mapping[FieldName, Sequence[Match]], form: FormPage
 ) -> set[FieldName]:
     """Return the dates and the empty fields of each policy with a date that nothing explains.
 
     The LLM skipped the policy, or took a date from the wrong column.
     """
-    dates = _words_of(confirmed, _DATES) | _policy_number_words(confirmed)
+    dates = _words_of(confirmed, DATES) | _policy_number_words(confirmed)
     doubtful: set[FieldName] = set()
     for line, policies in form.rows():
         if any(
-            (line.number, word) not in dates and _looks_like_date(line.words, index)
+            (line.number, word) not in dates and looks_like_date(line.words, index)
             for index, word in enumerate(line.words)
         ):
             doubtful |= {
                 name
                 for name in FieldName
-                if name.startswith(tuple(policies or ()))
-                and (name in _DATES or not confirmed[name])
+                if name.startswith(tuple(policies or ())) and (name in DATES or not confirmed[name])
             }
     return doubtful
 
 
 def _could_belong_to(
-    line: Line, kind: Set[FieldName], confirmed: Mapping[FieldName, Sequence[_Match]]
+    line: Line, kind: Set[FieldName], confirmed: Mapping[FieldName, Sequence[Match]]
 ) -> set[FieldName]:
     """Return the fields of the policies the line names, or of all policies if it names none.
 
@@ -347,7 +346,7 @@ def _could_belong_to(
 
 
 def _words_of(
-    confirmed: Mapping[FieldName, Sequence[_Match]], names: Set[FieldName]
+    confirmed: Mapping[FieldName, Sequence[Match]], names: Set[FieldName]
 ) -> set[tuple[int, Word]]:
     return {
         (match.line.number, word)
@@ -359,7 +358,7 @@ def _words_of(
 
 
 def _policy_number_words(
-    confirmed: Mapping[FieldName, Sequence[_Match]],
+    confirmed: Mapping[FieldName, Sequence[Match]],
 ) -> set[tuple[int, Word]]:
     """Policy numbers such as GL-12-34-5678 look like dates. A real date does not count."""
     return {
@@ -373,11 +372,11 @@ def _policy_number_words(
     }
 
 
-def _looks_like_date(words: tuple[Word, ...], index: int) -> bool:
+def looks_like_date(words: tuple[Word, ...], index: int) -> bool:
     text = words[index].text
     if _NUMERIC_DATE.search(text):
         return True
-    nearby = _text(words[max(index - 1, 0) : index + 2])
+    nearby = text_of(words[max(index - 1, 0) : index + 2])
     return bool(_MONTH.search(text)) and any(character.isdigit() for character in nearby)
 
 
@@ -392,7 +391,7 @@ def _looks_like_amount(words: tuple[Word, ...], index: int) -> bool:
     return has_digit and (has_currency or after in _LARGE_NUMBER_WORDS)
 
 
-def _runs(line: Line, size: int) -> list[tuple[Word, ...]]:
+def runs(line: Line, size: int) -> list[tuple[Word, ...]]:
     return [line.words[start : start + size] for start in range(len(line.words) - size + 1)]
 
 
@@ -400,7 +399,7 @@ def _same(one: FieldValue, other: FieldValue) -> bool:
     return _comparable(str(one)) == _comparable(str(other))
 
 
-def _text(words: tuple[Word, ...]) -> str:
+def text_of(words: tuple[Word, ...]) -> str:
     return " ".join(word.text for word in words)
 
 
