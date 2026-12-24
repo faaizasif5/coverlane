@@ -23,6 +23,8 @@ import { EmailForm } from "./email-form";
 import { HighlightProvider } from "./evidence";
 import { FieldsForm } from "./fields-form";
 import { Findings } from "./findings";
+import { PolicyDates } from "./policy-dates";
+import { Workspace } from "./workspace";
 
 export const metadata: Metadata = { title: `Check | ${brand.name}` };
 
@@ -87,12 +89,16 @@ async function Check({
       }
     >
       <HighlightProvider fields={review.fields}>
-        <div className="grid items-start gap-8 lg:grid-cols-2">
-          <CertificatePanel checkId={review.id} />
-          <div className="min-w-0 space-y-8">
+        <Workspace
+          certificate={<CertificatePanel checkId={review.id} />}
+          workLabel={
+            review.status === "awaiting_confirmation" ? "Fields" : "Result"
+          }
+        >
+          <div className="space-y-6">
             <Work review={review} />
           </div>
-        </div>
+        </Workspace>
       </HighlightProvider>
     </Page>
   );
@@ -124,6 +130,9 @@ function Work({ review }: { review: Review }) {
         </Notice>
       )}
       {findings.length > 0 && <Findings findings={findings} />}
+      {review.confirmed_at && (
+        <PolicyDates fields={fields} day={review.as_of} />
+      )}
       {email &&
         (status === "awaiting_approval" ? (
           <EmailForm

@@ -108,6 +108,11 @@
     color: var(--foreground);
   }
 
+  /* A field that gets the focus must not end up behind the bars that stay in view. */
+  html:has([data-bottom-bar]) {
+    scroll-padding-block: 4.5rem 11rem;
+  }
+
   button:not(:disabled) {
     cursor: pointer;
   }

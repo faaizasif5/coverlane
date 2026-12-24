@@ -174,8 +174,8 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 | Overview | How many vendors there are, have issues, expire soon or were not checked. Vendors grouped by their newest result: issues found, expiring within 30 days, or no issues found. A newer certificate that has no result yet is shown as a note, so known issues stay visible. |
 | Vendors | All vendors with status, first issue and latest check. Search by name or email, and filter by status. |
 | Vendor page | Policies that have expired since the newest result or will within 30 days. Each check with its issues, and what a corrected certificate fixed, left open or added. It says if the requirements changed in between. |
-| Review screen | Document with highlighted evidence on the left (ADR 16). On the right, the fields to confirm or correct, then the findings and the email to approve. Every unclear field needs a value or a "Not on the certificate" tick, and so does every policy with missing fields. The email's address, subject and text can be edited while approving it. |
-| Agent run page | Live steps (ADR 17) and a "Break it" panel |
+| Review screen | Document with highlighted evidence on the left (ADR 16), with zoom and page buttons. On the right, the fields to confirm or correct, then the findings and the email to approve. Every unclear field needs a value or a "Not on the certificate" tick, and so does every policy with missing fields. A bar counts what is filled in and what still needs a person, and leads to the next one. The email's address, subject and text can be edited while approving it. A finished check shows the confirmed policy dates against the day it is about. A small screen shows either the document or the fields. |
+| Agent run page | Live steps (ADR 17), how long the automatic ones took, their technical details, and a "Break it" panel |
 | Welcome | Asks a new user for their company's name |
 | Settings | The company's name and its requirements. Changes to requirements apply to new checks. |
 

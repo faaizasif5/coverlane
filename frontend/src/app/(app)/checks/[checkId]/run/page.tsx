@@ -65,8 +65,9 @@ async function Run({
       }
     >
       {/* Breaking a check opens another run on this same page. */}
-      <LiveRun key={run.id} loaded={run} />
-      {run.can_break && <BreakIt vendorId={run.vendor.id} />}
+      <LiveRun key={run.id} loaded={run}>
+        {run.can_break && <BreakIt vendorId={run.vendor.id} />}
+      </LiveRun>
     </Page>
   );
 }

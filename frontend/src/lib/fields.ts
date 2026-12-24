@@ -133,3 +133,86 @@ export function quoteIfDifferent(field: ReviewedField): string | null {
   const shown = displayValue(field.name, field.value);
   return [field.value, shown].includes(quote) ? null : quote;
 }
+
+/** The text of a field's input before a person changes it. */
+export function editable(name: FieldName, value: string | null): string {
+  if (value === null) return "";
+  return kindOf(name) === "dollars" ? groupDigits(value) : value;
+}
+
+export interface Answers {
+  /** What each field's input says. */
+  texts: Record<string, string>;
+  /** Names of fields, and titles of groups for their missing fields. */
+  absent: ReadonlySet<string>;
+}
+
+export interface Reading {
+  values: Record<string, string | null>;
+  notOnCertificate: FieldName[];
+  /** What stops the confirmation, by the name of a field or the title of a group. */
+  errors: Record<string, string>;
+  /** How many fields the errors are about. */
+  open: number;
+}
+
+/**
+ * Reads a person's answers. A field can only stay empty if they say that it is not on the
+ * certificate: one by one, or together for the ones reported as missing.
+ */
+export function readAnswers(
+  fields: ReviewedField[],
+  { texts, absent }: Answers,
+): Reading {
+  const byName = new Map(fields.map((field) => [field.name, field]));
+  const reading: Reading = {
+    values: {},
+    notOnCertificate: [],
+    errors: {},
+    open: 0,
+  };
+  for (const group of FIELD_GROUPS) {
+    for (const { name } of group.fields) {
+      const text = texts[name] ?? "";
+      if (text.trim()) {
+        const typed = readTyped(name, text);
+        if ("error" in typed) {
+          reading.errors[name] = typed.error;
+          reading.open += 1;
+        } else {
+          reading.values[name] = typed.value;
+        }
+        continue;
+      }
+      const isMissing = byName.get(name)?.status === "missing";
+      const key = isMissing ? group.title : name;
+      if (absent.has(key)) {
+        reading.values[name] = null;
+        reading.notOnCertificate.push(name);
+      } else {
+        reading.errors[key] = isMissing
+          ? "Look for these on the certificate. Fill them in, or tick this box."
+          : "Enter a value, or tick the box.";
+        reading.open += 1;
+      }
+    }
+  }
+  return reading;
+}
+
+/** Counts answers. It never says that a person has compared them with the document. */
+export function progressOf({
+  values,
+  notOnCertificate,
+  open,
+}: Reading): string {
+  const absent = notOnCertificate.length;
+  const answered = Object.keys(values).length;
+  return [
+    `${answered - absent} of ${answered + open} filled in`,
+    absent > 0 && `${absent} not on the certificate`,
+    open > 0 && `${open} ${open === 1 ? "needs" : "need"} you`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}

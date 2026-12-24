@@ -34,6 +34,7 @@ test("a new user has a certificate with an issue corrected", async ({
   await upload(page, "expired.pdf");
   await page.getByRole("link", { name: /^Coverage on/ }).click();
 
+  await page.waitForURL("**/checks/*");
   // Stays open in its own tab and is never reloaded, so every step has to arrive live.
   const steps = await context.newPage();
   const stream = steps.waitForResponse(/\/run\/events$/);

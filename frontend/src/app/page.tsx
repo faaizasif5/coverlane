@@ -10,11 +10,19 @@ import { BrandLink } from "@/components/brand-link";
 import { DemoButton } from "@/components/demo-button";
 import { Button } from "@/components/ui/button";
 import { brand } from "@/lib/brand";
+import { CoverageTimeline } from "@/components/coverage-timeline";
 import { isBreakItEnabled, isDemoEnabled } from "@/lib/demo";
 import { isEmailLinkEnabled, isGoogleEnabled } from "@/lib/sign-in-options";
 
-import { CoverageTimeline } from "./coverage-timeline";
 import reviewScreen from "./review-screen.png";
+
+// The dates on the sample certificate with the expired policy.
+const SAMPLE_POLICIES = [
+  { name: "General liability", from: "2025-03-01", until: "2026-02-28" },
+  { name: "Auto liability", from: "2026-09-15", until: "2027-09-14" },
+  { name: "Workers’ compensation", from: "2026-08-01", until: "2027-07-31" },
+  { name: "Umbrella", from: "2026-07-01", until: "2027-06-30" },
+];
 
 const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"] });
 const HEADING = `${archivo.className} [font-stretch:112%] font-semibold tracking-tight text-balance`;
@@ -74,7 +82,17 @@ export default async function HomePage() {
               <ApiWakeUp />
             </div>
           </div>
-          <CoverageTimeline />
+          <figure className="rounded-lg border bg-card px-5 pt-5 pb-6 sm:px-8 sm:pt-7 sm:pb-8">
+            <figcaption className="mb-6 max-w-prose text-muted-foreground">
+              One certificate from the demo. Three policies run past the first
+              day of work. General liability ended nine months before it.
+            </figcaption>
+            <CoverageTimeline
+              policies={SAMPLE_POLICIES}
+              day="2026-12-01"
+              dayLabel="Work starts"
+            />
+          </figure>
         </section>
 
         <section aria-labelledby="steps" className="space-y-10">
