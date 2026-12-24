@@ -334,6 +334,16 @@ def test_two_policies_of_one_kind_leave_what_differs_to_a_person() -> None:
     assert result[GL_EACH].status is FOUND
 
 
+def test_the_limit_of_one_policy_does_not_speak_for_a_second_one() -> None:
+    second = GENERAL | {"policy_number": "GL-SYN-9009", "each_occurrence": None}
+
+    result = fields(boxes(GENERAL, second, AUTO))
+
+    assert result[GL_EACH].status is UNCONFIRMED
+    # Both rows state this one.
+    assert result[GL_AGGREGATE].status is FOUND
+
+
 def test_policies_that_share_a_number_keep_their_own_dates() -> None:
     page = changed(366, {250: "GL-SYN-1001"})
 

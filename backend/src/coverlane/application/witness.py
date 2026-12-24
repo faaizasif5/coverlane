@@ -106,6 +106,7 @@ class _Comparison:
             for name in FieldName
             if name.startswith(policy) and name not in LIMITS
         }
+        doubtful |= {name for name in LIMITS if self._lacks_a_limit(name)}
         stated = tuple(policy for policy in POLICIES if self._may_be_stated(policy))
         return {
             name: self._answer(name)
@@ -136,6 +137,13 @@ class _Comparison:
             places = [Match(value, line, [run]) for line, run in self._row_of(name)]
         evidence = accept(places[0]).evidence if places else None
         return ExtractedField(FieldStatus.UNCONFIRMED, value, evidence)
+
+    def _lacks_a_limit(self, name: FieldName) -> bool:
+        """Whether the model copied this limit for only some of several policies of one kind."""
+        policy = next(policy for policy in POLICIES if name.startswith(policy))
+        numbers = self._values[FieldName(f"{policy}policy_number")]
+        differ = len({_plain(number) for number in numbers}) > 1
+        return differ and len(self._values[name]) < len(numbers)
 
     def _may_be_stated(self, policy: str) -> bool:
         """Whether the certificate has the policy, although the model skipped some or all of it."""
