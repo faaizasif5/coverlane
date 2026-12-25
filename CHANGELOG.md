@@ -2,6 +2,24 @@
 
 Notable changes to Coverlane, one entry per release.
 
+## v0.7.0 - 2026-12-25
+
+Fewer values on real certificates need a person, and pictures of the usual form show less to Groq. On 10 new certificates, 80% of the fields were correct without a person, compared with 67% before, and no wrong value was shown as read. These were easier than the ones that we tested for v0.6.0, because only one was a scan. It still misses our pass mark of 90%, so a person confirms every certificate ([results](docs/evals.md)).
+
+### Added
+
+- When the app reads the picture of the industry's standard form, it finds dates, limits, insurers and yes/no answers by their usual places, even if their own labels are unreadable. Enough other labels must be readable. Older editions, tilted pages and certificates read after Groq's free limit is used up are read as before ([ADR 29](docs/adr/0029-form-layout.md))
+- Dates with dashes, such as 06-30-2027, are read in US order
+
+### Changed
+
+- If the form's layout is known, everything outside the boxes that the app reads is covered before a picture goes to Groq. Phone numbers that a scan split are then covered too, except in the table, and so are "Attn" lines in the boxes of the insured and the certificate holder. Some names can still be sent, and the privacy page says so
+- If the form's layout is known, a date or limit counts as read only if it is in its own box, and is not just a part of what is there
+
+### Fixed
+
+- A page is no longer sent as a picture if the text behind it is upside down or sideways, because the wrong places were covered. The app reads its text instead. It still does not notice a turned scan with normal text behind it
+
 ## v0.6.1 - 2026-12-25
 
 ### Changed
