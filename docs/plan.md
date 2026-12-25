@@ -107,3 +107,13 @@ That test also showed two gaps in the app. It did not understand dates written a
 | Done | `feat/read-pictures` | The app reads the picture and compares it with the text (ADR 27), and one test with 10 new certificates. On in the live app since 2026-12-25 |
 | Done | `feat/form-layout` | The check finds the boxes of the form by its usual layout if their labels are unreadable (ADR 29), and dates can have dashes |
 | Done | `feat/cover-more` | More private details are covered before a picture is sent, and one test of both with ten new certificates |
+
+## Phase 7: Scans
+
+On the scans that we knew, 61% of the fields were correct without a person, compared with 88% on normal PDFs. **Done when** fixes for the causes in our own check are tested once on ten new scans, and only what passes a rule that we set before stays.
+
+They failed. The known scans rose to 67%, but on ten new ones 57% were correct, compared with 58% before ([results](evals.md)). So we took them out, and only two stricter rules stay (ADR 30). The test also showed that a limit is misread if the scanner cut off the edge of the page. That is not fixed yet.
+
+| Status | Branch | Delivers |
+|---|---|---|
+| Done | `feat/scan-details` | A "yes" that the text does not support stays empty, a policy number must fill its box, and one test with ten new scans |
