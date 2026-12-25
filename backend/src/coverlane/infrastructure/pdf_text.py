@@ -30,11 +30,6 @@ _LINE_TOLERANCE = 3
 _MIN_WORDS_OVER_IMAGE = 20
 _LARGE_IMAGE = 0.5
 _CONTROL_CHARACTER = re.compile(r"[\x00-\x1f\x7f]")
-# How pdfplumber writes a character that its font has no letter for, and a tab, which some scanners
-# write around words.
-_UNKNOWN = re.compile(r"\(cid:\d+\)")
-_TAB = "(cid:9)"
-_TABS_AROUND = re.compile(r"^(?:\(cid:9\))+|(?:\(cid:9\))+$")
 
 
 def read_pdf(data: bytes) -> Document:
@@ -42,30 +37,19 @@ def read_pdf(data: bytes) -> Document:
     if len(data) > MAX_BYTES:
         raise UnsupportedPdfError(PdfProblem.TOO_LARGE)
 
-    rows: list[tuple[int, tuple[Word, ...]]] = []
-    # The same without tabs.
-    cleaned: list[tuple[int, tuple[Word, ...]]] = []
+    lines: list[Line] = []
     widths: list[float] = []
     scanned = False
     with _parser_errors_hidden(), pdfplumber.open(BytesIO(data)) as pdf:
         if len(pdf.pages) > MAX_PAGES:
             raise UnsupportedPdfError(PdfProblem.TOO_LONG)
         for page in pdf.pages:
-            on_page = [(page.page_number, words) for words in _lines_of_words(page)]
-            rows += on_page
+            for words in _lines_of_words(page):
+                lines.append(Line(len(lines) + 1, page.page_number, words))
             widths.append(float(page.width))
-            is_scanned = _is_mostly_images(page, _visible_part(page))
-            scanned = scanned or is_scanned
-            if is_scanned and any(_TAB in word.text for _, words in on_page for word in words):
-                on_page = [(page.page_number, words) for words in _lines_of_words(page, tabs=False)]
-            cleaned += on_page
+            scanned = scanned or _is_mostly_images(page, _visible_part(page))
             page.close()
 
-    # A font can also use the number of the tab for a letter or a digit. Then it has others like it.
-    unknown = {code for _, words in rows for word in words for code in _UNKNOWN.findall(word.text)}
-    if unknown == {_TAB}:
-        rows = cleaned
-    lines = [Line(number, page, words) for number, (page, words) in enumerate(rows, start=1)]
     if not lines:
         raise UnsupportedPdfError(PdfProblem.NO_TEXT)
     if (
@@ -76,14 +60,14 @@ def read_pdf(data: bytes) -> Document:
     return Document(tuple(lines), scanned, tuple(widths))
 
 
-def _lines_of_words(page: Page, *, tabs: bool = True) -> list[tuple[Word, ...]]:
+def _lines_of_words(page: Page) -> list[tuple[Word, ...]]:
     if _has_filled_form(page):
         raise UnsupportedPdfError(PdfProblem.FILLED_FORM)
     visible = _visible_part(page)
     words = [
         # Fonts can produce control characters. Nobody could see them to confirm them.
         word | {"text": text}
-        for word in (page.extract_words() if tabs else _words_without_tabs(page))
+        for word in page.extract_words()
         if (text := _CONTROL_CHARACTER.sub("", word["text"]))
         # Nobody could see text outside the visible part to confirm it.
         and word["x1"] > visible.left
@@ -109,22 +93,6 @@ def _lines_of_words(page: Page, *, tabs: bool = True) -> list[tuple[Word, ...]]:
         )
         for line in cluster_objects(words, itemgetter("top"), tolerance=_LINE_TOLERANCE)
     ]
-
-
-def _words_without_tabs(page: Page) -> list[dict[str, Any]]:
-    """Return the words without the tabs around them, which would make their boxes wider."""
-    words: list[dict[str, Any]] = []
-    for word in page.extract_words(return_chars=True):
-        characters: list[dict[str, Any]] = word["chars"]
-        places = [index for index, each in enumerate(characters) if each["text"] != _TAB]
-        if not places:
-            continue
-        kept = characters[places[0] : places[-1] + 1]
-        # pdfplumber's text of the word has joined letters as separate ones.
-        text = _TABS_AROUND.sub("", word["text"])
-        sides = {"x0": min(each["x0"] for each in kept), "x1": max(each["x1"] for each in kept)}
-        words.append(word | sides | {"text": text})
-    return words
 
 
 def _visible_part(page: Page) -> Box:
