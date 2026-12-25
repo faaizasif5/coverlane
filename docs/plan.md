@@ -85,6 +85,7 @@ Landing page, deployment, README with architecture diagram, screenshots, measure
 | Done | `feat/redesign-public` | Landing page, sign-in, welcome, demo ended and privacy, and new screenshots |
 | Done | `feat/deploy` | One container for the API and worker (ADR 23), hosting settings, a [deployment guide](deploy.md), and a first test of the whole workflow on the real hosts |
 | Done | `docs/launch` | README with live link, diagram, screenshots, measured results and known limitations, and the changelog |
+| Done | `chore/automatic-migrations` | A release applies its own migrations to the live database (ADR 28), and CI no longer fails at random because of a used port |
 
 ## Phase 6: Real certificates
 
@@ -99,4 +100,4 @@ On 10 new certificates, 59% of the fields were correct without a person, compare
 | Done | `fix/standard-form` | A check that understands the industry's standard form, and policy numbers on scans left to a person (ADR 24) |
 | Done | `fix/incomplete-replies` | A reply that lacks some fields is still used, yes/no columns are read, and more fields of a scan go to a person (ADR 25) |
 | Done | `feat/please-check` | A value that nothing confirms is filled in, and a person must tick or correct it (ADR 26) |
-| Done | `feat/read-pictures` | The app reads the picture and compares it with the text (ADR 27), and one test with 10 new certificates. Off until both hosts run a release with it |
+| Done | `feat/read-pictures` | The app reads the picture and compares it with the text (ADR 27), and one test with 10 new certificates. On in the live app since 2026-12-25 |
