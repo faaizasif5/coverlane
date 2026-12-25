@@ -2,18 +2,29 @@
 
 Notable changes to Coverlane, one entry per release.
 
-## Unreleased
+## v0.6.0 - 2026-12-25
+
+Coverlane now handles real certificates better. We used 20 public ones to improve it and 10 new ones to test it. It still misses our pass mark, so a person confirms every certificate ([results](docs/evals.md)).
 
 ### Added
 
-- The review screen can fill in a value that nothing else confirms and mark it "Please check". A person must correct it or tick that they compared it
-- Scans and the industry's standard form can be read from a picture of the page, with contact details and signatures covered. The text behind the picture must confirm each value. This is off unless `GROQ_VISION_MODEL` is set
+- Scans and the industry's standard form can be read from a picture of the page, which goes to Groq. Contact details and signatures are covered where the app finds them, but it can miss some. The text behind the picture must confirm each value. **This is off unless `GROQ_VISION_MODEL` is set, and still off in the live app.**
+- If nothing confirms a value from the picture, the review screen fills it in and marks it "Please check". A person must correct it or tick that they compared it
 
 ### Changed
 
+- More fields are read from the text of the industry's standard form, and uncertain ones on scans go to a person
+- An AI reply that lacks some fields is used instead of refused
 - The page says so if the bot check before a demo takes longer than three seconds
 - A new logo
-- More fields are read from real certificates on the industry's standard form, and uncertain ones on scans go to a person. On 10 new ones, 59% of the fields were correct without a person when the picture was read, so a person still confirms every certificate ([results](docs/evals.md))
+
+### Known gaps
+
+- **The live app still reads only the text.** On the 10 new certificates, that got 49% of the fields right without a person, compared with 59% with the picture. Two wrong values looked certain, and 19 stated values were reported as missing. Reading the picture is turned on only after this release runs on both hosts.
+- With the picture, one wrong value looked certain. That mistake is fixed, but not yet tested with new certificates.
+- Scans stay the hardest. Even with the picture, 42% of their fields were right without a person.
+- Files with more than five pages are refused. Of the first 20 real certificates, 17 were inside longer files, so we cut out their page first.
+- Groq's free plan allows about one picture a minute, and an estimated 40 to 50 a day for all users together. After that, the app reads only the text.
 
 ## v0.5.0 - 2026-12-24
 
