@@ -27,9 +27,9 @@ REQUIREMENTS = Requirements(
     auto_liability=1_000_000,
     additional_insured=True,
 )
-# The hidden instructions leave two values unclear. Our checks refused Groq's emails for the likely
-# answers, because they named a policy that the issue does not. So that sample uses the fixed
-# wording, as it would with the LLM.
+# The hidden instructions leave three values unclear. Our checks refused Groq's emails for the
+# likely answers, because they named a policy that the issue does not. So that sample uses the
+# fixed wording, as it would with the LLM.
 WITH_EMAIL = (Sample.EXPIRED,)
 
 

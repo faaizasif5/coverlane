@@ -38,12 +38,16 @@ def read_pdf(data: bytes) -> Document:
         raise UnsupportedPdfError(PdfProblem.TOO_LARGE)
 
     lines: list[Line] = []
+    widths: list[float] = []
+    scanned = False
     with _parser_errors_hidden(), pdfplumber.open(BytesIO(data)) as pdf:
         if len(pdf.pages) > MAX_PAGES:
             raise UnsupportedPdfError(PdfProblem.TOO_LONG)
         for page in pdf.pages:
             for words in _lines_of_words(page):
                 lines.append(Line(len(lines) + 1, page.page_number, words))
+            widths.append(float(page.width))
+            scanned = scanned or _is_mostly_images(page, _visible_part(page))
             page.close()
 
     if not lines:
@@ -53,7 +57,7 @@ def read_pdf(data: bytes) -> Document:
         or sum(len(line.aligned_text) for line in lines) > _MAX_ALIGNED_CHARACTERS
     ):
         raise UnsupportedPdfError(PdfProblem.TOO_LONG)
-    return Document(tuple(lines))
+    return Document(tuple(lines), scanned, tuple(widths))
 
 
 def _lines_of_words(page: Page) -> list[tuple[Word, ...]]:
@@ -120,9 +124,13 @@ def _visible_part(page: Page) -> Box:
 def _is_scan(page: Page, visible: Box, word_count: int) -> bool:
     if word_count == 0:
         return bool(page.images)
+    return word_count < _MIN_WORDS_OVER_IMAGE and _is_mostly_images(page, visible)
+
+
+def _is_mostly_images(page: Page, visible: Box) -> bool:
     covered = sum(image["width"] * image["height"] for image in page.images)
     area = (visible.right - visible.left) * (visible.bottom - visible.top)
-    return covered >= _LARGE_IMAGE * area and word_count < _MIN_WORDS_OVER_IMAGE
+    return bool(covered >= _LARGE_IMAGE * area)
 
 
 def _has_filled_form(page: Page) -> bool:

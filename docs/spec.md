@@ -18,7 +18,7 @@ It is a portfolio project showing production-grade agent engineering. Constraint
 
 1. The user uploads a certificate PDF or picks a sample.
 2. Extract the fields, each with the page and bounding box it came from.
-3. Pause for a person to confirm or correct the fields. This happens for every certificate, with unclear and missing fields highlighted (ADR 9).
+3. Pause for a person to confirm or correct the fields. This happens for every certificate, with unconfirmed, unclear and missing fields highlighted (ADR 9).
 4. Check the confirmed fields against the organization's requirements in deterministic code. The LLM never decides whether a rule passes.
 5. If there are issues, an LLM drafts an email asking the vendor for a fix. Code checks its facts, and fixed wording is used if there is no usable draft (ADR 13).
 6. Pause for a person to approve, edit or reject the draft.
@@ -136,11 +136,14 @@ Test behavior, not implementation details. Never weaken, skip or delete a test t
 
 Fields: insured name, certificate holder, insurers, policy numbers, effective and expiry dates, general liability limits, auto limit, workers' compensation, umbrella limit, additional insured, waiver of subrogation.
 
-- Each field has a value, evidence location and status: `found`, `missing` or `unclear`.
+- Each field has a status: `found`, `unconfirmed`, `missing` or `unclear`. A `found` value always has its location on the page. An `unconfirmed` value was read, but nothing else on the certificate confirms it, and its location is not always known (ADR 26). The others have no value.
 - The LLM lists every place that states a field, each with a value, a quote and a line number, never coordinates. Our code finds the value at that line, computes the box, and parses the value from the document's own words. For dates, amounts and yes/no answers, the value on that line is enough if the quote is worded differently.
+- A reply that lacks some fields, or has a field we do not know, is still used. If it lists nothing at all, every field is `unclear` (ADR 25).
 - A field is `unclear` if any place cannot be confirmed, if places disagree, or if the document has a date, amount or yes/no label of that kind that the LLM did not list. If the line with that date or amount names a policy, this affects only that policy's fields and any the LLM reported missing. A line about all policies, or about excess cover, still affects every policy.
+- On the industry's standard form, only the remarks are searched for values left out, because the form always prints dates, amounts and labels that belong to no field (ADR 24). There, a date, limit or policy number from another policy's row is `unclear`, and so is a limit without its own label nearby. If a policy's row has an unexplained date, its dates and its empty fields are `unclear`. If the LLM found only a part of a policy, the policy's empty fields are `unclear`, and so are a missing insured or certificate holder. The yes/no columns are read by position, and an insurer is `unclear` if its letter differs from its policy's (ADR 25). On a scan with recognized text, every policy number, insurer and certificate holder that was read is `unclear`.
+- If a picture model is set, scans and the standard form are read from a picture of the page (ADR 27). A copied value is `found` only if the text behind the picture has it in the right place, and `unconfirmed` otherwise. If the model copied two different values, the field is `unclear`. The contact box, the signature, phone numbers and email addresses are covered before the picture is sent, as far as they can be located. If the model fails, the text is read as described above.
 - A person confirms or corrects every field before any rule runs. A missing value is never guessed, and the reviewer sees that `missing` is the LLM's unverified claim.
-- PDFs need a text layer. Scans and filled-in PDF forms get a clear "not supported yet" message.
+- PDFs need a text layer. Scans without recognized text and filled-in PDF forms get a clear "not supported yet" message.
 - PDFs are read in a separate process with time and memory limits. A 2 KB file can need 500 MB.
 
 ### Rules
@@ -165,6 +168,7 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 - Several layouts, covering expired, low-limit, missing, conflicting, wrong-name and prompt-injection cases.
 - A held-out set that is never used to tune prompts.
 - Results are labeled as synthetic everywhere. They do not prove accuracy on real certificates.
+- Real certificates that are already public can be used to measure accuracy, by hand and on a developer's computer. They, their company names and their policy numbers are never committed. Skip any that show a private person's data, and remove phone numbers and email addresses before anything goes to the LLM. In pictures, cover the contact box and the signature too, and look at each one before it is sent. Report their results separately.
 
 ## 7. Product
 
@@ -174,7 +178,7 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 | Overview | How many vendors there are, have issues, expire soon or were not checked. Vendors grouped by their newest result: issues found, expiring within 30 days, or no issues found. A newer certificate that has no result yet is shown as a note, so known issues stay visible. |
 | Vendors | All vendors with status, first issue and latest check. Search by name or email, and filter by status. |
 | Vendor page | Policies that have expired since the newest result or will within 30 days. Each check with its issues, and what a corrected certificate fixed, left open or added. It says if the requirements changed in between. |
-| Review screen | Document with highlighted evidence on the left (ADR 16), with zoom and page buttons. On the right, the fields to confirm or correct, then the findings and the email to approve. Every unclear field needs a value or a "Not on the certificate" tick, and so does every policy with missing fields. A bar counts what is filled in and what still needs a person, and leads to the next one. The email's address, subject and text can be edited while approving it. A finished check shows the confirmed policy dates against the day it is about. A small screen shows either the document or the fields. |
+| Review screen | Document with highlighted evidence on the left (ADR 16), with zoom and page buttons. On the right, the fields to confirm or correct, then the findings and the email to approve. An unconfirmed value is filled in and marked "Please check", and needs a correction or an "I compared it with the certificate" tick, which the API also requires. Every unclear field needs a value or a "Not on the certificate" tick, and so does every policy with missing fields. A bar counts what is filled in and what still needs a person, and leads to the next one. The email's address, subject and text can be edited while approving it. A finished check shows the confirmed policy dates against the day it is about. A small screen shows either the document or the fields. |
 | Agent run page | Live steps (ADR 17), how long the automatic ones took, their technical details, and a "Break it" panel |
 | Welcome | Asks a new user for their company's name |
 | Settings | The company's name and its requirements. Changes to requirements apply to new checks. |
@@ -189,7 +193,7 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 
 **Design.** Calm and professional, one set of colors and shared parts (ADR 22), consistent spacing, accessible, responsive, with real loading, empty and error states. No fake testimonials, customer logos or usage numbers.
 
-**Out of scope:** billing, team invites, roles, admin panel, real email, scheduled reminders, scanned documents, other certificate types, endorsement analysis, multi-agent, mobile app.
+**Out of scope:** billing, team invites, roles, admin panel, real email, scheduled reminders, scans without recognized text, other certificate types, endorsement analysis, multi-agent, mobile app.
 
 ## 8. Git workflow
 

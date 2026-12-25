@@ -56,3 +56,7 @@ class Line:
 @dataclass(frozen=True)
 class Document:
     lines: tuple[Line, ...]
+    # The text was recognized in a picture, so letters can be wrong.
+    scanned: bool = False
+    # In points, for each page. Scanners often save pages that are much larger than paper.
+    page_widths: tuple[float, ...] = ()

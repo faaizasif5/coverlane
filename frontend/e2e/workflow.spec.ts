@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
@@ -49,7 +50,8 @@ test("a new user has a certificate with an issue corrected", async ({
   const now = steps.getByRole("status");
   await expect(now).toHaveText("A person confirms the fields");
 
-  // The LLM was not sure of one field, so confirming is refused until a person fills it in.
+  // Confirming is refused while a field is empty and nobody said that it is not stated.
+  await insurerOf(page, "Auto liability").fill("");
   await confirmFields(page);
   await expect(
     page.getByText("1 thing needs your attention above."),
@@ -91,7 +93,8 @@ test("a new user has a certificate with an issue corrected", async ({
   await expect(group(page, "Issues found")).toContainText(VENDOR);
 
   await page.goto(vendorUrl);
-  await upload(page, "complete_table.pdf");
+  // With this comment, the test's worker is unsure of two values.
+  await upload(page, "complete_table.pdf", "\n%unsure\n");
   await page.goto("/dashboard");
   // The known issue stays visible until a person has confirmed the new certificate.
   await expect(group(page, "Issues found")).toContainText(
@@ -111,6 +114,7 @@ test("a new user has a certificate with an issue corrected", async ({
   ] as const) {
     await insurerOf(page, policy).fill(insurer);
   }
+  await settleUnsureValues(page);
   await confirmFields(page);
   await expect(
     page.getByRole("heading", { name: "No issues found, please review" }),
@@ -272,13 +276,46 @@ async function newestLink(page: Page, previous?: string): Promise<string> {
   return link ?? "";
 }
 
-async function upload(page: Page, certificate: string) {
-  await page
-    .getByLabel("PDF file")
-    .setInputFiles(`${CERTIFICATES}/${certificate}`);
+async function upload(page: Page, certificate: string, comment = "") {
+  const file = readFileSync(`${CERTIFICATES}/${certificate}`);
+  await page.getByLabel("PDF file").setInputFiles({
+    name: certificate,
+    mimeType: "application/pdf",
+    buffer: Buffer.concat([file, Buffer.from(comment)]),
+  });
   await page.getByLabel("Check coverage on").fill(COVERAGE_DATE);
   await page.getByRole("button", { name: "Upload and check" }).click();
   await expect(page.getByText("Ready to review").first()).toBeVisible();
+}
+
+/** A value that nothing confirms needs a tick or a correction, also on a phone. */
+async function settleUnsureValues(page: Page) {
+  const desktop = page.viewportSize();
+  const auto = page.getByRole("group", { name: "Auto liability" });
+  const umbrella = page.getByRole("group", { name: "Umbrella" });
+  const progress = page.getByRole("region", { name: "Progress" });
+  await expect(page.getByText("Please check", { exact: true })).toHaveCount(2);
+  await expect(progress).toContainText("2 need you");
+
+  await confirmFields(page);
+  await expect(
+    page.getByText("2 things need your attention above."),
+  ).toBeVisible();
+  const autoTick = auto.getByLabel(/^I compared it with the certificate/);
+  await expect(autoTick).toBeFocused();
+  await auto.getByLabel("Policy number", { exact: true }).fill("Corrected 1");
+  await expect(autoTick).toHaveCount(0);
+  await expect(progress).toContainText("1 needs you");
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await progress.getByRole("button", { name: "Go to the next one" }).click();
+  const tick = umbrella.getByLabel(/^I compared it with the certificate/);
+  await expect(tick).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(umbrella.getByText("Compared by you")).toBeVisible();
+  await expect(page.getByText("Please check", { exact: true })).toHaveCount(0);
+  await expect(progress).not.toContainText("need");
+  if (desktop) await page.setViewportSize(desktop);
 }
 
 async function checkSample(page: Page, name: string) {

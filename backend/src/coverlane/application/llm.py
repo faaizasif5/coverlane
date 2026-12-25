@@ -14,11 +14,17 @@ class LlmRequest:
     content: str
     schema_name: str
     schema: dict[str, Any]
+    # PNG files, also untrusted. Only some models can read them.
+    pictures: tuple[bytes, ...] = ()
 
 
 def request_key(request: LlmRequest) -> str:
     """Identify a request among saved replies. Any change to it gives another key."""
-    return hashlib.sha256(json.dumps(asdict(request), sort_keys=True).encode()).hexdigest()
+    parts = asdict(request)
+    # Left out if empty, so requests without pictures keep the keys they were saved with.
+    if pictures := parts.pop("pictures"):
+        parts["pictures"] = [hashlib.sha256(picture).hexdigest() for picture in pictures]
+    return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
 
 
 @dataclass(frozen=True)

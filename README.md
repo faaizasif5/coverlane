@@ -81,26 +81,27 @@ These choices matter most:
 
 ## Measured results
 
-**All certificates are our own synthetic ones in simple layouts. These numbers do not show accuracy on real certificates.**
+**On real certificates, 59% of the fields were correct without a person.** That is not good enough to skip the person, so someone confirms every certificate. We tested the finished code once, on 2026-12-25, with 10 public certificates that it had never read. Six are scans.
 
-One run on 2026-12-23 with `openai/gpt-oss-120b` on Groq, over 29 certificates with 24 fields each. Ten of them were held out, so nothing was tuned on them.
-
-| Result | All (696 fields) | Held out (240 fields) |
+| Result | Text only (240 fields) | With the picture (240 fields) |
 |---|---|---|
-| Correct value, or correctly not stated | 631 (90.7%) | 235 (97.9%) |
-| Contradiction correctly left to a person | 11 | 4 |
-| Left to a person without need | 46 | 1 |
-| Reported missing, but stated | 8 | 0 |
-| Wrong value accepted | 0 | 0 |
+| Correct value, or correctly not stated | 117 (49%) | 141 (59%) |
+| Filled in for a person to check, and right | - | 64 |
+| Filled in for a person to check, but wrong | - | 11 |
+| Left empty for a person | 102 | 23 |
+| Reported missing, but stated | 19 | 0 |
+| Wrong value shown as read | 2 | 1 |
 
-The held-out certificates turned out to be no harder than the others. [More about these results](docs/evals.md)
+Scans are the hard part: 42% correct, compared with 84% on the other four. Reading the picture is new and **not turned on in the live app yet**, which reads only the text. [What fails and why](docs/evals.md)
+
+**On our own synthetic certificates,** which have simple layouts, 638 of 696 fields were correct (91.7%), 11 contradictions were rightly left to a person, 47 fields were left to a person without need, and no wrong value was accepted. This says nothing about real ones.
 
 On the real hosts on 2026-12-24, reading one certificate took 5.2 seconds and writing one email 0.8 seconds, each measured once. Waking the sleeping API took 23, 60 and 24 seconds. [All measurements](docs/adr/0006-free-hosting.md)
 
 ## Known limitations
 
-- **Accuracy on real certificates is unknown.** That is one reason why a person confirms every field.
-- **Only PDFs with real text work.** Scans and filled-in PDF forms are refused with a message.
+- **It does not read real certificates well enough to skip the person.** The test above is small, and it found one wrong value that looked certain.
+- **Only PDFs with real text work.** Scans without text and filled-in PDF forms are refused with a message. Scans with recognized text are accepted, but that text often has mistakes, and it must confirm what the AI reads in the picture.
 - **Emails are never really sent.** They go to a test inbox.
 - **It is a demo, not a service.** It runs on free plans that sleep, without backups or monitoring. One worker handles one check at a time, and all users share one free AI quota.
 - **Memory on the real host is unmeasured,** because the free plan does not show it. In a local test on 2026-12-22, before the final container was built, the API and worker used at most 377 MB of 512 MB.

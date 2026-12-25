@@ -1,13 +1,12 @@
+from base64 import b64encode
 from types import TracebackType
-from typing import Self
+from typing import Literal, Self
 
 import groq
-from groq.types.chat import ChatCompletion
+from groq.types.chat import ChatCompletion, ChatCompletionContentPartParam
 
 from coverlane.application.llm import LlmError, LlmProblem, LlmReply, LlmRequest
 
-# Enough for every field with some reasoning. Groq counts it towards the limit per minute.
-_MAX_OUTPUT_TOKENS = 4_000
 _TOO_LARGE_FOR_LIMIT = 413
 # Groq does not say which limit was reached. Those per minute never take this long.
 _LONGEST_SHORT_WAIT_SECONDS = 600
@@ -24,8 +23,13 @@ class GroqLlm:
         base_url: str | None = None,
         timeout_seconds: float = 30,
         max_retries: int = 2,
+        # Enough for every field with some reasoning. Groq counts it towards the limit per minute.
+        max_output_tokens: int = 4_000,
+        reasoning: Literal["none", "low"] = "low",
     ) -> None:
         self._model = model
+        self._max_output_tokens = max_output_tokens
+        self._reasoning: Literal["none", "low"] = reasoning
         # The client waits between retries for as long as Groq asks, up to a minute.
         self._client = groq.Groq(
             api_key=api_key, base_url=base_url, timeout=timeout_seconds, max_retries=max_retries
@@ -37,7 +41,7 @@ class GroqLlm:
                 model=self._model,
                 messages=[
                     {"role": "system", "content": request.instructions},
-                    {"role": "user", "content": request.content},
+                    {"role": "user", "content": _content(request)},
                 ],
                 response_format={
                     "type": "json_schema",
@@ -47,9 +51,9 @@ class GroqLlm:
                         "schema": request.schema,
                     },
                 },
-                reasoning_effort="low",
+                reasoning_effort=self._reasoning,
                 temperature=0,
-                max_completion_tokens=_MAX_OUTPUT_TOKENS,
+                max_completion_tokens=self._max_output_tokens,
             )
         except groq.GroqError as error:
             # The original error can quote the request, which holds the document.
@@ -70,6 +74,22 @@ class GroqLlm:
         traceback: TracebackType | None,
     ) -> None:
         self._client.close()
+
+
+def _content(request: LlmRequest) -> str | list[ChatCompletionContentPartParam]:
+    if not request.pictures:
+        return request.content
+    text: ChatCompletionContentPartParam = {"type": "text", "text": request.content}
+    return [
+        text,
+        *(
+            {
+                "type": "image_url",
+                "image_url": {"url": f"data:image/png;base64,{b64encode(picture).decode()}"},
+            }
+            for picture in request.pictures
+        ),
+    ]
 
 
 def _read(completion: object) -> LlmReply:

@@ -4,12 +4,14 @@
 # pyright: reportUnknownMemberType=false
 
 import hashlib
+import json
 import sys
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Set
 from dataclasses import replace
 from datetime import date, timedelta
 from functools import partial
 from pathlib import Path
+from typing import LiteralString
 from uuid import UUID
 
 import psycopg
@@ -18,6 +20,7 @@ import recorded
 from crashes import CrashError
 from folder_storage import FolderStorage
 from processes import REAL_WORKER, TEST_WORKER, kill_worker_after, process, wait_until
+from psycopg.sql import SQL
 from psycopg_pool import ConnectionPool
 from recorded import CERTIFICATES, RecordedLlm, run_check
 from reportlab.pdfgen.canvas import Canvas
@@ -25,30 +28,44 @@ from runs import IN_FORCE, add_job, add_run, events, job_statuses, outcomes, rea
 from tenants import Tenant, create_tenant
 
 from coverlane.application.fields import (
+    CertificateFile,
     CertificateReader,
     InvalidFieldsError,
     NotAwaitingConfirmationError,
     confirm_fields,
     save_fields,
 )
-from coverlane.application.jobs import MAX_ATTEMPTS, ClaimedJob, LeaseLostError, claim_job
+from coverlane.application.jobs import (
+    MAX_ATTEMPTS,
+    ClaimedJob,
+    LeaseLostError,
+    claim_job,
+    complete_job,
+)
 from coverlane.application.llm import LlmError, LlmProblem, LlmReply, LlmRequest
+from coverlane.application.picture import PictureReader
+from coverlane.application.samples import Sample, sample_pdf
 from coverlane.domain.certificate import (
+    Evidence,
     ExtractedField,
     FieldName,
     FieldStatus,
     FieldValue,
     value_from_text,
 )
+from coverlane.domain.document import Box
 from coverlane.domain.rules import Rule
 from coverlane.infrastructure.database import create_pool, organization_transaction
+from coverlane.infrastructure.pdf_process import draw_page_safely, read_pdf_safely
 from coverlane.logging import configure_logging
 from coverlane.worker import handler
 from coverlane.worker.runner import Worker
 from coverlane.workflow import graph
+from tests.scans import PAGE, boxes, changed, scan
 from tests.storage_server import SECRET_KEY, storage_server
 
 Values = Mapping[FieldName, FieldValue | None]
+Fields = dict[FieldName, ExtractedField]
 EXPIRY = FieldName.GENERAL_LIABILITY_EXPIRY_DATE
 UNTIL_CONFIRMATION = ["fields_extracted", "confirmation_requested"]
 
@@ -85,9 +102,17 @@ def extracted(admin: psycopg.Connection, run_id: UUID) -> dict[FieldName, FieldV
     }
 
 
-def confirm(pool: ConnectionPool, tenant: Tenant, run_id: UUID, values: Values) -> None:
+def confirm(
+    pool: ConnectionPool,
+    tenant: Tenant,
+    run_id: UUID,
+    values: Values,
+    compared: Set[FieldName] = frozenset(),
+) -> None:
     with organization_transaction(pool, tenant.organization_id) as connection:
-        confirm_fields(connection, tenant.organization_id, run_id, values, actor="Sam")
+        confirm_fields(
+            connection, tenant.organization_id, run_id, values, compared=compared, actor="Sam"
+        )
 
 
 def failure_reason(admin: psycopg.Connection, run_id: UUID) -> object:
@@ -323,6 +348,112 @@ def test_a_stale_worker_cannot_save_fields_and_a_late_one_changes_none(
         save_fields(connection, job, missing)
 
 
+UNSURE = ExtractedField(FieldStatus.UNCONFIRMED, date(2027, 6, 30))
+
+
+def save(pool: ConnectionPool, admin: psycopg.Connection, run_id: UUID, stated: Fields) -> None:
+    """Save a certificate that states only these fields, and wait for a person."""
+    with pool.connection() as connection:
+        job = claim_job(connection, "worker", timedelta(minutes=1))
+    assert job is not None
+    fields = dict.fromkeys(FieldName, ExtractedField(FieldStatus.MISSING)) | stated
+    with organization_transaction(pool, job.organization_id) as connection:
+        save_fields(connection, job, fields)
+        complete_job(connection, job)
+    admin.execute(
+        "UPDATE app.check_runs SET status = 'awaiting_confirmation' WHERE id = %s", [run_id]
+    )
+
+
+@pytest.mark.parametrize(
+    "evidence", [None, Evidence(1, Box(1, 2, 3, 4), "06/30/2O27")], ids=["no place", "a place"]
+)
+def test_an_unconfirmed_value_is_saved_with_or_without_its_place(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID, evidence: Evidence | None
+) -> None:
+    save(worker_pool, admin, run_id, {EXPIRY: replace(UNSURE, evidence=evidence)})
+
+    row = admin.execute(
+        """
+        SELECT status, value, quote, page, box_bottom FROM app.extracted_fields
+        WHERE check_run_id = %s AND name = %s
+        """,
+        [run_id, EXPIRY],
+    ).fetchone()
+    place = (None, None, None) if evidence is None else ("06/30/2O27", 1, 4)
+    assert row == ("unconfirmed", "2027-06-30", *place)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        pytest.param("value = NULL", id="without a value"),
+        pytest.param("page = 1", id="with a part of its place"),
+        pytest.param("status = 'found'", id="found, but without a place"),
+        pytest.param("status = 'unclear'", id="unclear, but with a value"),
+    ],
+)
+def test_the_database_refuses_a_value_that_does_not_fit_its_status(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID, change: LiteralString
+) -> None:
+    save(worker_pool, admin, run_id, {EXPIRY: UNSURE})
+
+    with pytest.raises(psycopg.errors.CheckViolation):
+        admin.execute(
+            SQL("UPDATE app.extracted_fields SET {} WHERE check_run_id = %s AND name = %s").format(
+                SQL(change)
+            ),
+            [run_id, EXPIRY],
+        )
+
+
+def test_an_unconfirmed_value_is_not_accepted_until_a_person_compared_it(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    api_pool: ConnectionPool,
+    tenant: Tenant,
+    run_id: UUID,
+) -> None:
+    save(worker_pool, admin, run_id, {EXPIRY: UNSURE})
+    values = extracted(admin, run_id)
+
+    for compared in (set[FieldName](), {FieldName.UMBRELLA_LIMIT}):
+        with pytest.raises(InvalidFieldsError):
+            confirm(api_pool, tenant, run_id, values, compared)
+        assert run_status(admin, run_id) == "awaiting_confirmation"
+        assert confirmations(admin, run_id) == []
+
+    confirm(api_pool, tenant, run_id, values, {EXPIRY})
+    assert confirmations(admin, run_id) == ["Sam"]
+    assert events(admin, run_id)[-1] == "fields_confirmed"
+
+
+def test_a_value_is_saved_without_spaces_around_it(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, run_id: UUID
+) -> None:
+    """The web app and the API trim what a person sends, so it would look changed."""
+    number = FieldName.UMBRELLA_POLICY_NUMBER
+    save(worker_pool, admin, run_id, {number: ExtractedField(FieldStatus.UNCONFIRMED, " UM 1 \n")})
+
+    assert extracted(admin, run_id)[number] == "UM 1"
+
+
+@pytest.mark.parametrize("answer", [date(2027, 6, 29), None])
+def test_an_unconfirmed_value_can_be_changed_or_removed_instead(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    api_pool: ConnectionPool,
+    tenant: Tenant,
+    run_id: UUID,
+    answer: date | None,
+) -> None:
+    save(worker_pool, admin, run_id, {EXPIRY: UNSURE})
+
+    confirm(api_pool, tenant, run_id, extracted(admin, run_id) | {EXPIRY: answer})
+
+    assert events(admin, run_id)[-1] == "fields_corrected"
+
+
 class FailingLlm:
     def __init__(self, problem: LlmProblem) -> None:
         self._problem = problem
@@ -447,6 +578,93 @@ def test_the_worker_command_reads_pdfs_with_limits(
         wait_until(lambda: run_status(admin, run_id) == "failed")
 
     assert failure_reason(admin, run_id) == "too_complex"
+
+
+class CopiedBoxes:
+    """Answers like the model that reads pictures."""
+
+    def __init__(self, problem: LlmProblem | None = None) -> None:
+        self.problem = problem
+        self.requests = 0
+
+    def complete(self, request: LlmRequest) -> LlmReply:
+        self.requests += 1
+        if self.problem:
+            raise LlmError(self.problem)
+        return LlmReply(boxes().model_dump_json(), input_tokens=0, output_tokens=0)
+
+
+def read_scan(
+    pool: ConnectionPool, folder: Path, admin: psycopg.Connection, tenant: Tenant, llm: CopiedBoxes
+) -> dict[FieldName, str]:
+    """Let the worker read a scan whose hidden text has one wrong letter, and return the states."""
+    file = folder / "scan.pdf"
+    file.write_bytes(scan(PAGE, changed(304, {250: "GL-SYN-1O01"})))
+    use_certificate(admin, tenant, file)
+    run_id = add_run(admin, tenant, as_of=IN_FORCE, confirmed=False)
+    add_job(admin, tenant, run_id)
+    text_llm = FakeTextLlm()
+    reader = CertificateReader(
+        FolderStorage(folder),
+        read_pdf_safely,
+        text_llm,
+        pictures=PictureReader(draw_page_safely, llm),
+    )
+
+    Worker(pool, partial(handler.run_check, reader, text_llm)).run_next_job()
+
+    assert run_status(admin, run_id) == "awaiting_confirmation"
+    rows = admin.execute(
+        "SELECT name, status FROM app.extracted_fields WHERE check_run_id = %s", [run_id]
+    ).fetchall()
+    return {FieldName(name): status for name, status in rows}
+
+
+class FakeTextLlm:
+    def complete(self, request: LlmRequest) -> LlmReply:
+        assert not request.pictures
+        name = "Northwind Example Roofing LLC"
+        place = {"field": FieldName.INSURED_NAME, "value": name, "quote": name, "line": 6}
+        return LlmReply(json.dumps({"places": [place]}), input_tokens=0, output_tokens=0)
+
+
+def test_a_scan_is_read_from_its_picture(
+    worker_pool: ConnectionPool, tmp_path: Path, admin: psycopg.Connection, tenant: Tenant
+) -> None:
+    states = read_scan(worker_pool, tmp_path, admin, tenant, CopiedBoxes())
+
+    assert states[FieldName.GENERAL_LIABILITY_POLICY_NUMBER] == "unconfirmed"
+    assert states[EXPIRY] == states[FieldName.AUTO_LIABILITY_POLICY_NUMBER] == "found"
+
+
+def test_a_scan_is_read_from_its_text_if_the_picture_model_is_used_up(
+    worker_pool: ConnectionPool, tmp_path: Path, admin: psycopg.Connection, tenant: Tenant
+) -> None:
+    llm = CopiedBoxes(LlmProblem.QUOTA_USED_UP)
+
+    states = read_scan(worker_pool, tmp_path, admin, tenant, llm)
+
+    assert llm.requests == 1
+    assert states[FieldName.INSURED_NAME] == "found"
+    assert "unconfirmed" not in states.values()
+
+
+def test_a_sample_never_uses_the_picture_model() -> None:
+    llm = CopiedBoxes()
+    sample = next(iter(Sample))
+    reader = CertificateReader(
+        FolderStorage(CERTIFICATES),
+        read_pdf_safely,
+        llm,
+        pictures=PictureReader(draw_page_safely, llm),
+    )
+
+    fields = reader.read(
+        CertificateFile(None, sample, hashlib.sha256(sample_pdf(sample)).hexdigest())
+    )
+
+    assert fields[EXPIRY].status is FieldStatus.FOUND
+    assert llm.requests == 0
 
 
 def test_an_unexpected_error_while_reading_leaks_nothing(

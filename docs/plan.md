@@ -85,3 +85,18 @@ Landing page, deployment, README with architecture diagram, screenshots, measure
 | Done | `feat/redesign-public` | Landing page, sign-in, welcome, demo ended and privacy, and new screenshots |
 | Done | `feat/deploy` | One container for the API and worker (ADR 23), hosting settings, a [deployment guide](deploy.md), and a first test of the whole workflow on the real hosts |
 | Done | `docs/launch` | README with live link, diagram, screenshots, measured results and known limitations, and the changelog |
+
+## Phase 6: Real certificates
+
+A first test with 20 public real certificates failed our pass mark. **Done when** the two fixes are in and measured on real certificates that we did not use while fixing.
+
+The two fixes were not enough, because most mistakes come from the damaged text behind scans. So the app also learned to read the picture, in two pull requests: first how a person checks a doubtful value, then the reading.
+
+On 10 new certificates, 59% of the fields were correct without a person, compared with 49% from the text alone ([results](evals.md)). One wrong value was shown as read. **This still fails our pass mark,** so a person confirms every certificate. The next step could be a better second witness than the scanned text. Our own text recognition reached 69% in a trial, but does not fit the free host. In the visitor's browser it reached 68%, but it worked only partly in Safari's engine, and phones are untested. Building it needs its own plan and new certificates.
+
+| Status | Branch | Delivers |
+|---|---|---|
+| Done | `fix/standard-form` | A check that understands the industry's standard form, and policy numbers on scans left to a person (ADR 24) |
+| Done | `fix/incomplete-replies` | A reply that lacks some fields is still used, yes/no columns are read, and more fields of a scan go to a person (ADR 25) |
+| Done | `feat/please-check` | A value that nothing confirms is filled in, and a person must tick or correct it (ADR 26) |
+| Done | `feat/read-pictures` | The app reads the picture and compares it with the text (ADR 27), and one test with 10 new certificates. Off until both hosts run a release with it |

@@ -1,7 +1,7 @@
 """A certificate's fields: what the LLM reported, and what a person confirmed."""
 
 import hashlib
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Set
 from dataclasses import dataclass, field
 from uuid import UUID
 
@@ -14,11 +14,13 @@ from coverlane.application.checks import CheckNotFoundError
 from coverlane.application.extraction import extract_fields
 from coverlane.application.jobs import ClaimedJob, enqueue_job, require_lease
 from coverlane.application.llm import Llm
+from coverlane.application.picture import PictureReader
 from coverlane.application.samples import Sample, SavedReplies, sample_pdf
 from coverlane.application.storage import FileError, FileProblem, Storage
 from coverlane.domain.certificate import (
     ExtractedField,
     FieldName,
+    FieldStatus,
     FieldValue,
     has_valid_type,
     value_from_text,
@@ -32,7 +34,7 @@ class NotAwaitingConfirmationError(Exception):
 
 
 class InvalidFieldsError(Exception):
-    """A confirmation must have every field, each with a value of its own type or None."""
+    """A field has no answer, a value of another type, or an unconfirmed value nobody compared."""
 
 
 @dataclass(frozen=True)
@@ -51,11 +53,17 @@ class CertificateReader:
     llm: Llm
     # For samples, which never use the LLM.
     saved_replies: Llm = field(default_factory=SavedReplies)
+    # Without one, every certificate is read from its text.
+    pictures: PictureReader | None = None
 
     def read(self, file: CertificateFile) -> dict[FieldName, ExtractedField]:
         """Return every field, or raise CheckError."""
-        llm = self.saved_replies if file.sample else self.llm
-        return extract_fields(llm, self.read_pdf(read_file(self.storage, file)))
+        data = read_file(self.storage, file)
+        document = self.read_pdf(data)
+        if file.sample:
+            return extract_fields(self.saved_replies, document)
+        fields = self.pictures.read(data, document) if self.pictures else None
+        return fields or extract_fields(self.llm, document)
 
 
 def read_file(storage: Storage, file: CertificateFile) -> bytes:
@@ -136,13 +144,15 @@ def save_fields(
 
 
 def _columns(field: ExtractedField) -> list[object]:
-    if field.value is None or field.evidence is None:
-        return [field.status, *[None] * 7]
+    # Whatever a person sends is trimmed too, so the same value never looks changed.
+    value = None if field.value is None else value_to_text(field.value).strip()
     evidence = field.evidence
+    if evidence is None:
+        return [field.status, value, *[None] * 6]
     box = evidence.box
     return [
         field.status,
-        value_to_text(field.value),
+        value,
         evidence.quote,
         evidence.page,
         box.left,
@@ -158,11 +168,13 @@ def confirm_fields(
     check_run_id: UUID,
     values: Mapping[FieldName, FieldValue | None],
     *,
+    compared: Set[FieldName],
     actor: str,
 ) -> None:
     """Save the values a person confirmed and queue the run, in one transaction.
 
-    None means the certificate does not state that field.
+    None means the certificate does not state that field. An unconfirmed value must be changed, or
+    be among those that the person says they compared.
     """
     if set(values) != set(FieldName) or not all(
         value is None or has_valid_type(name, value) for name, value in values.items()
@@ -184,6 +196,19 @@ def confirm_fields(
         name.value: None if value is None else value_to_text(value)
         for name, value in values.items()
     }
+    rows = connection.execute(
+        """
+        SELECT name, status, value FROM app.extracted_fields
+        WHERE organization_id = %s AND check_run_id = %s
+        """,
+        [organization_id, check_run_id],
+    ).fetchall()
+    if any(
+        status == FieldStatus.UNCONFIRMED and confirmed[name] == value and name not in compared
+        for name, status, value in rows
+    ):
+        raise InvalidFieldsError
+
     connection.execute(
         """
         INSERT INTO app.field_confirmations
@@ -192,15 +217,7 @@ def confirm_fields(
         """,
         [organization_id, check_run_id, Jsonb(confirmed), actor],
     )
-    extracted = dict(
-        connection.execute(
-            """
-            SELECT name, value FROM app.extracted_fields
-            WHERE organization_id = %s AND check_run_id = %s
-            """,
-            [organization_id, check_run_id],
-        ).fetchall()
-    )
+    extracted = {name: value for name, _, value in rows}
     enqueue_job(connection, organization_id, check_run_id)
     record_event(
         connection,

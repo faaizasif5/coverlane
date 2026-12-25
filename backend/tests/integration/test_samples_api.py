@@ -90,7 +90,11 @@ def test_hidden_instructions_do_not_change_the_result(
         worker,
         vendor_id,
         "hidden_instructions",
-        {"general_liability_aggregate_limit": "500000", "additional_insured": "no"},
+        {
+            "general_liability_each_occurrence_limit": "250000",
+            "general_liability_aggregate_limit": "500000",
+            "additional_insured": "no",
+        },
     )
 
     issues = [finding["rule"] for finding in check["findings"] if finding["outcome"] == "issue"]
