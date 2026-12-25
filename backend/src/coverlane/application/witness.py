@@ -11,6 +11,7 @@ from datetime import date
 from difflib import SequenceMatcher
 from functools import cache, cached_property
 
+from coverlane.application import form_layout
 from coverlane.application.boxes import POLICY_FIELDS, Boxes, RemarkAnswers
 from coverlane.application.evidence import (
     DATES,
@@ -24,8 +25,15 @@ from coverlane.application.evidence import (
     runs,
     text_of,
 )
+from coverlane.application.form_layout import FormLayout, find_layout, insurer_name
 from coverlane.application.policies import POLICIES, policies_named
-from coverlane.application.standard_form import OTHER_POLICY, FormPage, Mark, split_pages
+from coverlane.application.standard_form import (
+    OTHER_POLICY,
+    FormPage,
+    Mark,
+    answer_at,
+    split_pages,
+)
 from coverlane.domain.certificate import (
     ExtractedField,
     FieldName,
@@ -33,7 +41,7 @@ from coverlane.domain.certificate import (
     FieldValue,
     parse_value,
 )
-from coverlane.domain.document import Document, Line, Word
+from coverlane.domain.document import Box, Document, Line, Word
 
 type _Run = tuple[Word, ...]
 type _Values = Mapping[FieldName, Sequence[FieldValue]]
@@ -54,6 +62,8 @@ _NEXT_BOX = 6
 _SIMILAR = 0.7
 # Two rows can have the same number. Then their places fit it equally well.
 _EQUALLY_SIMILAR = 0.02
+# The shortest date, such as 7/1/26, is longer than most dirt on a scan.
+_A_DATE = 5
 _MOST_WORDS = {"number": 4, "date": 3, "limit": 4, "insurer": 9, "name": 12}
 
 _TABLE = re.compile(r"type of insurance|policy number", re.I)
@@ -81,6 +91,23 @@ _EMPLOYERS = re.compile(r"\bemployer\S{0,3} ?liab", re.I)
 _PRINTED_AMOUNT = re.compile(r"[\s$sS]*(\d{1,3}(?: ?[,. ] ?\d{3})+|\d+)(?:\.\d\d)?[\s,.]*")
 _AFTER_GENERAL = re.compile(r"product|comp/op|bodily", re.I)
 
+# Each box of the form that has one date or one limit (ADR 29).
+_BOXES: Mapping[FieldName, Box] = {
+    **{FieldName(f"{policy}effective_date"): box for policy, box in form_layout.EFFECTIVE.items()},
+    **{FieldName(f"{policy}expiry_date"): box for policy, box in form_layout.EXPIRY.items()},
+    FieldName.GENERAL_LIABILITY_EACH_OCCURRENCE_LIMIT: form_layout.GENERAL_EACH_OCCURRENCE,
+    FieldName.GENERAL_LIABILITY_AGGREGATE_LIMIT: form_layout.GENERAL_AGGREGATE,
+    FieldName.AUTO_LIABILITY_LIMIT: form_layout.AUTO_LIMIT,
+    FieldName.UMBRELLA_LIMIT: form_layout.UMBRELLA_LIMIT,
+}
+_COLUMNS: Mapping[FieldName, Mapping[str, Box]] = {
+    FieldName.ADDITIONAL_INSURED: form_layout.ADDITIONAL_INSURED,
+    FieldName.WAIVER_OF_SUBROGATION: form_layout.WAIVER,
+}
+_NO_REMARKS = RemarkAnswers(additional_insured=None, waiver_of_subrogation=None)
+# The number that insurers have on the form, if it touches the name.
+_COMPANY_NUMBER = re.compile(r"\d{5}$")
+
 
 def compare(boxes: Boxes, document: Document, page: int) -> dict[FieldName, ExtractedField]:
     """Return every field. The boxes were copied from a picture of the given page."""
@@ -98,11 +125,19 @@ class _Comparison:
         for policy in POLICIES:
             seen |= self._policy(policy)
         seen |= self._limits() | self._names()
+        # A date that was seen, but does not count, still explains itself.
+        explained = seen
+        if self._layout:
+            found = self._in_boxes(self._layout, seen) | self._insurers_by_letter(
+                self._layout, seen
+            )
+            explained = {name: found.get(name) or matches for name, matches in seen.items()}
+            seen = seen | found
         doubtful = fields_left_out(seen, self._free_text) & (DATES | LIMITS)
         doubtful |= {
             name
             for policy in POLICIES
-            if self._has_another_date(policy, seen)
+            if self._has_another_date(policy, explained)
             for name in FieldName
             if name.startswith(policy) and name not in LIMITS
         }
@@ -159,6 +194,9 @@ class _Comparison:
         """Read a yes/no field, which is a letter in a column, or a sentence in the remarks."""
         values = self._values[name]
         marks = [mark for form in self._forms for mark in form.marks()[name]]
+        fits_rows = True
+        if self._layout and not any(name in form.columns() for form in self._forms):
+            marks, fits_rows = self._marks_in_column(self._layout, name)
         is_mentioned = any(LABELS[name].search(line.text) for line in self._free_text)
         if len(set(values)) > 1:
             return ExtractedField(FieldStatus.UNCLEAR)
@@ -168,7 +206,7 @@ class _Comparison:
         told = getattr(self.boxes.remarks, name.value)
         # A letter in the column says nothing about an answer that came only from the remarks.
         in_column = {mark.value for mark in marks} == set(self._values_of_rows[name])
-        if marks and in_column and (not is_mentioned or told):
+        if marks and in_column and fits_rows and (not is_mentioned or told):
             return accept(_match_of(marks[0]))
         return ExtractedField(FieldStatus.UNCONFIRMED, values[0])
 
@@ -324,6 +362,99 @@ class _Comparison:
                 ]
         return seen
 
+    def _in_boxes(self, layout: FormLayout, seen: _Matches) -> _Matches:
+        """Find dates and limits in their own boxes, whose labels can be unreadable.
+
+        What was found by a label does not count if it is in another box, or only a part of what is
+        in its box.
+        """
+        found: _Matches = {}
+        for name, area in _BOXES.items():
+            by_label = [
+                match
+                for match in seen[name]
+                for _, words in layout.words_in(area, [match.line])
+                if _numbers(words) == _numbers(match.copies[0])
+            ]
+            found[name] = by_label or [
+                match
+                for value in self._values[name][:1]
+                for match in self._only_value_in(layout, name, area, value)
+            ]
+        return found
+
+    def _only_value_in(
+        self, layout: FormLayout, name: FieldName, area: Box, value: FieldValue
+    ) -> list[Match]:
+        """Return the place of the value, unless the box has anything else that could be one."""
+        policy = next(policy for policy in POLICIES if name.startswith(policy))
+        in_box = self._words_of_policy(layout, policy, area, in_row=name in DATES)
+        kind, fits = ("date", _fits_date) if name in DATES else ("limit", _fits_amount)
+        others = [word for _, words in in_box for word in _numbers(words)]
+        if name in DATES:
+            # Such as "continuous", or a date without any readable number.
+            others += [word for _, words in in_box for word in words if len(word.text) >= _A_DATE]
+        return [
+            Match(value, line, [run])
+            for line, words in in_box
+            for run in _all_runs(Line(line.number, line.page, words), kind)
+            if all(word in run for word in others) and fits(value, text_of(run))
+        ][:1]
+
+    def _words_of_policy(
+        self, layout: FormLayout, policy: str, area: Box, *, in_row: bool
+    ) -> list[tuple[Line, _Run]]:
+        """Return the words in the area, except beside the name of another policy.
+
+        Two policies of one kind can be in it. So if the place of the number is known, only the
+        words in its row count, unless the area is a single row anyway.
+        """
+        tops = [_top(line) for line, _ in self._row_of(FieldName(f"{policy}policy_number"))]
+        return [
+            (line, words)
+            for line, words in layout.words_in(area, self._lines)
+            if policy in (self._policy_of_line.get(line.number) or {policy})
+            and (not (in_row and tops) or abs(_top(line) - tops[0]) <= _SAME_ROW * self._scale)
+        ]
+
+    def _insurers_by_letter(self, layout: FormLayout, seen: _Matches) -> _Matches:
+        """Find the company that the list has for the letter in the policy's row."""
+        found: _Matches = {}
+        for policy, area in form_layout.LETTER.items():
+            name = FieldName(f"{policy}insurer")
+            in_column = self._words_of_policy(layout, policy, area, in_row=True)
+            letters = [word.text for _, words in in_column for word in words if _plain(word.text)]
+            # A damaged letter can belong to a second policy.
+            if seen[name] or len(letters) != 1 or (letter := letters[0].upper()) not in "ABCDEF":
+                continue
+            in_list = layout.words_in(insurer_name(letter), self._lines)
+            found[name] = [
+                Match(value, line, [run])
+                for value in self._values[name][:1]
+                if _plain(self.boxes.insurers.get(letter) or "") == _plain(value)
+                for line, run in in_list
+                if len(in_list) == 1
+                and _COMPANY_NUMBER.sub("", _plain(text_of(run))) == _plain(value)
+            ]
+        return found
+
+    def _marks_in_column(self, layout: FormLayout, name: FieldName) -> tuple[list[Mark], bool]:
+        """Return the answers in the column, and whether the model copied just those."""
+        marks: list[Mark] = []
+        fits_rows = True
+        for policy, area in _COLUMNS[name].items():
+            in_row = [
+                Mark(line, word, value, is_ours=True)
+                for line, words in self._words_of_policy(layout, policy, area, in_row=False)
+                for word in words
+                if (value := answer_at(line, line.words.index(word))) is not None
+            ]
+            rows = tuple(row for row in self.boxes.rows if POLICY_FIELDS.get(row.kind) == policy)
+            copied = self.boxes.model_copy(update={"rows": rows, "remarks": _NO_REMARKS}).values()
+            fits_rows &= {mark.value for mark in in_row} == set(copied[name])
+            marks += in_row
+        return marks, fits_rows
+
     def _names(self) -> _Matches:
         """Find each name in its own box. The agent's company is above the insured."""
         places = {
@@ -355,13 +486,16 @@ class _Comparison:
         return widths[self.page - 1] / _USUAL_WIDTH if widths else 1
 
     @cached_property
+    def _layout(self) -> FormLayout | None:
+        return find_layout(self._lines, self._scale * _USUAL_WIDTH)
+
+    @cached_property
     def _values(self) -> _Values:
         return self.boxes.values()
 
     @cached_property
     def _values_of_rows(self) -> _Values:
-        nothing = RemarkAnswers(additional_insured=None, waiver_of_subrogation=None)
-        return self.boxes.model_copy(update={"remarks": nothing}).values()
+        return self.boxes.model_copy(update={"remarks": _NO_REMARKS}).values()
 
     @cached_property
     def _lines(self) -> list[Line]:
@@ -452,6 +586,11 @@ class _Comparison:
         return remarks + [line for line in self.document.lines if line.page != self.page]
 
 
+def _numbers(words: Sequence[Word]) -> list[Word]:
+    # Three zeros can be recognized as letters.
+    return [word for word in words if re.search(r"\d|[oOQ]{3}", word.text)]
+
+
 def _match_of(mark: Mark) -> Match:
     return Match(mark.value, mark.line, [(mark.word,)])
 
@@ -487,6 +626,7 @@ def _fits_date(value: FieldValue, text: str) -> bool:
         return False
     if (stated := parse_value(_ANY_DATE, text)) is not None:
         return stated == value
+    text = re.sub(r"(?<=\d)-(?=\d)", "/", text)
     # 1/11 and 11/1 have the same strokes, so they fit neither.
     return _dates_by_strokes(value.year).get(_strokes(text)) == {value}
 

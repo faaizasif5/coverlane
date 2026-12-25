@@ -38,7 +38,7 @@ class FieldName(StrEnum):
 
 
 # US order only: 01/02/2027 is January 2.
-_DATE_FORMATS = ("%m/%d/%Y", "%Y-%m-%d", "%b %d, %Y", "%B %d, %Y")
+_DATE_FORMATS = ("%m/%d/%Y", "%m-%d-%Y", "%Y-%m-%d", "%b %d, %Y", "%B %d, %Y")
 _DOLLARS = re.compile(r"(?:USD\s*|\$\s*)?(\d{1,3}(?:,\d{3})+|\d+)")
 # Can follow a value in a sentence or a label.
 _PUNCTUATION = " .,;:()"
