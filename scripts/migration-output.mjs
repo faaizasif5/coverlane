@@ -3,6 +3,7 @@
 const HARMLESS_LINES = [
   /^Target: .*/,
   /^Applying migration \S+/,
+  /^Skipping migrations? .*/,
   /^Finished supabase db push\./,
   /^\w+ database is up to date\./,
   /^failed to connect to postgres: .*/,
@@ -11,6 +12,11 @@ const HARMLESS_LINES = [
   /^Remote migration versions not found in local migrations directory\./,
   /SQLSTATE \w{5}/,
 ];
+
+/** Tells whether nothing is missing. The tool ends with 0 even if it skipped a file. */
+export function appliedEverything(status, output) {
+  return status === 0 && !/^Skipping migration/m.test(output);
+}
 
 /** Picks what may be shown from the output of `supabase db push`. */
 export function publicLines(output) {

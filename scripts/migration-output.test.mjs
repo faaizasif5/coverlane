@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { publicLines } from "./migration-output.mjs";
+import { appliedEverything, publicLines } from "./migration-output.mjs";
 
 const TARGET = "Target: custom Postgres (db.example.com:5432)";
 
@@ -59,6 +59,23 @@ test("shows why it refused the list of migrations", () => {
 
   assert.deepEqual(publicLines(older.join("\n\n")), older);
   assert.deepEqual(publicLines(unknown), [unknown]);
+});
+
+test("does not accept a run that skipped a migration", () => {
+  // The tool ends with 0 and says that the database is up to date.
+  const skipped = [
+    'Skipping migration 20260102000000-bad.sql... (file name must match pattern "<timestamp>_name.sql")',
+    "Remote database is up to date.",
+  ];
+
+  assert.equal(appliedEverything(0, skipped.join("\n")), false);
+  assert.deepEqual(publicLines(skipped.join("\n")), skipped);
+});
+
+test("accepts only a run that ended well", () => {
+  assert.equal(appliedEverything(0, "Finished supabase db push."), true);
+  assert.equal(appliedEverything(1, ""), false);
+  assert.equal(appliedEverything(null, ""), false);
 });
 
 test("says that it hides lines it does not know", () => {
