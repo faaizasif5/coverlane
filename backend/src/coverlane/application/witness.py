@@ -166,10 +166,17 @@ class _Comparison:
     def _unconfirmed(
         self, name: FieldName, value: FieldValue, seen: Sequence[Match]
     ) -> ExtractedField:
-        """Show where to look, if the place is known. For a number, the text there differs."""
+        """Show where to look, if the place is known."""
         places = list(seen)
         if name.endswith("_policy_number") and not places:
-            places = [Match(value, line, [run]) for line, run in self._row_of(name)]
+            policy = name.removesuffix("policy_number")
+            for line, run in self._row_of(name):
+                box = list(run)
+                if self._is_number_of(policy, line, run):
+                    # The number alone would look like a match.
+                    box += self._beside_number(policy, line, run)
+                shown = tuple(word for each in self._lines for word in each.words if word in box)
+                places.append(Match(value, line, [shown]))
         evidence = accept(places[0]).evidence if places else None
         return ExtractedField(FieldStatus.UNCONFIRMED, value, evidence)
 
@@ -231,9 +238,9 @@ class _Comparison:
                 for each in self._table
                 if abs(_top(each) - _top(line)) <= _SAME_ROW * self._scale
             ]
-            value = self._values[number][0]
-            if _plain(text_of(run)) == _plain(value) and self._is_whole_number(policy, line, run):
-                seen[number] = [Match(value, line, [run])]
+            is_number = self._is_number_of(policy, line, run)
+            if is_number and not self._beside_number(policy, line, run):
+                seen[number] = [Match(self._values[number][0], line, [run])]
             starts, ends = (self._dates(name, row, run[0].box.left) for name in (effective, expiry))
             # The effective date is on the left. Otherwise one date could confirm both.
             dates = {
@@ -250,16 +257,27 @@ class _Comparison:
             seen[insurer] = self._insurers(insurer, row)
         return seen
 
-    def _is_whole_number(self, policy: str, line: Line, run: _Run) -> bool:
-        """Whether the policy's box has nothing else, such as the rest of it or a second number."""
+    def _is_number_of(self, policy: str, line: Line, run: _Run) -> bool:
+        """Whether this is the policy's number, whatever else is beside it."""
+        value = self._values[FieldName(f"{policy}policy_number")][0]
+        is_own_row = policy in (self._policy_of_line.get(line.number) or {policy})
+        return is_own_row and _plain(text_of(run)) == _plain(value)
+
+    def _beside_number(self, policy: str, line: Line, run: _Run) -> list[Word]:
+        """Return what else is in the box, such as the rest of the number or a second one."""
         in_box = (
             self._words_of_policy(self._layout, policy, form_layout.NUMBER[policy], in_row=False)
             if self._layout
             else []
         )
-        return _is_whole_box(run, line, _NEXT_BOX * self._scale) and all(
-            word in run for _, words in in_box for word in words if _plain(word.text)
-        )
+        others = [word for _, words in in_box for word in words if _plain(word.text)]
+        next_box = _NEXT_BOX * self._scale
+        if not _is_whole_box(run, line, next_box):
+            left, right = run[0].box.left - next_box, run[-1].box.right + next_box
+            others += [
+                word for word in line.words if word.box.right >= left and word.box.left <= right
+            ]
+        return [word for word in others if word not in run]
 
     def _row_of(self, number: FieldName) -> list[tuple[Line, _Run]]:
         """Return the place whose text is most like the policy's number, or nothing."""
@@ -319,8 +337,12 @@ class _Comparison:
         }
         texts = {text for row in self.boxes.rows for text in (row.effective, row.expiry) if text}
         copied = [value for text in texts if (value := parse_value(_ANY_DATE, text))]
-        number = FieldName(f"{policy}policy_number")
-        numbers = {word for match in seen[number] for word in match.copies[0]}
+        numbers = {
+            word
+            for line, run in self._row_of(FieldName(f"{policy}policy_number"))
+            if self._is_number_of(policy, line, run)
+            for word in run
+        }
         others = [
             word
             for line in self._table
@@ -583,9 +605,14 @@ class _Comparison:
 
     @cached_property
     def _remarks_start(self) -> int:
+        return self._find_remarks()
+
+    def _find_remarks(self, after: int = -1) -> int:
         """On a scan the label can be unreadable, so this is less strict than a FormPage."""
         lowest = max(map(_top, self._lines), default=0)
-        labels = [i for i, line in enumerate(self._lines) if _REMARKS.search(line.text)]
+        labels = [
+            i for i, line in enumerate(self._lines) if i > after and _REMARKS.search(line.text)
+        ]
         low = [i for i, line in enumerate(self._lines) if _top(line) > _USUAL_REMARKS * lowest]
         return (labels or low or [len(self._lines)])[0]
 
@@ -594,7 +621,9 @@ class _Comparison:
         """Everything from the remarks on, also if their unreadable label is higher than usual."""
         in_box = self._layout.words_in(form_layout.BELOW_TABLE, self._lines) if self._layout else []
         first = min((self._lines.index(line) for line, _ in in_box), default=len(self._lines))
-        return self._lines[min(first, self._remarks_start) :]
+        # A company's name can have the words of the label, such as "Vehicles".
+        table = next((i for i, line in enumerate(self._lines) if _TABLE.search(line.text)), -1)
+        return self._lines[min(first, self._find_remarks(after=table)) :]
 
     @cached_property
     def _table(self) -> list[Line]:

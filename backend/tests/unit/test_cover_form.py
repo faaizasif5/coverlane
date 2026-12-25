@@ -12,6 +12,7 @@ from tests.unit.test_cover import covers, touches
 WIDTH, HEIGHT = 612, 792
 READ = [
     *form_layout.LETTER.values(),
+    *form_layout.NUMBER.values(),
     *form_layout.ADDITIONAL_INSURED.values(),
     *form_layout.WAIVER.values(),
     *form_layout.EFFECTIVE.values(),

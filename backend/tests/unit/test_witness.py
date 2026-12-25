@@ -826,3 +826,52 @@ def test_a_policy_number_fills_its_box(top: int, texts: dict[int, str]) -> None:
     result = fields(boxes(*ALL), changed(top, texts, FORM_PAGE))
 
     assert result[GL_NUMBER].status is UNCONFIRMED
+
+
+@pytest.mark.parametrize("name", ["Northwind Example Vehicles LLC", "Example Locations Inc."])
+def test_a_company_can_have_the_words_of_the_label_of_the_remarks(name: str) -> None:
+    """Otherwise the remarks start above the table, whose heading has "SUBR"."""
+    copied = boxes(
+        *(row | {"subr_wvd": None} for row in ALL),
+        insured=name,
+        remarks={"additional_insured": None, "waiver_of_subrogation": "yes"},
+    )
+    page = changed(197, {60: name}, changed(505, {201: ""}, FORM_PAGE))
+
+    for text in (page, {top: texts for top, texts in page.items() if top not in (575, 659)}):
+        field = fields(copied, text)[WAIVER]
+
+        assert (field.status, field.value) == (UNCLEAR, None)
+
+
+@pytest.mark.parametrize(
+    ("page", "quote"),
+    [
+        pytest.param(changed(304, {250: "L GL-SYN-1001"}), "L GL-SYN-1001", id="no layout"),
+        pytest.param(
+            changed(322, {214: "L", 240: "GL-SYN-1001"}, FORM_PAGE), "L GL-SYN-1001", id="beside it"
+        ),
+        pytest.param(
+            changed(348, {214: "GL-SYN-5005"}, FORM_PAGE), "GL-SYN-1001 GL-SYN-5005", id="below it"
+        ),
+    ],
+)
+def test_a_person_sees_what_else_is_in_the_box_of_a_policy_number(page: Page, quote: str) -> None:
+    """The number alone would look like a match."""
+    field = fields(boxes(*ALL) if 575 in page else None, page)[GL_NUMBER]
+
+    assert (field.status, field.value) == (UNCONFIRMED, "GL-SYN-1001")
+    assert field.evidence
+    assert field.evidence.quote == quote
+
+
+def test_a_number_like_a_date_is_no_other_date_if_there_is_dirt_beside_it() -> None:
+    number = "12-34-5678"
+    page = changed(505, {214: number, 258: "L"}, FORM_PAGE)
+
+    result = fields(boxes(GENERAL, AUTO, UMBRELLA, WORKERS | {"policy_number": number}), page)
+
+    assert result[FieldName.WORKERS_COMPENSATION_POLICY_NUMBER].status is UNCONFIRMED
+    assert result[WORKERS_STARTS].status is FOUND
+    assert result[WORKERS_ENDS].status is FOUND
+    assert result[FieldName.WORKERS_COMPENSATION_INSURER].status is FOUND
