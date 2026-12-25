@@ -93,18 +93,20 @@ def _column(left: float, right: float) -> Mapping[str, Box]:
 LETTER = _column(14, 32)
 ADDITIONAL_INSURED = _column(174, 193)
 WAIVER = _column(193, 211)
+NUMBER = _column(211, 322)
 EFFECTIVE = _column(322, 376)
 EXPIRY = _column(376, 427)
 
 
+_FAR = 10_000
 # The rows of all policies, with their headings.
 TABLE = Box(0, 292, _USUAL_WIDTH, 573)
+BELOW_TABLE = Box(-_FAR, 573, _FAR, _FAR)
 INSURED = Box(12, 188, 306, 253)
 # Below its label, up to the last line of the form.
 HOLDER = Box(12, 668, 306, 750)
 # Everything that we never read: the agent and its contact, the number and the notes above the
 # table, the notice and the signature, and all margins. Fax lines and square codes are often there.
-_FAR = 10_000
 NOT_READ = (
     Box(-_FAR, -_FAR, _FAR, 168),
     Box(-_FAR, 168, 306, 188),
