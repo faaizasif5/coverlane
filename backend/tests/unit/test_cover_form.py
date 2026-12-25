@@ -21,6 +21,9 @@ READ = [
     form_layout.AUTO_LIMIT,
     form_layout.UMBRELLA_LIMIT,
     *map(form_layout.insurer_name, "ABCDEF"),
+    form_layout.HOLDER,
+    # The insured, below its label.
+    Box(12, 192, 306, 252),
 ]
 
 
@@ -42,7 +45,9 @@ def covered(page: Page, top: int, scale: float = 1) -> list[str]:
     [
         pytest.param(4, {30: "Fax from 5550104477"}, ["Fax", "from", "5550104477"], id="fax line"),
         pytest.param(142, {}, ["Harbor", "Example", "Agency"], id="the agent"),
+        pytest.param(174, {22: "Sam Sample"}, ["Sam", "Sample"], id="the end of the agent's box"),
         pytest.param(142, {330: "Sam Sample"}, None, id="the contact"),
+        pytest.param(159, {330: "s~m#example"}, ["s~m#example"], id="the end of the contact"),
         pytest.param(264, {60: "Sam Sample"}, ["Sam", "Sample"], id="above the table"),
         pytest.param(400, {1: "s1"}, ["s1"], id="the left margin"),
         pytest.param(400, {606: "s"}, ["s"], id="the right margin"),
@@ -74,7 +79,17 @@ def test_nothing_that_we_read_is_touched(scale: float) -> None:
     assert names <= shown
 
 
-@pytest.mark.parametrize("number", ["71 6-010-4477", "(71 6)010-4477", "716 -01 0-4477"])
+@pytest.mark.parametrize(
+    "number",
+    [
+        "71 6-010-4477",
+        "(71 6)010-4477",
+        "716 -01 0-4477",
+        "71 6-010-4477x12",
+        "1-71 6-010-4477",
+        "71 6/010-4477",
+    ],
+)
 def test_a_phone_number_that_was_split_is_covered_outside_the_table(number: str) -> None:
     for top in (600, 710):
         assert covered(changed(top, {30: f"Call {number}"}, FORM_PAGE), top) == number.split()
@@ -82,12 +97,64 @@ def test_a_phone_number_that_was_split_is_covered_outside_the_table(number: str)
     assert covered(changed(322, {214: number}, FORM_PAGE), 322) == []
 
 
-def test_only_the_person_in_the_holders_box_is_covered() -> None:
-    page = changed(700, {21: "Attn: Sam Sample"}, FORM_PAGE)
+def test_the_word_before_a_phone_number_stays() -> None:
+    page = changed(690, {21: "Sample Contractors Inc. 716-010-4477"}, FORM_PAGE)
+
+    assert covered(page, 690) == ["716-010-4477"]
+
+
+@pytest.mark.parametrize("top", [600, 322, 700])
+def test_email_addresses_and_phone_numbers_are_covered_everywhere(top: int) -> None:
+    page = changed(top, {214: "sam@example.com", 300: "716-010-4477"}, FORM_PAGE)
+
+    assert covered(page, top) == ["sam@example.com", "716-010-4477"]
+
+
+@pytest.mark.parametrize("text", ["Attn: Sam Sample", "Attention: Sam Sample", "ATTENTION Sam"])
+def test_only_the_person_in_the_holders_box_is_covered(text: str) -> None:
+    page = changed(700, {21: text}, FORM_PAGE)
     page = changed(600, {21: "Attention to the roof"}, page)
 
-    assert covered(page, 700) == ["Attn:", "Sam", "Sample"]
+    assert covered(page, 700) == text.split()
     assert covered(page, 600) == []
+
+
+def test_a_holder_with_attention_in_its_name_stays() -> None:
+    page = changed(690, {21: "Attention Example Care LLC"}, FORM_PAGE)
+
+    assert covered(page, 690) == []
+
+
+def test_the_lines_beside_the_person_are_not_cut() -> None:
+    page = changed(699, {21: "Attn: Sam Sample"}, FORM_PAGE)
+    page = changed(708, {21: "Example City"}, page)
+    lines = lines_of(page)
+
+    areas = areas_to_cover(lines, WIDTH, HEIGHT)
+
+    beside = [word for line in lines for word in line.words if word.box.top in (690, 708)]
+    assert len(beside) == 6
+    assert not any(touches(areas, word.box) for word in beside)
+
+
+def test_the_last_line_of_the_holders_box_stays() -> None:
+    assert covered(changed(741, {21: "Example City"}, FORM_PAGE), 741) == []
+
+
+def test_a_form_with_another_lower_part_is_covered_by_its_labels() -> None:
+    """The table fits, but the signature or the certificate holder is somewhere else."""
+    upper: Page = {top: texts for top, texts in FORM_PAGE.items() if top < 600}
+    higher = upper | {
+        612: {275: "SHOULD ANY OF THE ABOVE DESCRIBED POLICIES BE CANCELLED"},
+        650: {273: "AUTHORIZED REPRESENTATIVE"},
+    }
+    lower = upper | {top + 216: texts for top, texts in FORM_PAGE.items() if top > 600}
+
+    assert find_layout(lines_of(higher), WIDTH)
+    assert covers(areas_to_cover(lines_of(higher), WIDTH, HEIGHT), Box(273, 655, 560, 680))
+    areas = areas_to_cover(lines_of(lower), WIDTH, 1008)
+    assert not touches(areas, Box(21, 700, 300, 1000))
+    assert covers(areas, Box(400, 935, 560, 950))
 
 
 def test_without_a_layout_only_the_usual_places_are_covered() -> None:

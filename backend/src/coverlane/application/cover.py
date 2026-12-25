@@ -8,7 +8,14 @@ labels around them, and if a label is unreadable, the usual place is covered.
 import re
 from collections.abc import Iterator, Sequence
 
-from coverlane.application.form_layout import HOLDER, NOT_READ, TABLE, FormLayout, find_layout
+from coverlane.application.form_layout import (
+    HOLDER,
+    NOT_READ,
+    TABLE,
+    FormLayout,
+    find_layout,
+    has_usual_end,
+)
 from coverlane.domain.document import Box, Line
 
 # Distances are in points on a page of the usual width, and grow with the page.
@@ -48,20 +55,28 @@ _PRIVATE = re.compile(
 
 # Recognized text can split a phone number anywhere, as in "71 6-010-4477".
 _SPLIT_PHONE = re.compile(
-    r"(?<![\w-])\(? ?\d ?\d ?\d ?\)?[-. ]{0,3}\d ?\d ?\d ?[-. ]{1,3}\d ?\d ?\d ?\d(?![\w-])"
+    r"(?<![\w-])(?:\+?1[-. ]?)?(?:\( ?)?\d ?\d ?\d ?\)?[-. /]{0,3}"
+    r"\d ?\d ?\d ?[-. ]{1,3}\d ?\d ?\d ?\d(?:(?![\w-])|x\d)"
 )
 _ATTENTION = re.compile(r"\b(?:attn|attention)\b.*", re.I)
+# The first line is the certificate holder, whose name can have the word "attention".
+_SURE_ATTENTION = re.compile(r"\b(?:attn\b|attention ?:).*", re.I)
 
 
 def areas_to_cover(lines: Sequence[Line], width: float, height: float) -> list[Box]:
     """Return every area to cover, in points of the page."""
-    if layout := find_layout(lines, width):
+    if (layout := find_layout(lines, width)) and has_usual_end(layout, lines):
+        holder = [
+            Line(line.number, line.page, words) for line, words in layout.words_in(HOLDER, lines)
+        ]
         return [
             *(layout.on_page(area, width, height) for area in NOT_READ),
             *_words_matching(_PRIVATE, lines),
             # In the table, it could be a part of a policy number.
             *_words_matching(_SPLIT_PHONE, _outside_the_table(lines, layout)),
-            *_words_matching(_ATTENTION, _parts_in(HOLDER, lines, layout)),
+            # The lines above and below are close, and one of them is the name that we read.
+            *_words_matching(_SURE_ATTENTION, holder[:1], above=0),
+            *_words_matching(_ATTENTION, holder[1:], above=0),
         ]
     insurers = _start_of_insurers(lines, width)
     contact_height = _CONTACT_HEIGHT * width / _USUAL_WIDTH
@@ -70,10 +85,6 @@ def areas_to_cover(lines: Sequence[Line], width: float, height: float) -> list[B
         _signature(lines, width, height),
         *_words_matching(_PRIVATE, lines),
     ]
-
-
-def _parts_in(area: Box, lines: Sequence[Line], layout: FormLayout) -> list[Line]:
-    return [Line(line.number, line.page, words) for line, words in layout.words_in(area, lines)]
 
 
 def _outside_the_table(lines: Sequence[Line], layout: FormLayout) -> list[Line]:
@@ -119,14 +130,16 @@ def _start_of_signature(lines: Sequence[Line], width: float) -> float:
     return starts[0] if starts else _USUAL_SIGNATURE * width
 
 
-def _words_matching(private: re.Pattern[str], lines: Sequence[Line]) -> Iterator[Box]:
+def _words_matching(
+    private: re.Pattern[str], lines: Sequence[Line], above: float = 2
+) -> Iterator[Box]:
     for line in lines:
         for found in private.finditer(line.text):
             first = line.text.count(" ", 0, found.start())
             last = line.text.count(" ", 0, found.end())
             for word in line.words[first : last + 1]:
                 box = word.box
-                yield Box(box.left - 2, box.top - 2, box.right + 2, box.bottom + 2)
+                yield Box(box.left - 2, box.top - above, box.right + 2, box.bottom + above)
 
 
 def _top(line: Line) -> float:
