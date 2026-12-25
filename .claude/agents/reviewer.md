@@ -14,6 +14,7 @@ Look for, in this order:
 
 - **Requirements:** anything the spec or plan asks of this branch that is missing, different or beyond its scope
 - **Correctness:** bugs, crashes, race conditions, and steps that are unsafe to run twice
+- **Migrations:** name each one that deletes or rewrites data, and any that the version still running cannot work with (ADR 28)
 - **Security:** one organization reaching another's data, secrets or personal data in logs, PDF text treated as instructions
 - **Tests:** behavior with no test, and tests that would still pass if the code they cover were removed
 

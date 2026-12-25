@@ -2,6 +2,18 @@
 
 Notable changes to Coverlane, one entry per release.
 
+## v0.6.1 - 2026-12-25
+
+### Changed
+
+- A release applies its own database changes to the live app. Before, someone had to do it by hand ([ADR 28](docs/adr/0028-automatic-migrations.md))
+- The live app now reads scans and the industry's standard form from a picture of the page, as far as Groq's free limit allows
+
+### Fixed
+
+- The database commands in the deployment guide work on computers where the connection was cut off before
+- The checks on GitHub no longer fail at random because another connection uses the database's or mail catcher's port
+
 ## v0.6.0 - 2026-12-25
 
 Coverlane now handles real certificates better. We used 20 public ones to improve it and 10 new ones to test it. It still misses our pass mark, so a person confirms every certificate ([results](docs/evals.md)).
