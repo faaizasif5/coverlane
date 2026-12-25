@@ -81,7 +81,7 @@ These choices matter most:
 
 ## Measured results
 
-**On real certificates, 59% of the fields were correct without a person.** That is not good enough to skip the person, so someone confirms every certificate. We tested the finished code on 2026-12-25 with 10 public certificates that it had never read. Six are scans.
+**On real certificates, 59% of the fields were correct without a person.** That is not good enough to skip the person, so someone confirms every certificate. We tested the version before v0.7.0 on 2026-12-25 with 10 public certificates that it had never read. Six are scans.
 
 | Result | Text only (240 fields) | With the picture (240 fields) |
 |---|---|---|
@@ -92,7 +92,7 @@ These choices matter most:
 | Reported missing, but stated | 19 | 0 |
 | Wrong value shown as read | 2 | 1 |
 
-Scans are the hard part: 42% correct, compared with 84% on the other four. A second test with ten other scans got 50% correct and showed no wrong value as read. The next version finds the form's boxes by their usual places. On ten more certificates, only one of them a scan, that got 80% correct instead of 67%, again with no wrong value shown as read. The live app has read the picture since 2026-12-25, as far as Groq's free limit allows. After that, it reads only the text. [What fails and why](docs/evals.md)
+Scans are the hard part: 42% correct, compared with 84% on the other four. A second test with ten other scans got 50% correct and showed no wrong value as read. Since v0.7.0, the app also finds the form's boxes by their usual places. On ten more certificates, only one of them a scan, that got 80% correct instead of 67%, again with no wrong value shown as read. The live app has read the picture since 2026-12-25, as far as Groq's free limit allows. After that, it reads only the text. [What fails and why](docs/evals.md)
 
 **On our own synthetic certificates,** which have simple layouts, 638 of 696 fields were correct (91.7%), 11 contradictions were rightly left to a person, 47 fields were left to a person without need, and no wrong value was accepted. This says nothing about real ones.
 

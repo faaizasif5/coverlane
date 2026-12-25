@@ -106,4 +106,4 @@ That test also showed two gaps in the app. It did not understand dates written a
 | Done | `feat/please-check` | A value that nothing confirms is filled in, and a person must tick or correct it (ADR 26) |
 | Done | `feat/read-pictures` | The app reads the picture and compares it with the text (ADR 27), and one test with 10 new certificates. On in the live app since 2026-12-25 |
 | Done | `feat/form-layout` | The check finds the boxes of the form by its usual layout if their labels are unreadable (ADR 29), and dates can have dashes |
-| In review | `feat/cover-more` | More private details are covered before a picture is sent, and one test of both with ten new certificates |
+| Done | `feat/cover-more` | More private details are covered before a picture is sent, and one test of both with ten new certificates |
