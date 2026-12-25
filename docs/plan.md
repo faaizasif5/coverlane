@@ -97,7 +97,7 @@ On 10 new certificates, 59% of the fields were correct without a person, compare
 
 That test also showed two gaps in the app. It did not understand dates written as MM-DD-YYYY, which `feat/form-layout` fixes. And on five of the ten certificates it would have sent something private, such as a phone number or a contact's name. `feat/cover-more` is for that.
 
-**Our own check now costs more correct values than the text behind the scans or the model does** ([count](evals.md)). So it now finds the boxes by the form's layout too (ADR 29). One test with ten new certificates decides whether that stays.
+**Our own check now costs more correct values than the text behind the scans or the model does** ([count](evals.md)). So it now finds the boxes by the form's layout too (ADR 29). On ten other new certificates, 80% of the fields were correct without a person, compared with 67% before, and no wrong value was shown as read. So it stays. Only one of the ten was a scan, and it still misses the pass mark of 90%.
 
 | Status | Branch | Delivers |
 |---|---|---|
