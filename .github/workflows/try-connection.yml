@@ -1,0 +1,35 @@
+name: Temporary connection test
+
+on:
+  push:
+    branches: [chore/automatic-migrations]
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_TELEMETRY_DISABLED: "1"
+      MIGRATION_DATABASE_ADDRESS: postgresql://postgres.aaaaaaaaaaaaaaaaaaaa@aws-2-us-east-1.pooler.supabase.com:5432/postgres
+      PGPASSWORD: none
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile --filter coverlane
+      - name: Installs nothing later
+        run: |
+          pnpm exec node --version
+          test ! -e frontend/node_modules && echo "frontend was never installed"
+      - name: Real tool, project that does not exist
+        run: pnpm exec node scripts/migrate-live.mjs && exit 1 || echo "script exit $?"
+      - name: Stand-in that fails with customer data
+        run: |
+          mkdir fake && printf '#!/bin/sh\necho "Target: custom Postgres (h:5432)"\necho "Applying migration 20260101000000_x.sql..."\necho "ERROR: x \\"private@example.com\\" (SQLSTATE 23505)" >&2\necho "Key (email)=(private@example.com) is duplicated." >&2\nexit $FAKE\n' > fake/pnpm && chmod +x fake/pnpm
+          node="$(pnpm exec which node)"
+          for FAKE in 1 0; do export FAKE; status=0; PATH="$PWD/fake:$PATH" "$node" scripts/migrate-live.mjs || status=$?; echo "tool ended with $FAKE, script with $status"; done
+      - run: test ! -e frontend/node_modules && echo "frontend is still not installed"
