@@ -30,7 +30,7 @@ Two kinds of certificates, never mixed: real ones, tested by hand, and our own s
 
 **What the covers missed.** We looked at all ten pictures before they were sent. All contacts, phone numbers, email addresses and signatures were covered. The names of three people were still visible: two agents below their company's address, and an owner in the remarks. We covered these by hand.
 
-**Limits of this test:** ten certificates are few, and two come from one public body. We replaced one certificate before any reading, because an earlier test had already used it. We measured the column "What stays" after we knew the result, but had chosen its two rules before. A review then found three gaps in how they were built. Closing them changed no field of these ten or of the 50 older certificates. These ten are no longer new, so the next change needs others.
+**Limits of this test:** ten certificates are few, and two come from one public body. We replaced one certificate before any reading, because an earlier test had already used it. We measured the column "What stays" after we knew the result, but had chosen its two rules before. A review then found gaps in how they were built. Closing them changed no field of these ten or of the 50 older certificates. These ten are no longer new, so the next change needs others.
 
 ## 2026-12-25, final test: finding the boxes by the form's layout
 
