@@ -127,6 +127,37 @@ def test_control_characters_are_removed() -> None:
     assert [found.text for found in line] == ["Roofing"]
 
 
+def with_unknown_letters(*texts: str, scanned: bool = True) -> bytes:
+    """Return a PDF with a tab for each { and another character without a letter for each }."""
+    canvas = Canvas(buffer := BytesIO(), pageCompression=0)
+    (text_over_background if scanned else write)(canvas)
+    for index, text in enumerate(texts):
+        canvas.drawString(72, 300 - index * 20, text)
+    canvas.save()
+    return buffer.getvalue().replace(b"{", b"\t").replace(b"}", b"\x02")
+
+
+def test_a_tab_behind_a_scan_is_a_space() -> None:
+    """Some scanners write one between columns. Fonts have no letter for it."""
+    document = read_pdf(with_unknown_letters("$ {1,000,000", "LLC{", "{", "Holder"))
+
+    assert [line.text for line in document.lines][-3:] == ["$ 1,000,000", "LLC", "Holder"]
+    assert [line.number for line in document.lines] == list(range(1, len(document.lines) + 1))
+
+
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        pytest.param(with_unknown_letters("00{", "}"), "00(cid:9)", id="other unknown letters"),
+        pytest.param(with_unknown_letters("00{", scanned=False), "00(cid:9)", id="no scan"),
+        pytest.param(with_unknown_letters("1{0"), "1(cid:9)0", id="inside a word"),
+    ],
+)
+def test_what_only_looks_like_a_tab_stays(data: bytes, expected: str) -> None:
+    """In a font of its own, it can be any letter or digit."""
+    assert expected in [line.text for line in read_pdf(data).lines]
+
+
 @pytest.mark.parametrize("error", [MemoryError(), SystemError("returned NULL")])
 def test_running_out_of_memory_is_too_complex(
     monkeypatch: pytest.MonkeyPatch, error: Exception

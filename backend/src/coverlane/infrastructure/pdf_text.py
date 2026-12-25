@@ -1,6 +1,7 @@
 import re
 from collections.abc import Generator
 from contextlib import contextmanager
+from dataclasses import replace
 from io import BytesIO
 from operator import itemgetter
 from typing import Any
@@ -30,6 +31,9 @@ _LINE_TOLERANCE = 3
 _MIN_WORDS_OVER_IMAGE = 20
 _LARGE_IMAGE = 0.5
 _CONTROL_CHARACTER = re.compile(r"[\x00-\x1f\x7f]")
+# How pdfplumber writes a character that its font has no letter for, and a tab.
+_UNKNOWN_LETTER = re.compile(r"\(cid:\d+\)")
+_TAB = "(cid:9)"
 
 
 def read_pdf(data: bytes) -> Document:
@@ -37,19 +41,21 @@ def read_pdf(data: bytes) -> Document:
     if len(data) > MAX_BYTES:
         raise UnsupportedPdfError(PdfProblem.TOO_LARGE)
 
-    lines: list[Line] = []
+    rows: list[tuple[int, tuple[Word, ...]]] = []
     widths: list[float] = []
     scanned = False
     with _parser_errors_hidden(), pdfplumber.open(BytesIO(data)) as pdf:
         if len(pdf.pages) > MAX_PAGES:
             raise UnsupportedPdfError(PdfProblem.TOO_LONG)
         for page in pdf.pages:
-            for words in _lines_of_words(page):
-                lines.append(Line(len(lines) + 1, page.page_number, words))
+            rows += [(page.page_number, words) for words in _lines_of_words(page)]
             widths.append(float(page.width))
             scanned = scanned or _is_mostly_images(page, _visible_part(page))
             page.close()
 
+    if scanned:
+        rows = _without_tabs(rows)
+    lines = [Line(number, page, words) for number, (page, words) in enumerate(rows, start=1)]
     if not lines:
         raise UnsupportedPdfError(PdfProblem.NO_TEXT)
     if (
@@ -93,6 +99,30 @@ def _lines_of_words(page: Page) -> list[tuple[Word, ...]]:
         )
         for line in cluster_objects(words, itemgetter("top"), tolerance=_LINE_TOLERANCE)
     ]
+
+
+def _without_tabs(rows: list[tuple[int, tuple[Word, ...]]]) -> list[tuple[int, tuple[Word, ...]]]:
+    """Remove the tabs that some scanners write around words.
+
+    A font can also use the number of the tab for a letter or a digit. Then it has others like it.
+    """
+    unknown = {
+        code for _, words in rows for word in words for code in _UNKNOWN_LETTER.findall(word.text)
+    }
+    if unknown != {_TAB}:
+        return rows
+    cleaned = [
+        (
+            page,
+            tuple(
+                replace(word, text=text)
+                for word in words
+                if (text := word.text.removeprefix(_TAB).removesuffix(_TAB))
+            ),
+        )
+        for page, words in rows
+    ]
+    return [(page, words) for page, words in cleaned if words]
 
 
 def _visible_part(page: Page) -> Box:
