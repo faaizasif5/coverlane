@@ -38,7 +38,7 @@ The wrong value was a yes that the model made up. A column now confirms only an 
 ## Alternatives
 
 - **Trust the picture alone:** more values would need no person, but wrong ones would look certain. On 6 scans, 3% were wrong.
-- **Read the scan again with our own text recognition:** in [a trial](../evals.md) it raised the share of correct fields from 59% to 69% on the new certificates. But it needs more memory than the free host has beside the app, and minutes for each page there. The visitor's browser could do it instead. A trial there reached 68%, but Safari and phones are open questions.
+- **Read the scan again with our own text recognition:** in [a trial](../evals.md) it raised the share of correct fields from 59% to 69% on the new certificates. But it needs more memory than the free host has beside the app, and minutes for each page there. The visitor's browser could do it instead. A trial there reached 68%. But the page froze in Safari's engine, one page took up to 900 MB of memory, and phones are untested.
 - **A paid model:** may read better. We would first ask for a budget.
 
 ## Consequences

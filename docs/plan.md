@@ -92,7 +92,7 @@ A first test with 20 public real certificates failed our pass mark. **Done when*
 
 The two fixes were not enough, because most mistakes come from the damaged text behind scans. So the app also learned to read the picture, in two pull requests: first how a person checks a doubtful value, then the reading.
 
-On 10 new certificates, 59% of the fields were correct without a person, compared with 49% from the text alone ([results](evals.md)). One wrong value was shown as read. **This still fails our pass mark,** so a person confirms every certificate. The next step could be a better second witness than the scanned text. Our own text recognition reached 69% in a trial, but does not fit the free host. In the visitor's browser it reached 68%. Building it needs its own plan and new certificates.
+On 10 new certificates, 59% of the fields were correct without a person, compared with 49% from the text alone ([results](evals.md)). One wrong value was shown as read. **This still fails our pass mark,** so a person confirms every certificate. The next step could be a better second witness than the scanned text. Our own text recognition reached 69% in a trial, but does not fit the free host. In the visitor's browser it reached 68%, but it worked only partly in Safari's engine, and phones are untested. Building it needs its own plan and new certificates.
 
 | Status | Branch | Delivers |
 |---|---|---|
