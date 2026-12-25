@@ -5,9 +5,11 @@
 # pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false, reportArgumentType=false
 
 from io import BytesIO
+from math import cos, radians
 from typing import cast
 
 import pypdfium2
+import pypdfium2.raw
 from PIL import Image, ImageDraw
 
 from coverlane.application.cover import areas_to_cover
@@ -27,8 +29,8 @@ def draw_page(data: bytes, page_number: int) -> tuple[bytes, ...]:
     try:
         page = pypdfium2.PdfDocument(data)[page_number - 1]
         width, height = page.get_size()
-        if width > height:
-            # It was scanned sideways, so nobody knows where its private areas are.
+        if width > height or not _is_upright(page):
+            # It was scanned sideways or upside down. Nobody knows where its private areas are.
             raise UnsupportedPdfError(PdfProblem.UNREADABLE)
         scale = min(_PIXELS_PER_POINT, _MAX_PIXELS / max(width, height))
         bitmap = page.render(scale=scale, grayscale=True)
@@ -43,6 +45,15 @@ def draw_page(data: bytes, page_number: int) -> tuple[bytes, ...]:
         box = [scale * each for each in (area.left, area.top, area.right, area.bottom)]
         draw.rectangle(box, fill="black")
     return tuple(_png(image, *half) for half in _HALVES)
+
+
+def _is_upright(page: pypdfium2.PdfPage) -> bool:
+    """Whether most of the text stands upright as the page is shown, also if the file turns it."""
+    text, turned = page.get_textpage(), radians(page.get_rotation())
+    count = text.count_chars()
+    angles = (pypdfium2.raw.FPDFText_GetCharAngle(text, index) for index in range(count))
+    # Both run clockwise. Crooked scans are only a few degrees off.
+    return sum(cos(angle + turned) > cos(radians(45)) for angle in angles) >= count / 2
 
 
 def _png(image: Image.Image, start: float, end: float) -> bytes:
