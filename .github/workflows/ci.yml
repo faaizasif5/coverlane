@@ -3,7 +3,8 @@ name: CI
 on:
   pull_request:
     branches: [dev, main]
-  # Render deploys a commit on main only after its own checks passed.
+  # Render and Vercel deploy a commit on main only after its own checks passed. Vercel's settings
+  # list these jobs by name (docs/deploy.md).
   push:
     branches: [main]
 
@@ -148,7 +149,7 @@ jobs:
         run: git diff --exit-code
 
   # Changes the live database (ADR 28). It does not wait for the other jobs: the release pull request
-  # ran them on the same files. Render deploys only after this one passed, too.
+  # ran them on the same files. Both hosts deploy only after this one passed, too.
   migrate:
     if: github.event_name == 'push' && !github.event.repository.fork
     runs-on: ubuntu-latest
