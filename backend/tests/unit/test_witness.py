@@ -238,7 +238,7 @@ def test_a_limit_that_can_be_cut_off_is_for_a_person(
     evidence = result[GL_EACH].evidence
     assert evidence
     assert evidence.quote in left
-    # It still explains its own amount, so the other limits are not in doubt.
+    # The other limits are not in doubt.
     assert result[GL_AGGREGATE].status is result[AUTO_LIMIT].status is FOUND
 
 
@@ -679,13 +679,15 @@ def test_a_skipped_row_is_noticed_beside_a_refused_date() -> None:
         assert result[name].status is UNCONFIRMED
 
 
-@pytest.mark.parametrize("amount", ["$1,000 000", "$1,000 OOO"])
+@pytest.mark.parametrize("amount", ["$25,000 000", "$25,000 OOO"])
 @pytest.mark.parametrize("label", ["EACH OCCURRENCE", "#"])
 def test_a_part_of_an_amount_is_not_the_amount(amount: str, label: str) -> None:
     page = changed(312, {428: label, 530: amount}, FORM_PAGE)
 
-    assert fields(page=page)[GL_EACH].status is FOUND
-    part = fields(boxes(GENERAL | {"each_occurrence": "1,000"}, AUTO), page)
+    whole = fields(boxes(GENERAL | {"each_occurrence": "25,000,000"}, AUTO), page)
+    part = fields(boxes(GENERAL | {"each_occurrence": "25,000"}, AUTO), page)
+
+    assert whole[GL_EACH].status is FOUND
     assert part[GL_EACH].status is UNCONFIRMED
 
 

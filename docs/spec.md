@@ -136,7 +136,7 @@ Test behavior, not implementation details. Never weaken, skip or delete a test t
 
 Fields: insured name, certificate holder, insurers, policy numbers, effective and expiry dates, general liability limits, auto limit, workers' compensation, umbrella limit, additional insured, waiver of subrogation.
 
-- Each field has a status: `found`, `unconfirmed`, `missing` or `unclear`. A `found` value always has its location on the page. An `unconfirmed` value was read, but nothing else on the certificate confirms it, and its location is not always known (ADR 26). The others have no value.
+- Each field has a status: `found`, `unconfirmed`, `missing` or `unclear`. A `found` value always has its location on the page. An `unconfirmed` value was read, but nothing else on the certificate confirms it, or it may not be whole (ADR 31). Its location is not always known (ADR 26). The others have no value.
 - The LLM lists every place that states a field, each with a value, a quote and a line number, never coordinates. Our code finds the value at that line, computes the box, and parses the value from the document's own words. For dates, amounts and yes/no answers, the value on that line is enough if the quote is worded differently.
 - A reply that lacks some fields, or has a field we do not know, is still used. If it lists nothing at all, every field is `unclear` (ADR 25).
 - A field is `unclear` if any place cannot be confirmed, if places disagree, or if the document has a date, amount or yes/no label of that kind that the LLM did not list. If the line with that date or amount names a policy, this affects only that policy's fields and any the LLM reported missing. A line about all policies, or about excess cover, still affects every policy.

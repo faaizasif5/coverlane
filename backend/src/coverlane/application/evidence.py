@@ -374,7 +374,8 @@ def limits_cut_off(seen: Mapping[FieldName, Sequence[Match]]) -> set[FieldName]:
 def _ends_in_comma(copy: tuple[Word, ...], line: Line) -> bool:
     """Whether a comma, maybe with dirt after it, is the last thing on the line."""
     rest = line.words[line.words.index(copy[-1]) :]
-    return re.search(r",[\W_]*$", text_of(rest)) is not None
+    _, comma, after = text_of(rest).rpartition(",")
+    return bool(comma) and not re.search(r"[^\W_]", after)
 
 
 def _policy_number_words(

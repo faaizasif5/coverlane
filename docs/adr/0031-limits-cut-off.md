@@ -17,5 +17,6 @@ On the 60 certificates, only the two wrong limits changed. A correct one never w
 ## Consequences
 
 - A real limit under $10,000 always needs a person.
-- A limit of $25,000,000 that is cut off exactly before a comma still counts as $25,000. We have not seen one.
+- When only the text of a scan is read, a sentence that wraps right after "$1,000,000," also needs a person.
+- **A cut-off limit of $10,000 or more still counts as read if the text shows no comma at its end.** For example, $25,000,000 is cut off exactly before a comma, the text has a period instead, or $1000000 is printed without commas. We have not seen one. The amount is then too low, so the rules can report a gap that is not there, but not miss one.
 - How often this happens when only the text is read was not measured on real scans.

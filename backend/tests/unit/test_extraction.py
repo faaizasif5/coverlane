@@ -139,6 +139,22 @@ def test_a_limit_that_a_scanner_can_have_cut_off_is_unclear(
     assert field == ExtractedField(FieldStatus.UNCLEAR)
 
 
+def test_a_limit_that_can_be_cut_off_leaves_the_others_alone() -> None:
+    scan = replace(document("Each occurrence $500,", "General aggregate $2,000,000"), scanned=True)
+    aggregate = FieldName.GENERAL_LIABILITY_AGGREGATE_LIMIT
+    answers = {
+        LIMIT: [place("500", "$500,", 1)],
+        aggregate: [place("2000000", "$2,000,000", 2)],
+    }
+
+    result = extract(scan, answers)
+
+    assert (result[LIMIT].status, result[aggregate].status) == (
+        FieldStatus.UNCLEAR,
+        FieldStatus.FOUND,
+    )
+
+
 @pytest.mark.parametrize("text", ["Limit $1,000,000, as agreed.", "Limit $1,000,000."])
 def test_a_whole_limit_in_a_sentence_of_a_scan_is_found(text: str) -> None:
     scan = replace(document(text), scanned=True)
