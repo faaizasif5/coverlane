@@ -213,7 +213,7 @@ class _Comparison:
         if self._layout and not has_heading:
             marks, fits_rows = self._marks_in_column(self._layout, name)
         # A sentence can take two lines, and end like the label of the holder.
-        remarks = " ".join(line.text for line in self._lines[self._remarks_start :])
+        remarks = " ".join(line.text for line in self._lines_below_table)
         is_in_remarks = LABELS[name].search(remarks) is not None
         is_mentioned = is_in_remarks or any(
             LABELS[name].search(line.text) for line in self._free_text
@@ -626,6 +626,13 @@ class _Comparison:
         labels = [i for i, line in enumerate(self._lines) if _REMARKS.search(line.text)]
         low = [i for i, line in enumerate(self._lines) if _top(line) > _USUAL_REMARKS * lowest]
         return (labels or low or [len(self._lines)])[0]
+
+    @cached_property
+    def _lines_below_table(self) -> list[Line]:
+        """Everything from the remarks on, also if their unreadable label is higher than usual."""
+        in_box = self._layout.words_in(form_layout.BELOW_TABLE, self._lines) if self._layout else []
+        first = min((self._lines.index(line) for line, _ in in_box), default=len(self._lines))
+        return self._lines[min(first, self._remarks_start) :]
 
     @cached_property
     def _table(self) -> list[Line]:

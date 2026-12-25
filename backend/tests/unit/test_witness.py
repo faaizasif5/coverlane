@@ -980,6 +980,29 @@ def test_a_remark_can_end_like_the_label_below_it() -> None:
     assert (field.status, field.value) == (UNCONFIRMED, False)
 
 
+def test_remarks_are_read_from_the_table_on_if_their_label_is_unreadable() -> None:
+    """A page can be longer than usual, so they start higher than expected."""
+    upper = {top: texts for top, texts in FORM_PAGE.items() if top < 574}
+    lower = {top + 216: texts for top, texts in FORM_PAGE.items() if top > 600}
+    page = upper | lower | {590: {21: "The holder is not an additional insured."}}
+    remarks = {"additional_insured": "no", "waiver_of_subrogation": None}
+    copied = boxes(GENERAL | {"addl_insd": None}, AUTO, WORKERS, UMBRELLA, remarks=remarks)
+
+    field = fields(copied, changed(322, {182: ""}, page))[ADDITIONAL]
+
+    assert (field.status, field.value) == (UNCONFIRMED, False)
+
+
+def test_a_no_is_not_called_missing_if_nobody_knows_where_the_remarks_start() -> None:
+    page = {top: texts for top, texts in changed(304, {205: ""}).items() if top != 520}
+    page |= {380: {40: "The holder is not an additional insured."}, 900: {40: "Page 1"}}
+    remarks = {"additional_insured": "no", "waiver_of_subrogation": None}
+
+    result = fields(boxes(GENERAL | {"addl_insd": None}, AUTO, remarks=remarks), page)
+
+    assert result[ADDITIONAL].status is UNCLEAR
+
+
 @pytest.mark.parametrize(
     ("letter", "expected"),
     [pytest.param("Y", UNCONFIRMED, id="a letter"), pytest.param(None, UNCLEAR, id="no letter")],
