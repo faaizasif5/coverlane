@@ -100,7 +100,7 @@ On the real hosts on 2026-12-24, reading one certificate took 5.2 seconds and wr
 
 ## Known limitations
 
-- **It does not read real certificates well enough to skip the person.** The tests above are small, and two of them found wrong values that looked certain. If a scanner cut off the edge of a page, a limit of $500,000 can be read as $500.
+- **It does not read real certificates well enough to skip the person.** The tests above are small, and two of them found wrong values that looked certain.
 - **Only PDFs with real text work.** Scans without text and filled-in PDF forms are refused with a message. Scans with recognized text are accepted, but that text often has mistakes, and it must confirm what the AI reads in the picture.
 - **Emails are never really sent.** They go to a test inbox.
 - **It is a demo, not a service.** It runs on free plans that sleep, without backups or monitoring. One worker handles one check at a time, and all users share one free AI quota.

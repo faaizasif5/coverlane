@@ -20,6 +20,7 @@ from coverlane.application.evidence import (
     Match,
     accept,
     fields_left_out,
+    limits_cut_off,
     looks_like_amount,
     looks_like_date,
     runs,
@@ -141,7 +142,7 @@ class _Comparison:
             for name in FieldName
             if name.startswith(policy) and name not in LIMITS
         }
-        doubtful |= {name for name in LIMITS if self._lacks_a_limit(name)}
+        doubtful |= {name for name in LIMITS if self._lacks_a_limit(name)} | limits_cut_off(seen)
         stated = tuple(policy for policy in POLICIES if self._may_be_stated(policy))
         return {
             name: self._answer(name)

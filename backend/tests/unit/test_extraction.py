@@ -1,6 +1,7 @@
 """The LLM's answers are claims. Only what the document's text confirms is accepted."""
 
 import json
+from dataclasses import replace
 from datetime import date
 from typing import Any
 
@@ -118,6 +119,49 @@ def test_case_and_surrounding_punctuation_do_not_matter(
     name: FieldName, text: str, answer: Place, value: object
 ) -> None:
     assert extract(document(text), {name: [answer]})[name].value == value
+
+
+@pytest.mark.parametrize(
+    ("text", "value", "quote"),
+    [
+        ("Each occurrence $500,", "500", "$500,"),
+        ("Each occurrence 1,000", "1000", "1,000"),
+        ("Each occurrence 25,000 ,", "25000", "25,000"),
+    ],
+)
+def test_a_limit_that_a_scanner_can_have_cut_off_is_unclear(
+    text: str, value: str, quote: str
+) -> None:
+    scan = replace(document(text), scanned=True)
+
+    field = extract(scan, {LIMIT: [place(value, quote, 1)]})[LIMIT]
+
+    assert field == ExtractedField(FieldStatus.UNCLEAR)
+
+
+def test_a_limit_that_can_be_cut_off_leaves_the_others_alone() -> None:
+    scan = replace(document("Each occurrence $500,", "General aggregate $2,000,000"), scanned=True)
+    aggregate = FieldName.GENERAL_LIABILITY_AGGREGATE_LIMIT
+    answers = {
+        LIMIT: [place("500", "$500,", 1)],
+        aggregate: [place("2000000", "$2,000,000", 2)],
+    }
+
+    result = extract(scan, answers)
+
+    assert (result[LIMIT].status, result[aggregate].status) == (
+        FieldStatus.UNCLEAR,
+        FieldStatus.FOUND,
+    )
+
+
+@pytest.mark.parametrize("text", ["Limit $1,000,000, as agreed.", "Limit $1,000,000."])
+def test_a_whole_limit_in_a_sentence_of_a_scan_is_found(text: str) -> None:
+    scan = replace(document(text), scanned=True)
+
+    field = extract(scan, {LIMIT: [place("1000000", "$1,000,000", 1)]})[LIMIT]
+
+    assert (field.status, field.value) == (FieldStatus.FOUND, 1_000_000)
 
 
 def test_a_field_stated_nowhere_is_missing() -> None:

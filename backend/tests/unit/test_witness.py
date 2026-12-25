@@ -222,6 +222,33 @@ def test_a_limit_may_have_the_usual_mistakes_of_text_recognition(text: str) -> N
     assert fields(page=changed(352, {540: text}))[AUTO_LIMIT].status is FOUND
 
 
+# A scanner that misses the edge of the page cuts off the right side of the limits.
+@pytest.mark.parametrize(
+    "left", ["$ 500,", "$ 500", "500 ,", "$1,000,", "1,000", "$ 25,000,", "25,000, |"]
+)
+@pytest.mark.parametrize(("page", "top", "place"), [(PAGE, 280, 540), (FORM_PAGE, 312, 530)])
+def test_a_limit_that_can_be_cut_off_is_for_a_person(
+    page: Page, top: int, place: int, left: str
+) -> None:
+    copied = boxes(GENERAL | {"each_occurrence": left}, AUTO)
+
+    result = fields(copied, changed(top, {place: left}, page))
+
+    assert result[GL_EACH].status is UNCONFIRMED
+    evidence = result[GL_EACH].evidence
+    assert evidence
+    assert evidence.quote in left
+    # The other limits are not in doubt.
+    assert result[GL_AGGREGATE].status is result[AUTO_LIMIT].status is FOUND
+
+
+@pytest.mark.parametrize("text", ["$ 10,000", "300,000", "1,000,000.", "1,000,000 |"])
+def test_a_limit_with_all_its_digits_is_found(text: str) -> None:
+    copied = boxes(GENERAL, AUTO | {"each_occurrence": text})
+
+    assert fields(copied, changed(352, {540: text}))[AUTO_LIMIT].status is FOUND
+
+
 def test_a_remark_about_one_policy_does_not_mean_another() -> None:
     result = fields(page=changed(540, {40: "The general liability deductible is $50,000."}))
 
@@ -652,13 +679,15 @@ def test_a_skipped_row_is_noticed_beside_a_refused_date() -> None:
         assert result[name].status is UNCONFIRMED
 
 
-@pytest.mark.parametrize("amount", ["$1,000 000", "$1,000 OOO"])
+@pytest.mark.parametrize("amount", ["$25,000 000", "$25,000 OOO"])
 @pytest.mark.parametrize("label", ["EACH OCCURRENCE", "#"])
 def test_a_part_of_an_amount_is_not_the_amount(amount: str, label: str) -> None:
     page = changed(312, {428: label, 530: amount}, FORM_PAGE)
 
-    assert fields(page=page)[GL_EACH].status is FOUND
-    part = fields(boxes(GENERAL | {"each_occurrence": "1,000"}, AUTO), page)
+    whole = fields(boxes(GENERAL | {"each_occurrence": "25,000,000"}, AUTO), page)
+    part = fields(boxes(GENERAL | {"each_occurrence": "25,000"}, AUTO), page)
+
+    assert whole[GL_EACH].status is FOUND
     assert part[GL_EACH].status is UNCONFIRMED
 
 

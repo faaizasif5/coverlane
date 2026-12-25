@@ -112,8 +112,9 @@ That test also showed two gaps in the app. It did not understand dates written a
 
 On the scans that we knew, 61% of the fields were correct without a person, compared with 88% on normal PDFs. **Done when** fixes for the causes in our own check are tested once on ten new scans, and only what passes a rule that we set before stays.
 
-They failed. The known scans rose to 67%, but on ten new ones 57% were correct, compared with 58% before ([results](evals.md)). So we took them out, and only two stricter rules stay (ADR 30). The test also showed that a limit is misread if the scanner cut off the edge of the page. That is not fixed yet.
+They failed. The known scans rose to 67%, but on ten new ones 57% were correct, compared with 58% before ([results](evals.md)). So we took them out, and only two stricter rules stay (ADR 30). The test also showed that a limit is misread if the scanner cut off the edge of the page, and such a limit goes to a person now (ADR 31).
 
 | Status | Branch | Delivers |
 |---|---|---|
 | Done | `feat/scan-details` | A "yes" from the remarks that the text does not support stays empty, a policy number must fill its box, and one test with ten new scans |
+| Done | `fix/cut-off-limits` | A limit that a scanner can have cut off goes to a person (ADR 31) |
