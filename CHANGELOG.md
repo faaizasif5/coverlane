@@ -2,7 +2,9 @@
 
 Notable changes to Coverlane, one entry per release.
 
-## Unreleased
+## v0.6.0 - 2026-12-25
+
+Coverlane now handles real certificates better. We tested it with 30 public ones, and a person still confirms every certificate.
 
 ### Added
 
@@ -14,6 +16,13 @@ Notable changes to Coverlane, one entry per release.
 - The page says so if the bot check before a demo takes longer than three seconds
 - A new logo
 - More fields are read from real certificates on the industry's standard form, and uncertain ones on scans go to a person. On 10 new ones, 59% of the fields were correct without a person when the picture was read, so a person still confirms every certificate ([results](docs/evals.md))
+
+### Known gaps
+
+- **The live app still reads only the text.** On the same 10 certificates, that gave 49%. Two wrong values looked certain, and 19 stated values were reported as missing. Reading the picture is turned on only after this release runs on both hosts.
+- With the picture, one wrong value looked certain. That mistake is fixed, but not yet tested with new certificates.
+- Scans stay the hardest. Even with the picture, 42% of their fields were correct without a person.
+- With pictures, Groq's free plan allows about one certificate a minute.
 
 ## v0.5.0 - 2026-12-24
 
