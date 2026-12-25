@@ -838,7 +838,9 @@ def test_a_company_can_have_the_words_of_the_label_of_the_remarks(name: str) -> 
     )
     page = changed(197, {60: name}, changed(505, {201: ""}, FORM_PAGE))
 
-    for text in (page, {top: texts for top, texts in page.items() if top not in (575, 659)}):
+    no_label = {top: texts for top, texts in page.items() if top not in (575, 659)}
+    no_heading = page | {301: {75: "#", 247: "#", 499: "LIMITS"}}
+    for text in (page, no_label, no_heading):
         field = fields(copied, text)[WAIVER]
 
         assert (field.status, field.value) == (UNCLEAR, None)
@@ -848,6 +850,12 @@ def test_a_company_can_have_the_words_of_the_label_of_the_remarks(name: str) -> 
     ("page", "quote"),
     [
         pytest.param(changed(304, {250: "L GL-SYN-1001"}), "L GL-SYN-1001", id="no layout"),
+        pytest.param(
+            changed(304, {250: "GL-SYN-1001 02 03"}), "GL-SYN-1001 02 03", id="two more words"
+        ),
+        pytest.param(
+            changed(304, {250: "12 L GL-SYN-1001"}), "12 L GL-SYN-1001", id="two words before"
+        ),
         pytest.param(
             changed(322, {214: "L", 240: "GL-SYN-1001"}, FORM_PAGE), "L GL-SYN-1001", id="beside it"
         ),
@@ -875,3 +883,28 @@ def test_a_number_like_a_date_is_no_other_date_if_there_is_dirt_beside_it() -> N
     assert result[WORKERS_STARTS].status is FOUND
     assert result[WORKERS_ENDS].status is FOUND
     assert result[FieldName.WORKERS_COMPENSATION_INSURER].status is FOUND
+
+
+def test_a_company_can_have_the_words_of_that_label_without_a_layout_too() -> None:
+    name = "Northwind Example Vehicles LLC"
+    top = next(
+        top for top, texts in PAGE.items() if "Northwind Example Roofing LLC" in texts.values()
+    )
+    left = next(left for left, text in PAGE[top].items() if text.startswith("Northwind"))
+    copied = boxes(
+        GENERAL | {"subr_wvd": None},
+        AUTO,
+        insured=name,
+        remarks={"additional_insured": None, "waiver_of_subrogation": "yes"},
+    )
+    page = changed(top, {left: name}, changed(304, {226: ""}))
+
+    field = fields(copied, page)[WAIVER]
+
+    assert (field.status, field.value) == (UNCLEAR, None)
+
+
+def test_a_label_right_before_a_policy_number_is_not_a_part_of_it() -> None:
+    result = fields(page=changed(304, {250: "No: GL-SYN-1001"}))
+
+    assert result[GL_NUMBER].status is FOUND

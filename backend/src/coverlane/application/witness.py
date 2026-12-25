@@ -271,12 +271,7 @@ class _Comparison:
             else []
         )
         others = [word for _, words in in_box for word in words if _plain(word.text)]
-        next_box = _NEXT_BOX * self._scale
-        if not _is_whole_box(run, line, next_box):
-            left, right = run[0].box.left - next_box, run[-1].box.right + next_box
-            others += [
-                word for word in line.words if word.box.right >= left and word.box.left <= right
-            ]
+        others += _beside(run, line, _NEXT_BOX * self._scale)
         return [word for word in others if word not in run]
 
     def _row_of(self, number: FieldName) -> list[tuple[Line, _Run]]:
@@ -620,10 +615,11 @@ class _Comparison:
     def _lines_below_table(self) -> list[Line]:
         """Everything from the remarks on, also if their unreadable label is higher than usual."""
         in_box = self._layout.words_in(form_layout.BELOW_TABLE, self._lines) if self._layout else []
-        first = min((self._lines.index(line) for line, _ in in_box), default=len(self._lines))
+        if in_box:
+            return self._lines[min(self._lines.index(line) for line, _ in in_box) :]
         # A company's name can have the words of the label, such as "Vehicles".
         table = next((i for i, line in enumerate(self._lines) if _TABLE.search(line.text)), -1)
-        return self._lines[min(first, self._find_remarks(after=table)) :]
+        return self._lines[self._find_remarks(after=table) :]
 
     @cached_property
     def _table(self) -> list[Line]:
@@ -660,16 +656,27 @@ def _all_runs(line: Line, kind: str) -> list[_Run]:
 
 def _is_whole_box(run: _Run, line: Line, next_box: float) -> bool:
     """Whether no word of the same box is before or after the run."""
+    return not _beside(run, line, next_box)
+
+
+def _beside(run: _Run, line: Line, next_box: float) -> list[Word]:
+    """Return the words of the same box before and after the run."""
     first = next(
         index for index in range(len(line.words)) if line.words[index : index + len(run)] == run
     )
-    before, after = line.words[:first], line.words[first + len(run) :]
-    starts = (
-        not before
-        or run[0].box.left - before[-1].box.right > next_box
-        or before[-1].text.rstrip().endswith((":", ";"))
-    )
-    return starts and (not after or after[0].box.left - run[-1].box.right > next_box)
+    found: list[Word] = []
+    left, right = run[0].box.left, run[-1].box.right
+    for word in reversed(line.words[:first]):
+        if left - word.box.right > next_box or word.text.rstrip().endswith((":", ";")):
+            break
+        found.append(word)
+        left = word.box.left
+    for word in line.words[first + len(run) :]:
+        if word.box.left - right > next_box:
+            break
+        found.append(word)
+        right = word.box.right
+    return found
 
 
 def _likeness(wanted: str, text: str) -> float:
