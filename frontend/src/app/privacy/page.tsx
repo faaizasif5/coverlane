@@ -47,9 +47,10 @@ export default function PrivacyPage() {
             you upload, and the company names and issues that an email is about.
             It can also receive a picture of the certificate’s page. Before
             that, the app covers the agent’s contact box, the signature, phone
-            numbers and email addresses where it finds them. On a bad scan or an
-            unusual form, it can miss some. The demo’s samples are not sent to
-            Groq.
+            numbers and email addresses where it finds them. On the usual form,
+            it covers everything else that it does not read, too. It can miss
+            some, such as a name in the remarks, and more on a bad scan or an
+            unusual form. The demo’s samples are not sent to Groq.
           </li>
           <li>Supabase stores accounts, data and files.</li>
           <li>

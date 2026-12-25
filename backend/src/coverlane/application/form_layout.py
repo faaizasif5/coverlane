@@ -97,6 +97,23 @@ EFFECTIVE = _column(322, 376)
 EXPIRY = _column(376, 427)
 
 
+# The rows of all policies, with their headings.
+TABLE = Box(0, 292, _USUAL_WIDTH, 573)
+HOLDER = Box(12, 656, 306, 736)
+# Everything that we never read: the agent and its contact, the number and the notes above the
+# table, the notice and the signature, and all margins. Fax lines and square codes are often there.
+_FAR = 10_000
+NOT_READ = (
+    Box(-_FAR, -_FAR, _FAR, 166),
+    Box(-_FAR, 166, 306, 188),
+    Box(-_FAR, 253, _FAR, 293),
+    Box(306, 656, _FAR, _FAR),
+    Box(-_FAR, 736, _FAR, _FAR),
+    Box(-_FAR, -_FAR, 12, _FAR),
+    Box(601, -_FAR, _FAR, _FAR),
+)
+
+
 def _limit(middle: float) -> Box:
     return Box(505, middle - 6, 600, middle + 6)
 
@@ -129,6 +146,16 @@ class FormLayout:
             for line in lines
         ]
         return [(line, words) for line, words in found if words]
+
+    def on_page(self, area: Box, width: float, height: float) -> Box:
+        """Return the place on the page of an area of the usual form."""
+        left, right = (
+            min(max(self.left + self.across * side, 0), width) for side in (area.left, area.right)
+        )
+        top, bottom = (
+            min(max(self.top + self.down * side, 0), height) for side in (area.top, area.bottom)
+        )
+        return Box(left, top, right, bottom)
 
     def _is_in(self, area: Box, box: Box) -> bool:
         left = ((box.left + box.right) / 2 - self.left) / self.across

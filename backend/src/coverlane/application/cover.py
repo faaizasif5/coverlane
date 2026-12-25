@@ -1,12 +1,14 @@
 """Finds what nobody needs to read, so it can be covered before a picture leaves the app (ADR 27).
 
-On the standard form, that is the agent's contact box and the signature. Their places are found by
-the labels around them. On a scan a label can be unreadable, and then the usual place is covered.
+If the layout of the standard form is known, that is everything except the boxes that we read
+(ADR 29). Otherwise it is the agent's contact box and the signature. Their places are found by the
+labels around them, and if a label is unreadable, the usual place is covered.
 """
 
 import re
 from collections.abc import Iterator, Sequence
 
+from coverlane.application.form_layout import HOLDER, NOT_READ, TABLE, FormLayout, find_layout
 from coverlane.domain.document import Box, Line
 
 # Distances are in points on a page of the usual width, and grow with the page.
@@ -44,15 +46,39 @@ _PRIVATE = re.compile(
 )
 
 
+# Recognized text can split a phone number anywhere, as in "71 6-010-4477".
+_SPLIT_PHONE = re.compile(
+    r"(?<![\w-])\(? ?\d ?\d ?\d ?\)?[-. ]{0,3}\d ?\d ?\d ?[-. ]{1,3}\d ?\d ?\d ?\d(?![\w-])"
+)
+_ATTENTION = re.compile(r"\b(?:attn|attention)\b.*", re.I)
+
+
 def areas_to_cover(lines: Sequence[Line], width: float, height: float) -> list[Box]:
-    """Return the contact box, the signature, and phone numbers and addresses elsewhere."""
+    """Return every area to cover, in points of the page."""
+    if layout := find_layout(lines, width):
+        return [
+            *(layout.on_page(area, width, height) for area in NOT_READ),
+            *_words_matching(_PRIVATE, lines),
+            # In the table, it could be a part of a policy number.
+            *_words_matching(_SPLIT_PHONE, _outside_the_table(lines, layout)),
+            *_words_matching(_ATTENTION, _parts_in(HOLDER, lines, layout)),
+        ]
     insurers = _start_of_insurers(lines, width)
     contact_height = _CONTACT_HEIGHT * width / _USUAL_WIDTH
     return [
         Box(0.46 * width, insurers - contact_height, width, insurers - 1),
         _signature(lines, width, height),
-        *_private_words(lines),
+        *_words_matching(_PRIVATE, lines),
     ]
+
+
+def _parts_in(area: Box, lines: Sequence[Line], layout: FormLayout) -> list[Line]:
+    return [Line(line.number, line.page, words) for line, words in layout.words_in(area, lines)]
+
+
+def _outside_the_table(lines: Sequence[Line], layout: FormLayout) -> list[Line]:
+    in_table = {line.number for line, _ in layout.words_in(TABLE, lines)}
+    return [line for line in lines if line.number not in in_table]
 
 
 def _start_of_insurers(lines: Sequence[Line], width: float) -> float:
@@ -93,9 +119,9 @@ def _start_of_signature(lines: Sequence[Line], width: float) -> float:
     return starts[0] if starts else _USUAL_SIGNATURE * width
 
 
-def _private_words(lines: Sequence[Line]) -> Iterator[Box]:
+def _words_matching(private: re.Pattern[str], lines: Sequence[Line]) -> Iterator[Box]:
     for line in lines:
-        for found in _PRIVATE.finditer(line.text):
+        for found in private.finditer(line.text):
             first = line.text.count(" ", 0, found.start())
             last = line.text.count(" ", 0, found.end())
             for word in line.words[first : last + 1]:
