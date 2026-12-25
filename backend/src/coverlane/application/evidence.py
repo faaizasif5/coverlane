@@ -66,6 +66,8 @@ _AMOUNT = re.compile(
 )
 _CURRENCY = re.compile(r"\$|USD", re.I)
 _LARGE_NUMBER_WORDS = ("thousand", "million")
+# The smallest one on 60 real certificates was 300,000, so this is the start of a larger one.
+_SMALLEST_LIMIT = 10_000
 # A date such as "Jun 30, 2027" has the most words.
 _MAX_VALUE_WORDS = 3
 
@@ -123,6 +125,7 @@ def check_claims(
         doubtful |= _insurers_with_another_letter(confirmed, form)
     if document.scanned:
         doubtful |= {name for name in _MISREAD_ON_SCANS if confirmed[name]}
+        doubtful |= limits_cut_off(confirmed)
 
     fields: dict[FieldName, ExtractedField] = {}
     for name, found in confirmed.items():
@@ -355,6 +358,23 @@ def _words_of(
         for copy in match.copies
         for word in copy
     }
+
+
+def limits_cut_off(seen: Mapping[FieldName, Sequence[Match]]) -> set[FieldName]:
+    """Find limits that can go on, such as "500," if a scanner missed the edge of the page."""
+    return {
+        name
+        for name in LIMITS
+        for match in seen[name]
+        if (isinstance(match.value, int) and match.value < _SMALLEST_LIMIT)
+        or any(_ends_in_comma(copy, match.line) for copy in match.copies)
+    }
+
+
+def _ends_in_comma(copy: tuple[Word, ...], line: Line) -> bool:
+    """Whether a comma, maybe with dirt after it, is the last thing on the line."""
+    rest = line.words[line.words.index(copy[-1]) :]
+    return re.search(r",[\W_]*$", text_of(rest)) is not None
 
 
 def _policy_number_words(
