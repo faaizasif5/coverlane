@@ -13,6 +13,13 @@ const HARMLESS_LINES = [
   /SQLSTATE \w{5}/,
 ];
 
+/** The arguments for pnpm that apply new migrations. The password is in PGPASSWORD. */
+export function pushCommand(address) {
+  const remote = `${address}?sslmode=verify-full&sslrootcert=backend/supabase-ca.crt`;
+  // Without "--agent no", the tool can answer in another format, which publicLines does not know.
+  return ["exec", "supabase", "db", "push", "--yes", "--agent", "no", `--remote=${remote}`];
+}
+
 /** Tells whether nothing is missing. The tool ends with 0 even if it skipped a file. */
 export function appliedEverything(status, output) {
   return status === 0 && !/^Skipping migration/m.test(output);

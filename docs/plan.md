@@ -100,4 +100,4 @@ On 10 new certificates, 59% of the fields were correct without a person, compare
 | Done | `fix/standard-form` | A check that understands the industry's standard form, and policy numbers on scans left to a person (ADR 24) |
 | Done | `fix/incomplete-replies` | A reply that lacks some fields is still used, yes/no columns are read, and more fields of a scan go to a person (ADR 25) |
 | Done | `feat/please-check` | A value that nothing confirms is filled in, and a person must tick or correct it (ADR 26) |
-| Done | `feat/read-pictures` | The app reads the picture and compares it with the text (ADR 27), and one test with 10 new certificates. On in the live app since `v0.6.0` |
+| Done | `feat/read-pictures` | The app reads the picture and compares it with the text (ADR 27), and one test with 10 new certificates. On in the live app since 2026-12-25 |

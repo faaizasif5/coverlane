@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readdirSync } from "node:fs";
 import { test } from "node:test";
 
-import { appliedEverything, publicLines } from "./migration-output.mjs";
+import { appliedEverything, publicLines, pushCommand } from "./migrations.mjs";
 
 const TARGET = "Target: custom Postgres (db.example.com:5432)";
 
@@ -33,6 +35,46 @@ for (const error of CUSTOMER_DATA_IN_ERRORS) {
     ]);
   });
 }
+
+test("every migration has a name that the tool accepts, and its own timestamp", () => {
+  const names = readdirSync(new URL("../supabase/migrations", import.meta.url));
+
+  assert.deepEqual(
+    names.filter((name) => !/^\d{14}_\w+\.sql$/.test(name)),
+    [],
+  );
+  assert.equal(new Set(names.map((name) => name.slice(0, 14))).size, names.length);
+});
+
+test("checks the server's certificate and never adds the seed", () => {
+  const command = pushCommand("postgresql://postgres.abc@db.example.com:5432/postgres");
+
+  assert.deepEqual(command, [
+    "exec",
+    "supabase",
+    "db",
+    "push",
+    "--yes",
+    "--agent",
+    "no",
+    "--remote=postgresql://postgres.abc@db.example.com:5432/postgres" +
+      "?sslmode=verify-full&sslrootcert=backend/supabase-ca.crt",
+  ]);
+});
+
+test("stops without an address or a password", () => {
+  const address = "postgresql://postgres.abc@db.invalid:5432/postgres";
+  for (const [MIGRATION_DATABASE_ADDRESS, PGPASSWORD] of [["", "password"], [address, ""]]) {
+    const { status, stderr } = spawnSync(process.execPath, ["scripts/migrate-live.mjs"], {
+      cwd: new URL("..", import.meta.url),
+      env: { ...process.env, MIGRATION_DATABASE_ADDRESS, PGPASSWORD },
+      encoding: "utf8",
+    });
+
+    assert.equal(status, 1);
+    assert.match(stderr, /address or password is missing/);
+  }
+});
 
 test("shows what a finished run did", () => {
   const applied = [TARGET, "Applying migration 20260102000000_one.sql...", "Finished supabase db push."];
