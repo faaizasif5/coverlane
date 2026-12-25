@@ -34,6 +34,7 @@ _CONTROL_CHARACTER = re.compile(r"[\x00-\x1f\x7f]")
 # write around words.
 _UNKNOWN = re.compile(r"\(cid:\d+\)")
 _TAB = "(cid:9)"
+_TABS_AROUND = re.compile(r"^(?:\(cid:9\))+|(?:\(cid:9\))+$")
 
 
 def read_pdf(data: bytes) -> Document:
@@ -119,7 +120,8 @@ def _words_without_tabs(page: Page) -> list[dict[str, Any]]:
         if not places:
             continue
         kept = characters[places[0] : places[-1] + 1]
-        text = "".join(each["text"] for each in kept)
+        # pdfplumber's text of the word has joined letters as separate ones.
+        text = _TABS_AROUND.sub("", word["text"])
         sides = {"x0": min(each["x0"] for each in kept), "x1": max(each["x1"] for each in kept)}
         words.append(word | sides | {"text": text})
     return words

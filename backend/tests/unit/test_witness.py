@@ -950,6 +950,65 @@ def test_a_remark_is_noticed_if_it_is_hard_to_read(
     assert (field.status, field.value) == expected
 
 
+def test_strokes_are_easily_mixed_up_in_remarks() -> None:
+    copied = boxes(
+        GENERAL | {"addl_insd": None, "subr_wvd": None},
+        AUTO,
+        remarks={"additional_insured": "no", "waiver_of_subrogation": "no"},
+    )
+    remarks = {540: {40: "The holder is not an add1tional lnsured."}, 550: {40: "Not wa1ved."}}
+
+    result = fields(copied, changed(304, {205: "", 226: ""}) | remarks)
+
+    assert (result[ADDITIONAL].status, result[WAIVER].status) == (UNCLEAR, UNCLEAR)
+
+
+def test_a_remark_can_end_like_the_label_below_it() -> None:
+    """The real label is unreadable on this page."""
+    page = PAGE | {
+        540: {40: "There is no waiver of subrogation for the certificate holder."},
+        640: {40: "C~RT#", 310: "CANCELLATION"},
+    }
+    copied = boxes(
+        GENERAL | {"subr_wvd": None},
+        AUTO,
+        remarks={"additional_insured": None, "waiver_of_subrogation": "no"},
+    )
+
+    field = fields(copied, changed(304, {226: ""}, page))[WAIVER]
+
+    assert (field.status, field.value) == (UNCONFIRMED, False)
+
+
+@pytest.mark.parametrize(
+    ("letter", "expected"),
+    [pytest.param("Y", UNCONFIRMED, id="a letter"), pytest.param(None, UNCLEAR, id="no letter")],
+)
+def test_a_remark_on_two_lines_can_contradict_the_column(
+    letter: str | None, expected: FieldStatus
+) -> None:
+    """The model did not copy the remark."""
+    remarks = {
+        540: {40: "The holder is not an additional"},
+        550: {40: "insured under the policy."},
+    }
+    page = changed(304, {205: letter or ""}) | remarks
+
+    result = fields(boxes(GENERAL | {"addl_insd": letter}, AUTO), page)
+
+    assert result[ADDITIONAL].status is expected
+
+
+def test_a_damaged_name_in_the_remarks_is_not_the_holder() -> None:
+    """No label below the remarks can be read, so nobody knows where they end."""
+    page = {top: texts for top, texts in FORM_PAGE.items() if top < 650}
+    page |= {700: {21: "Riverside Examole District"}}
+
+    result = fields(boxes(certificate_holder="Riverside Example District"), page)
+
+    assert result[FieldName.CERTIFICATE_HOLDER].status is UNCONFIRMED
+
+
 def test_a_no_is_not_called_missing_if_the_column_cannot_be_found() -> None:
     copied = boxes(
         GENERAL | {"addl_insd": None},
@@ -986,6 +1045,7 @@ def test_words_on_another_page_do_not_support_an_answer_about_this_one(printed: 
     ("top", "texts"),
     [
         pytest.param(334, {214: "-02"}, id="next line"),
+        pytest.param(348, {214: "GL-SYN-5005"}, id="a second number"),
         pytest.param(322, {214: "L", 240: "GL-SYN-1001"}, id="far away on the same line"),
     ],
 )

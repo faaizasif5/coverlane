@@ -116,8 +116,8 @@ _NO_REMARKS = RemarkAnswers(additional_insured=None, waiver_of_subrogation=None)
 _LEFT_OF: Mapping[str, str] = {"g": "aq", "p": "on", "q": "oa", "y": "v", "I": "l1", "l": "I1"}
 # Remarks that may be about a yes/no field, although its usual words are damaged or different.
 _HINTS: Mapping[FieldName, re.Pattern[str]] = {
-    FieldName.ADDITIONAL_INSURED: re.compile(r"addi|addt|add.?l|insured", re.I),
-    FieldName.WAIVER_OF_SUBROGATION: re.compile(r"subr|waiv", re.I),
+    FieldName.ADDITIONAL_INSURED: re.compile(r"add[i1l|t]|add.?l|[i1l|]nsured", re.I),
+    FieldName.WAIVER_OF_SUBROGATION: re.compile(r"subr|wa[i1l|]v", re.I),
 }
 # The number that insurers have on the form, if it touches the name.
 _COMPANY_NUMBER = re.compile(r"\d{5}$")
@@ -212,15 +212,18 @@ class _Comparison:
         has_heading = any(name in form.columns() for form in self._forms)
         if self._layout and not has_heading:
             marks, fits_rows = self._marks_in_column(self._layout, name)
-        is_mentioned = any(LABELS[name].search(line.text) for line in self._free_text)
+        # A sentence can take two lines, and end like the label of the holder.
+        remarks = " ".join(line.text for line in self._lines[self._remarks_start :])
+        is_in_remarks = LABELS[name].search(remarks) is not None
+        is_mentioned = is_in_remarks or any(
+            LABELS[name].search(line.text) for line in self._free_text
+        )
         has_doubt = is_mentioned or marks or self.boxes.has_stray_answer
         if len(set(values)) > 1:
             return ExtractedField(FieldStatus.UNCLEAR)
         if not values:
             return ExtractedField(FieldStatus.UNCLEAR if has_doubt else FieldStatus.MISSING)
-        # A sentence can take two lines.
-        remarks = " ".join(line.text for line in self._remarks)
-        if not self._values_of_rows[name] and not LABELS[name].search(remarks):
+        if not self._values_of_rows[name] and not is_in_remarks:
             # The model also answers for remarks that say nothing. Only a "no" can be left out, and
             # only if nothing else could be an answer.
             has_doubt = has_doubt or values[0] or _HINTS[name].search(remarks)
@@ -266,9 +269,9 @@ class _Comparison:
         return seen
 
     def _is_whole_number(self, policy: str, line: Line, run: _Run) -> bool:
-        """Whether the policy's box has nothing else, such as the end of the number below it."""
+        """Whether the policy's box has nothing else, such as the rest of it or a second number."""
         in_box = (
-            self._words_of_policy(self._layout, policy, form_layout.NUMBER[policy], in_row=True)
+            self._words_of_policy(self._layout, policy, form_layout.NUMBER[policy], in_row=False)
             if self._layout
             else []
         )
@@ -510,7 +513,9 @@ class _Comparison:
         """Find the name as a whole line of its usual box, below the label if that is readable."""
         is_holder = name is FieldName.CERTIFICATE_HOLDER
         # The remarks can be longer than usual. Then they are where the holder usually is.
-        if not self._layout or (is_holder and not has_usual_end(self._layout, self._lines)):
+        if not self._layout or (
+            is_holder and not has_usual_end(self._layout, self._lines, after_remarks=True)
+        ):
             return []
         in_box = self._layout.words_in(area, self._lines)
         return [
@@ -630,15 +635,12 @@ class _Comparison:
         return above[headings[0] + 1 if headings else 1 :]
 
     @cached_property
-    def _remarks(self) -> list[Line]:
-        below = self._lines[self._remarks_start :]
-        ends = [index for index, line in enumerate(below) if _HOLDER.search(line.text)]
-        return below[: ends[-1]] if ends else below
-
-    @cached_property
     def _free_text(self) -> list[Line]:
         """The remarks and all other pages, where a policy can be contradicted."""
-        return self._remarks + [line for line in self.document.lines if line.page != self.page]
+        below = self._lines[self._remarks_start :]
+        ends = [index for index, line in enumerate(below) if _HOLDER.search(line.text)]
+        remarks = below[: ends[-1]] if ends else below
+        return remarks + [line for line in self.document.lines if line.page != self.page]
 
 
 def _numbers(words: Sequence[Word]) -> list[Word]:

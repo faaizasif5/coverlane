@@ -76,6 +76,7 @@ _LEAST_DISTANCE = (60, 200)
 _MOST_STRETCHED = 1.05
 _MIDDLE = _USUAL_WIDTH / 2
 _TABLE = (305, 573)
+_AFTER_REMARKS = 650
 
 # The top and bottom of each policy's rows, from the start of its field names.
 _ROWS: Mapping[str, tuple[float, float]] = {
@@ -215,9 +216,12 @@ def find_layout(lines: Sequence[Line], width: float) -> FormLayout | None:
     return _place(best)
 
 
-def has_usual_end(layout: FormLayout, lines: Sequence[Line]) -> bool:
-    """Whether the part below the table is where the layout says, so it can be covered by it."""
-    seen = [each for each in _labels_on(lines) if each.usual_top >= _TABLE[1]]
+def has_usual_end(
+    layout: FormLayout, lines: Sequence[Line], *, after_remarks: bool = False
+) -> bool:
+    """Whether the part below the table, or only below the remarks, is where the layout says."""
+    top = _AFTER_REMARKS if after_remarks else _TABLE[1]
+    seen = [each for each in _labels_on(lines) if each.usual_top >= top]
     return 2 * _count([each for each in seen if _agrees(each, layout)]) > _count(seen)
 
 
