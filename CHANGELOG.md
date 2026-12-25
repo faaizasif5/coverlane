@@ -2,6 +2,25 @@
 
 Notable changes to Coverlane, one entry per release.
 
+## v0.7.1 - 2026-12-26
+
+Fewer mistakes look certain on scans, and slightly more values need a person. On ten new scans, v0.7.0 showed three wrong values as read and suggested five wrong "yes" answers. On the same scans, this version shows no wrong value as read and suggests one wrong "yes". 57% of the fields are correct without a person, compared with 58% before ([results](docs/evals.md), whose table is from before the fix for limits).
+
+### Changed
+
+- A "yes" for additional insured or a waiver of subrogation that the AI takes only from the remarks is left empty if the text of the page has no remark about it ([ADR 30](docs/adr/0030-no-answer-without-support.md))
+- When the app reads the picture, a policy number counts as read only if nothing else is in its box, or beside it if the form's layout is unknown. Otherwise, a person checks it. If the app fills in the number, they see all of that text
+
+### Fixed
+
+- If a scanner cut off the rest of $500,000, $500 no longer counts as read. On scans, and whenever the app reads the picture, a person checks each limit that ends its line with a comma or is under $10,000 ([ADR 31](docs/adr/0031-limits-cut-off.md))
+
+### Known gaps
+
+- We fixed the limits after we saw the ten scans, and did not test that on other new ones. A cut-off limit of $10,000 or more still counts as read if no comma is left at its end.
+- Reading more values correctly on scans is still open. Four fixes helped on scans that we knew, but not on the ten new ones, so they are not in the app.
+- On one of these scans, the app still reports an insurer as missing, although its letter is there.
+
 ## v0.7.0 - 2026-12-25
 
 Fewer values on real certificates need a person, and pictures of the usual form show less to Groq. On 10 new certificates, 80% of the fields were correct without a person, compared with 67% before, and no wrong value was shown as read. These were easier than the ones that we tested for v0.6.0, because only one was a scan. It still misses our pass mark of 90%, so a person confirms every certificate ([results](docs/evals.md)).

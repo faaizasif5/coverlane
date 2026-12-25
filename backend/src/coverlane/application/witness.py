@@ -20,6 +20,7 @@ from coverlane.application.evidence import (
     Match,
     accept,
     fields_left_out,
+    limits_cut_off,
     looks_like_amount,
     looks_like_date,
     runs,
@@ -141,7 +142,7 @@ class _Comparison:
             for name in FieldName
             if name.startswith(policy) and name not in LIMITS
         }
-        doubtful |= {name for name in LIMITS if self._lacks_a_limit(name)}
+        doubtful |= {name for name in LIMITS if self._lacks_a_limit(name)} | limits_cut_off(seen)
         stated = tuple(policy for policy in POLICIES if self._may_be_stated(policy))
         return {
             name: self._answer(name)
@@ -166,10 +167,17 @@ class _Comparison:
     def _unconfirmed(
         self, name: FieldName, value: FieldValue, seen: Sequence[Match]
     ) -> ExtractedField:
-        """Show where to look, if the place is known. For a number, the text there differs."""
+        """Show where to look, if the place is known."""
         places = list(seen)
         if name.endswith("_policy_number") and not places:
-            places = [Match(value, line, [run]) for line, run in self._row_of(name)]
+            policy = name.removesuffix("policy_number")
+            for line, run in self._row_of(name):
+                box = list(run)
+                if self._is_number_of(policy, line, run):
+                    # The number alone would look like a match.
+                    box += self._beside_number(policy, line, run)
+                shown = tuple(word for each in self._lines for word in each.words if word in box)
+                places.append(Match(value, line, [shown]))
         evidence = accept(places[0]).evidence if places else None
         return ExtractedField(FieldStatus.UNCONFIRMED, value, evidence)
 
@@ -197,12 +205,20 @@ class _Comparison:
         fits_rows = True
         if self._layout and not any(name in form.columns() for form in self._forms):
             marks, fits_rows = self._marks_in_column(self._layout, name)
-        is_mentioned = any(LABELS[name].search(line.text) for line in self._free_text)
+        # A sentence can take two lines, and end like the label of the holder.
+        remarks = " ".join(line.text for line in self._lines_below_table)
+        is_in_remarks = LABELS[name].search(remarks) is not None
+        is_mentioned = is_in_remarks or any(
+            LABELS[name].search(line.text) for line in self._free_text
+        )
         if len(set(values)) > 1:
             return ExtractedField(FieldStatus.UNCLEAR)
         if not values:
             is_missing = not is_mentioned and not marks
             return ExtractedField(FieldStatus.MISSING if is_missing else FieldStatus.UNCLEAR)
+        if values[0] and not self._values_of_rows[name] and not is_in_remarks:
+            # The model also says "yes" for remarks that say nothing about it (ADR 30).
+            return ExtractedField(FieldStatus.UNCLEAR)
         told = getattr(self.boxes.remarks, name.value)
         # A letter in the column says nothing about an answer that came only from the remarks.
         in_column = {mark.value for mark in marks} == set(self._values_of_rows[name])
@@ -223,9 +239,9 @@ class _Comparison:
                 for each in self._table
                 if abs(_top(each) - _top(line)) <= _SAME_ROW * self._scale
             ]
-            value = self._values[number][0]
-            if _plain(text_of(run)) == _plain(value):
-                seen[number] = [Match(value, line, [run])]
+            is_number = self._is_number_of(policy, line, run)
+            if is_number and not self._beside_number(policy, line, run):
+                seen[number] = [Match(self._values[number][0], line, [run])]
             starts, ends = (self._dates(name, row, run[0].box.left) for name in (effective, expiry))
             # The effective date is on the left. Otherwise one date could confirm both.
             dates = {
@@ -241,6 +257,23 @@ class _Comparison:
             seen[expiry] = [each for each in ends if _left(each) - min(dates) > gap]
             seen[insurer] = self._insurers(insurer, row)
         return seen
+
+    def _is_number_of(self, policy: str, line: Line, run: _Run) -> bool:
+        """Whether this is the policy's number, whatever else is beside it."""
+        value = self._values[FieldName(f"{policy}policy_number")][0]
+        is_own_row = policy in (self._policy_of_line.get(line.number) or {policy})
+        return is_own_row and _plain(text_of(run)) == _plain(value)
+
+    def _beside_number(self, policy: str, line: Line, run: _Run) -> list[Word]:
+        """Return what else is in the box, such as the rest of the number or a second one."""
+        in_box = (
+            self._words_of_policy(self._layout, policy, form_layout.NUMBER[policy], in_row=False)
+            if self._layout
+            else []
+        )
+        others = [word for _, words in in_box for word in words if _plain(word.text)]
+        others += _beside(run, line, _NEXT_BOX * self._scale)
+        return [word for word in others if word not in run]
 
     def _row_of(self, number: FieldName) -> list[tuple[Line, _Run]]:
         """Return the place whose text is most like the policy's number, or nothing."""
@@ -300,8 +333,12 @@ class _Comparison:
         }
         texts = {text for row in self.boxes.rows for text in (row.effective, row.expiry) if text}
         copied = [value for text in texts if (value := parse_value(_ANY_DATE, text))]
-        number = FieldName(f"{policy}policy_number")
-        numbers = {word for match in seen[number] for word in match.copies[0]}
+        numbers = {
+            word
+            for line, run in self._row_of(FieldName(f"{policy}policy_number"))
+            if self._is_number_of(policy, line, run)
+            for word in run
+        }
         others = [
             word
             for line in self._table
@@ -564,11 +601,26 @@ class _Comparison:
 
     @cached_property
     def _remarks_start(self) -> int:
+        return self._find_remarks()
+
+    def _find_remarks(self, after: int = -1) -> int:
         """On a scan the label can be unreadable, so this is less strict than a FormPage."""
         lowest = max(map(_top, self._lines), default=0)
-        labels = [i for i, line in enumerate(self._lines) if _REMARKS.search(line.text)]
+        labels = [
+            i for i, line in enumerate(self._lines) if i > after and _REMARKS.search(line.text)
+        ]
         low = [i for i, line in enumerate(self._lines) if _top(line) > _USUAL_REMARKS * lowest]
         return (labels or low or [len(self._lines)])[0]
+
+    @cached_property
+    def _lines_below_table(self) -> list[Line]:
+        """Everything from the remarks on, also if their unreadable label is higher than usual."""
+        in_box = self._layout.words_in(form_layout.BELOW_TABLE, self._lines) if self._layout else []
+        if in_box:
+            return self._lines[min(self._lines.index(line) for line, _ in in_box) :]
+        # A company's name can have the words of the label, such as "Vehicles".
+        table = next((i for i, line in enumerate(self._lines) if _TABLE.search(line.text)), -1)
+        return self._lines[self._find_remarks(after=table) :]
 
     @cached_property
     def _table(self) -> list[Line]:
@@ -605,16 +657,27 @@ def _all_runs(line: Line, kind: str) -> list[_Run]:
 
 def _is_whole_box(run: _Run, line: Line, next_box: float) -> bool:
     """Whether no word of the same box is before or after the run."""
+    return not _beside(run, line, next_box)
+
+
+def _beside(run: _Run, line: Line, next_box: float) -> list[Word]:
+    """Return the words of the same box before and after the run."""
     first = next(
         index for index in range(len(line.words)) if line.words[index : index + len(run)] == run
     )
-    before, after = line.words[:first], line.words[first + len(run) :]
-    starts = (
-        not before
-        or run[0].box.left - before[-1].box.right > next_box
-        or before[-1].text.rstrip().endswith((":", ";"))
-    )
-    return starts and (not after or after[0].box.left - run[-1].box.right > next_box)
+    found: list[Word] = []
+    left, right = run[0].box.left, run[-1].box.right
+    for word in reversed(line.words[:first]):
+        if left - word.box.right > next_box or word.text.rstrip().endswith((":", ";")):
+            break
+        found.append(word)
+        left = word.box.left
+    for word in line.words[first + len(run) :]:
+        if word.box.left - right > next_box:
+            break
+        found.append(word)
+        right = word.box.right
+    return found
 
 
 def _likeness(wanted: str, text: str) -> float:

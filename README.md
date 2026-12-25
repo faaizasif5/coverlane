@@ -92,7 +92,7 @@ These choices matter most:
 | Reported missing, but stated | 19 | 0 |
 | Wrong value shown as read | 2 | 1 |
 
-Scans are the hard part: 42% correct, compared with 84% on the other four. A second test with ten other scans got 50% correct and showed no wrong value as read. Since v0.7.0, the app also finds the form's boxes by their usual places. On ten more certificates, only one of them a scan, that got 80% correct instead of 67%, again with no wrong value shown as read. The live app has read the picture since 2026-12-25, as far as Groq's free limit allows. After that, it reads only the text. [What fails and why](docs/evals.md)
+Scans are the hard part: 42% correct, compared with 84% on the other four. A second test with ten other scans got 50% correct and showed no wrong value as read. Since v0.7.0, the app also finds the form's boxes by their usual places. On ten more certificates, only one of them a scan, that got 80% correct instead of 67%, again with no wrong value shown as read. On ten more scans, v0.7.0 got 58% correct and showed three wrong values as read, all on one certificate. Since v0.7.1, a person checks these three. The live app has read the picture since 2026-12-25, as far as Groq's free limit allows. After that, it reads only the text. [What fails and why](docs/evals.md)
 
 **On our own synthetic certificates,** which have simple layouts, 638 of 696 fields were correct (91.7%), 11 contradictions were rightly left to a person, 47 fields were left to a person without need, and no wrong value was accepted. This says nothing about real ones.
 
@@ -100,7 +100,7 @@ On the real hosts on 2026-12-24, reading one certificate took 5.2 seconds and wr
 
 ## Known limitations
 
-- **It does not read real certificates well enough to skip the person.** The tests above are small, and one found a wrong value that looked certain.
+- **It does not read real certificates well enough to skip the person.** The tests above are small, and two of them found wrong values that looked certain.
 - **Only PDFs with real text work.** Scans without text and filled-in PDF forms are refused with a message. Scans with recognized text are accepted, but that text often has mistakes, and it must confirm what the AI reads in the picture.
 - **Emails are never really sent.** They go to a test inbox.
 - **It is a demo, not a service.** It runs on free plans that sleep, without backups or monitoring. One worker handles one check at a time, and all users share one free AI quota.

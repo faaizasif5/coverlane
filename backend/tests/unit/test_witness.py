@@ -222,6 +222,33 @@ def test_a_limit_may_have_the_usual_mistakes_of_text_recognition(text: str) -> N
     assert fields(page=changed(352, {540: text}))[AUTO_LIMIT].status is FOUND
 
 
+# A scanner that misses the edge of the page cuts off the right side of the limits.
+@pytest.mark.parametrize(
+    "left", ["$ 500,", "$ 500", "500 ,", "$1,000,", "1,000", "$ 25,000,", "25,000, |"]
+)
+@pytest.mark.parametrize(("page", "top", "place"), [(PAGE, 280, 540), (FORM_PAGE, 312, 530)])
+def test_a_limit_that_can_be_cut_off_is_for_a_person(
+    page: Page, top: int, place: int, left: str
+) -> None:
+    copied = boxes(GENERAL | {"each_occurrence": left}, AUTO)
+
+    result = fields(copied, changed(top, {place: left}, page))
+
+    assert result[GL_EACH].status is UNCONFIRMED
+    evidence = result[GL_EACH].evidence
+    assert evidence
+    assert evidence.quote in left
+    # The other limits are not in doubt.
+    assert result[GL_AGGREGATE].status is result[AUTO_LIMIT].status is FOUND
+
+
+@pytest.mark.parametrize("text", ["$ 10,000", "300,000", "1,000,000.", "1,000,000 |"])
+def test_a_limit_with_all_its_digits_is_found(text: str) -> None:
+    copied = boxes(GENERAL, AUTO | {"each_occurrence": text})
+
+    assert fields(copied, changed(352, {540: text}))[AUTO_LIMIT].status is FOUND
+
+
 def test_a_remark_about_one_policy_does_not_mean_another() -> None:
     result = fields(page=changed(540, {40: "The general liability deductible is $50,000."}))
 
@@ -455,8 +482,11 @@ def test_nothing_is_called_missing_if_another_page_is_a_certificate_too() -> Non
         ),
         pytest.param("Y", "no", "Not an additional insured.", (UNCLEAR, None), id="contradiction"),
         pytest.param(None, None, "Work at the site.", (UNCLEAR, None), id="skipped"),
-        # The printed "If yes, describe below" can stand in the column.
-        pytest.param(None, "yes", "Work at the site.", (UNCONFIRMED, True), id="only a remark"),
+        # The model says "yes" too easily, and a person could tick it without looking.
+        pytest.param(None, "yes", "Work at the site.", (UNCLEAR, None), id="invented remark"),
+        pytest.param(
+            None, "yes", "Holder is additional insured.", (UNCONFIRMED, True), id="only a remark"
+        ),
     ],
 )
 def test_a_yes_or_no_needs_its_column(
@@ -649,13 +679,15 @@ def test_a_skipped_row_is_noticed_beside_a_refused_date() -> None:
         assert result[name].status is UNCONFIRMED
 
 
-@pytest.mark.parametrize("amount", ["$1,000 000", "$1,000 OOO"])
+@pytest.mark.parametrize("amount", ["$25,000 000", "$25,000 OOO"])
 @pytest.mark.parametrize("label", ["EACH OCCURRENCE", "#"])
 def test_a_part_of_an_amount_is_not_the_amount(amount: str, label: str) -> None:
     page = changed(312, {428: label, 530: amount}, FORM_PAGE)
 
-    assert fields(page=page)[GL_EACH].status is FOUND
-    part = fields(boxes(GENERAL | {"each_occurrence": "1,000"}, AUTO), page)
+    whole = fields(boxes(GENERAL | {"each_occurrence": "25,000,000"}, AUTO), page)
+    part = fields(boxes(GENERAL | {"each_occurrence": "25,000"}, AUTO), page)
+
+    assert whole[GL_EACH].status is FOUND
     assert part[GL_EACH].status is UNCONFIRMED
 
 
@@ -698,3 +730,210 @@ def test_no_other_date_or_amount_of_the_form_is_ever_found() -> None:
                     assert field.status is not FOUND or field.value == usual.value
                     tried += 1
     assert tried > 150
+
+
+@pytest.mark.parametrize(
+    ("remark", "text", "expected"),
+    [
+        pytest.param("no", "Work at the site.", (UNCONFIRMED, False), id="not stated"),
+        pytest.param("no", "Subrogation is not waived.", (UNCONFIRMED, False), id="denied"),
+        pytest.param("yes", "Work at the site.", (UNCLEAR, None), id="invented"),
+        pytest.param("yes", "Waiver of subrogation applies.", (UNCONFIRMED, True), id="stated"),
+    ],
+)
+def test_a_yes_from_the_remarks_needs_a_remark_about_it(
+    remark: str, text: str, expected: tuple[FieldStatus, bool | None]
+) -> None:
+    copied = boxes(remarks={"additional_insured": None, "waiver_of_subrogation": remark})
+
+    field = fields(copied, changed(540, {40: text}))[WAIVER]
+
+    assert (field.status, field.value) == expected
+
+
+@pytest.mark.parametrize("text", ["L GL-SYN-1001", "GL-SYN-1001 02"])
+def test_a_part_of_a_policy_number_is_for_a_person(text: str) -> None:
+    result = fields(page=changed(304, {250: text}))
+
+    assert result[GL_NUMBER].status is UNCONFIRMED
+    assert result[GL_STARTS].status is FOUND
+
+
+def test_a_remark_on_two_lines_supports_a_yes() -> None:
+    copied = boxes(
+        GENERAL | {"subr_wvd": None},
+        AUTO,
+        remarks={"additional_insured": None, "waiver_of_subrogation": "yes"},
+    )
+    page = changed(304, {226: ""}) | {540: {40: "There is a waiver of"}, 550: {40: "subrogation."}}
+
+    field = fields(copied, page)[WAIVER]
+
+    assert (field.status, field.value) == (UNCONFIRMED, True)
+
+
+def test_a_remark_can_end_like_the_label_below_it() -> None:
+    """The real label is unreadable on this page."""
+    page = PAGE | {
+        540: {40: "There is a waiver of subrogation for the certificate holder."},
+        640: {40: "C~RT#", 310: "CANCELLATION"},
+    }
+    copied = boxes(
+        GENERAL | {"subr_wvd": None},
+        AUTO,
+        remarks={"additional_insured": None, "waiver_of_subrogation": "yes"},
+    )
+
+    field = fields(copied, changed(304, {226: ""}, page))[WAIVER]
+
+    assert (field.status, field.value) == (UNCONFIRMED, True)
+
+
+def test_remarks_are_read_from_the_table_on_if_their_label_is_unreadable() -> None:
+    """A page can be longer than usual, so they start higher than expected."""
+    upper = {top: texts for top, texts in FORM_PAGE.items() if top < 574}
+    lower = {top + 216: texts for top, texts in FORM_PAGE.items() if top > 600}
+    page = upper | lower | {590: {21: "The holder is an additional insured."}}
+    remarks = {"additional_insured": "yes", "waiver_of_subrogation": None}
+    copied = boxes(GENERAL | {"addl_insd": None}, AUTO, WORKERS, UMBRELLA, remarks=remarks)
+
+    field = fields(copied, changed(322, {182: ""}, page))[ADDITIONAL]
+
+    assert (field.status, field.value) == (UNCONFIRMED, True)
+
+
+@pytest.mark.parametrize(
+    ("letter", "expected"),
+    [pytest.param("Y", UNCONFIRMED, id="a letter"), pytest.param(None, UNCLEAR, id="no letter")],
+)
+def test_a_remark_on_two_lines_can_contradict_the_column(
+    letter: str | None, expected: FieldStatus
+) -> None:
+    """The model did not copy the remark."""
+    remarks = {
+        540: {40: "The holder is not an additional"},
+        550: {40: "insured under the policy."},
+    }
+    page = changed(304, {205: letter or ""}) | remarks
+
+    result = fields(boxes(GENERAL | {"addl_insd": letter}, AUTO), page)
+
+    assert result[ADDITIONAL].status is expected
+
+
+@pytest.mark.parametrize(
+    "printed",
+    [
+        "If the certificate holder is an ADDITIONAL INSURED, the policies must be endorsed.",
+        "Holder is additional insured.",
+    ],
+)
+def test_words_on_another_page_do_not_support_an_answer_about_this_one(printed: str) -> None:
+    """The model sees only one page, and the form prints a notice about it."""
+    copied = boxes(
+        GENERAL | {"addl_insd": None},
+        AUTO,
+        remarks={"additional_insured": "yes", "waiver_of_subrogation": None},
+    )
+
+    field = fields(copied, PAGE, {100: {28: printed}})[ADDITIONAL]
+
+    assert (field.status, field.value) == (UNCLEAR, None)
+
+
+@pytest.mark.parametrize(
+    ("top", "texts"),
+    [
+        pytest.param(334, {214: "-02"}, id="next line"),
+        pytest.param(348, {214: "GL-SYN-5005"}, id="a second number"),
+        pytest.param(322, {214: "L", 240: "GL-SYN-1001"}, id="far away on the same line"),
+    ],
+)
+def test_a_policy_number_fills_its_box(top: int, texts: dict[int, str]) -> None:
+    assert fields(boxes(*ALL), FORM_PAGE)[GL_NUMBER].status is FOUND
+
+    result = fields(boxes(*ALL), changed(top, texts, FORM_PAGE))
+
+    assert result[GL_NUMBER].status is UNCONFIRMED
+
+
+@pytest.mark.parametrize("name", ["Northwind Example Vehicles LLC", "Example Locations Inc."])
+def test_a_company_can_have_the_words_of_the_label_of_the_remarks(name: str) -> None:
+    """Otherwise the remarks start above the table, whose heading has "SUBR"."""
+    copied = boxes(
+        *(row | {"subr_wvd": None} for row in ALL),
+        insured=name,
+        remarks={"additional_insured": None, "waiver_of_subrogation": "yes"},
+    )
+    page = changed(197, {60: name}, changed(505, {201: ""}, FORM_PAGE))
+
+    no_label = {top: texts for top, texts in page.items() if top not in (575, 659)}
+    no_heading = page | {301: {75: "#", 247: "#", 499: "LIMITS"}}
+    for text in (page, no_label, no_heading):
+        field = fields(copied, text)[WAIVER]
+
+        assert (field.status, field.value) == (UNCLEAR, None)
+
+
+@pytest.mark.parametrize(
+    ("page", "quote"),
+    [
+        pytest.param(changed(304, {250: "L GL-SYN-1001"}), "L GL-SYN-1001", id="no layout"),
+        pytest.param(
+            changed(304, {250: "GL-SYN-1001 02 03"}), "GL-SYN-1001 02 03", id="two more words"
+        ),
+        pytest.param(
+            changed(304, {250: "12 L GL-SYN-1001"}), "12 L GL-SYN-1001", id="two words before"
+        ),
+        pytest.param(
+            changed(322, {214: "L", 240: "GL-SYN-1001"}, FORM_PAGE), "L GL-SYN-1001", id="beside it"
+        ),
+        pytest.param(
+            changed(348, {214: "GL-SYN-5005"}, FORM_PAGE), "GL-SYN-1001 GL-SYN-5005", id="below it"
+        ),
+    ],
+)
+def test_a_person_sees_what_else_is_in_the_box_of_a_policy_number(page: Page, quote: str) -> None:
+    """The number alone would look like a match."""
+    field = fields(boxes(*ALL) if 575 in page else None, page)[GL_NUMBER]
+
+    assert (field.status, field.value) == (UNCONFIRMED, "GL-SYN-1001")
+    assert field.evidence
+    assert field.evidence.quote == quote
+
+
+def test_a_number_like_a_date_is_no_other_date_if_there_is_dirt_beside_it() -> None:
+    number = "12-34-5678"
+    page = changed(505, {214: number, 258: "L"}, FORM_PAGE)
+
+    result = fields(boxes(GENERAL, AUTO, UMBRELLA, WORKERS | {"policy_number": number}), page)
+
+    assert result[FieldName.WORKERS_COMPENSATION_POLICY_NUMBER].status is UNCONFIRMED
+    assert result[WORKERS_STARTS].status is FOUND
+    assert result[WORKERS_ENDS].status is FOUND
+    assert result[FieldName.WORKERS_COMPENSATION_INSURER].status is FOUND
+
+
+def test_a_company_can_have_the_words_of_that_label_without_a_layout_too() -> None:
+    name = "Northwind Example Vehicles LLC"
+    top = next(
+        top for top, texts in PAGE.items() if "Northwind Example Roofing LLC" in texts.values()
+    )
+    left = next(left for left, text in PAGE[top].items() if text.startswith("Northwind"))
+    copied = boxes(
+        GENERAL | {"subr_wvd": None},
+        AUTO,
+        insured=name,
+        remarks={"additional_insured": None, "waiver_of_subrogation": "yes"},
+    )
+    page = changed(top, {left: name}, changed(304, {226: ""}))
+
+    field = fields(copied, page)[WAIVER]
+
+    assert (field.status, field.value) == (UNCLEAR, None)
+
+
+def test_a_label_right_before_a_policy_number_is_not_a_part_of_it() -> None:
+    result = fields(page=changed(304, {250: "No: GL-SYN-1001"}))
+
+    assert result[GL_NUMBER].status is FOUND
