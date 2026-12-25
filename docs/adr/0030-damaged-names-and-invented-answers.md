@@ -13,15 +13,15 @@ On the 33 real scans that we know, 61% of the fields were correct without a pers
 
 ## Decision
 
-- **A name may have letters without their tails:** "p" as "o" or "n", "y" as "v", "g" as "a" or "q", "q" as "o" or "a". "I", "l" and "1" are the same too. All other letters and their number must be the same. This is an exception to "a value is `found` only if the text has it" (ADR 27), so it has narrow limits:
+- **A name may have letters without their tails:** "p" as "o" or "n", "y" as "v", "g" as "a" or "q", "q" as "o" or "a". Capital letters have no tails, so they must be the same. A capital "I" and a small "l" are only a stroke, so each may be the other one or a "1". All other letters and their number must be the same. This is an exception to "a value is `found` only if the text has it" (ADR 27), so it has narrow limits:
   - Only for a company in the list of insurers, the insured and the certificate holder. Never for a policy number, a date or an amount.
   - Only in the name's own box, found by the layout of the form (ADR 29). An insurer must also have the letter that is in its policy's row.
   - Only in one direction. If the model copies "Comoanv", it stays for a person.
 - **Workers' compensation has no answer for an additional insured.** What the model copied into that box does not count. If it copied the N/A into the waiver's box, it swapped the two, and we swap them back. The text must still have the letter. If it did not swap them, the letter can belong to the waiver, so neither field is called `missing`.
-- **An answer that comes only from the remarks needs a remark about it in the text.** Without one, a "yes" is not filled in, and the field is `unclear`. A "no" means that nothing is stated, so the field is `missing`, unless the column has a letter.
-- **A tab around a word is removed,** but only on a scanned page, and only if the file has no other unknown character. Otherwise the font can use the same number for a digit.
-- **A name is also found as a whole line of its box** if the label of the box is unreadable.
-- **A policy number must fill its box.** Until now, "GL-SYN-1001" was `found` although the box says "L GL-SYN-1001".
+- **An answer that comes only from the remarks needs a remark about it in the text of the same page,** which is all that the model sees. Without one, it is not filled in. A "no" then means that nothing is stated, so the field is `missing`. But it is `unclear` if anything could still be an answer: a letter in the column, a column that we cannot find, a word such as "insured" or "waiver" in the remarks, or a remark on another page. After a "yes", it is always `unclear`.
+- **A tab around a word is removed,** but only on a scanned page, and only if the file has no other unknown character. Otherwise the font can use the same number for a digit. The box of the word gets smaller too, so that a letter does not seem to be in the column before it.
+- **The insured and the certificate holder are also found as a whole line of their usual box.** If the label can be read, the line must be below it. The holder's box only counts if the lower part of the page is where the form has it, because long remarks move it down.
+- **A policy number must fill its box.** Until now, "GL-SYN-1001" was `found` although the box says "L GL-SYN-1001", and so was a number that continues on the next line. Without a layout, only the words beside it count.
 
 ## Alternatives
 
@@ -33,4 +33,5 @@ On the 33 real scans that we know, 61% of the fields were correct without a pers
 ## Consequences
 
 - A "yes" in remarks that are too damaged to read is empty now, so a person has to fill it in.
+- On two of the 50 certificates, a policy number that was correct goes to a person now, because the scan has dirt in its box.
 - "Doubt wins" (ADR 27) stays as it is. It is the largest cause that is left: 50 fields on ten of the scans.

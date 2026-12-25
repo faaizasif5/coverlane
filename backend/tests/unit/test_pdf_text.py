@@ -148,6 +148,32 @@ def test_a_tab_behind_a_scan_is_a_space() -> None:
     assert [line.number for line in document.lines] == list(range(1, len(document.lines) + 1))
 
 
+def test_a_tab_does_not_count_for_the_place_of_a_word() -> None:
+    """Otherwise a letter could seem to be in the column before it."""
+    texts = ["(cid:9)", "(cid:9)", "Y", "e", "s", "(cid:9)"]
+    chars = [{"text": text, "x0": 10 * i, "x1": 10 * i + 9} for i, text in enumerate(texts)]
+    word: dict[str, object] = {"text": "".join(texts), "x0": 0, "x1": 59, "top": 1, "bottom": 9}
+
+    def extract_words(*, return_chars: bool) -> list[dict[str, object]]:
+        assert return_chars
+        return [word | {"chars": chars}]
+
+    page = SimpleNamespace(
+        annots=[],
+        images=[],
+        mediabox=(0, 0, 100, 100),
+        rotation=0,
+        page_obj=SimpleNamespace(mediabox=(0, 0, 100, 100), cropbox=(0, 0, 100, 100)),
+        extract_words=extract_words,
+    )
+
+    ((found,),) = pdf_text._lines_of_words(  # pyright: ignore[reportPrivateUsage]
+        cast(Page, page), tabs=False
+    )
+
+    assert (found.text, found.box.left, found.box.right) == ("Yes", 20, 49)
+
+
 @pytest.mark.parametrize(
     ("data", "expected"),
     [

@@ -93,6 +93,7 @@ def _column(left: float, right: float) -> Mapping[str, Box]:
 LETTER = _column(14, 32)
 ADDITIONAL_INSURED = _column(174, 193)
 WAIVER = _column(193, 211)
+NUMBER = _column(211, 322)
 EFFECTIVE = _column(322, 376)
 EXPIRY = _column(376, 427)
 

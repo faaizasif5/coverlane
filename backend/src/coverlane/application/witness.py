@@ -25,7 +25,12 @@ from coverlane.application.evidence import (
     runs,
     text_of,
 )
-from coverlane.application.form_layout import FormLayout, find_layout, insurer_name
+from coverlane.application.form_layout import (
+    FormLayout,
+    find_layout,
+    has_usual_end,
+    insurer_name,
+)
 from coverlane.application.policies import POLICIES, policies_named
 from coverlane.application.standard_form import (
     OTHER_POLICY,
@@ -106,8 +111,14 @@ _COLUMNS: Mapping[FieldName, Mapping[str, Box]] = {
 }
 _NO_REMARKS = RemarkAnswers(additional_insured=None, waiver_of_subrogation=None)
 # What is left of a letter if a line of the form cuts off its tail, and letters that are only one
-# stroke. We know no two companies whose names differ by just these (ADR 30).
-_LEFT_OF: Mapping[str, str] = {"g": "aq", "p": "on", "q": "oa", "y": "v", "i": "l1", "l": "i1"}
+# stroke. Capital letters have no tails. We know no two companies whose names differ by just these
+# (ADR 30).
+_LEFT_OF: Mapping[str, str] = {"g": "aq", "p": "on", "q": "oa", "y": "v", "I": "l1", "l": "I1"}
+# Remarks that may be about a yes/no field, although its usual words are damaged or different.
+_HINTS: Mapping[FieldName, re.Pattern[str]] = {
+    FieldName.ADDITIONAL_INSURED: re.compile(r"addi|addt|add.?l|insured", re.I),
+    FieldName.WAIVER_OF_SUBROGATION: re.compile(r"subr|waiv", re.I),
+}
 # The number that insurers have on the form, if it touches the name.
 _COMPANY_NUMBER = re.compile(r"\d{5}$")
 
@@ -198,15 +209,22 @@ class _Comparison:
         values = self._values[name]
         marks = [mark for form in self._forms for mark in form.marks()[name]]
         fits_rows = True
-        if self._layout and not any(name in form.columns() for form in self._forms):
+        has_heading = any(name in form.columns() for form in self._forms)
+        if self._layout and not has_heading:
             marks, fits_rows = self._marks_in_column(self._layout, name)
         is_mentioned = any(LABELS[name].search(line.text) for line in self._free_text)
+        has_doubt = is_mentioned or marks or self.boxes.has_stray_answer
         if len(set(values)) > 1:
             return ExtractedField(FieldStatus.UNCLEAR)
-        # The model also answers for remarks that say nothing. Only a "no" is safe to leave out.
-        is_invented = not self._values_of_rows[name] and not is_mentioned
-        if not values or is_invented:
-            is_missing = not (is_mentioned or marks or any(values) or self.boxes.has_stray_answer)
+        if not values:
+            return ExtractedField(FieldStatus.UNCLEAR if has_doubt else FieldStatus.MISSING)
+        # A sentence can take two lines.
+        remarks = " ".join(line.text for line in self._remarks)
+        if not self._values_of_rows[name] and not LABELS[name].search(remarks):
+            # The model also answers for remarks that say nothing. Only a "no" can be left out, and
+            # only if nothing else could be an answer.
+            has_doubt = has_doubt or values[0] or _HINTS[name].search(remarks)
+            is_missing = not has_doubt and (has_heading or self._layout)
             return ExtractedField(FieldStatus.MISSING if is_missing else FieldStatus.UNCLEAR)
         told = getattr(self.boxes.remarks, name.value)
         # A letter in the column says nothing about an answer that came only from the remarks.
@@ -229,8 +247,7 @@ class _Comparison:
                 if abs(_top(each) - _top(line)) <= _SAME_ROW * self._scale
             ]
             value = self._values[number][0]
-            is_whole = _is_whole_box(run, line, _NEXT_BOX * self._scale)
-            if is_whole and _plain(text_of(run)) == _plain(value):
+            if _plain(text_of(run)) == _plain(value) and self._is_whole_number(policy, line, run):
                 seen[number] = [Match(value, line, [run])]
             starts, ends = (self._dates(name, row, run[0].box.left) for name in (effective, expiry))
             # The effective date is on the left. Otherwise one date could confirm both.
@@ -247,6 +264,17 @@ class _Comparison:
             seen[expiry] = [each for each in ends if _left(each) - min(dates) > gap]
             seen[insurer] = self._insurers(insurer, row)
         return seen
+
+    def _is_whole_number(self, policy: str, line: Line, run: _Run) -> bool:
+        """Whether the policy's box has nothing else, such as the end of the number below it."""
+        in_box = (
+            self._words_of_policy(self._layout, policy, form_layout.NUMBER[policy], in_row=True)
+            if self._layout
+            else []
+        )
+        return _is_whole_box(run, line, _NEXT_BOX * self._scale) and all(
+            word in run for _, words in in_box for word in words if _plain(word.text)
+        )
 
     def _row_of(self, number: FieldName) -> list[tuple[Line, _Run]]:
         """Return the place whose text is most like the policy's number, or nothing."""
@@ -440,7 +468,7 @@ class _Comparison:
                 if _plain(self.boxes.insurers.get(letter) or "") == _plain(value)
                 for line, run in in_list
                 if len(in_list) == 1
-                and _is_name(value, _COMPANY_NUMBER.sub("", _plain(text_of(run))))
+                and _is_name(value, _COMPANY_NUMBER.sub("", _letters(text_of(run))))
             ]
         return found
 
@@ -474,17 +502,22 @@ class _Comparison:
                 for match in self._names_on_page(value, "name")
                 if match.line in place
             ]
-            or self._name_in(area, name)
+            or self._name_in(area, name, place)
             for name, (place, area) in places.items()
         }
 
-    def _name_in(self, area: Box, name: FieldName) -> list[Match]:
-        """Find the name as a whole line of its box, which needs no label."""
-        in_box = self._layout.words_in(area, self._lines) if self._layout else []
+    def _name_in(self, area: Box, name: FieldName, place: Sequence[Line]) -> list[Match]:
+        """Find the name as a whole line of its usual box, below the label if that is readable."""
+        is_holder = name is FieldName.CERTIFICATE_HOLDER
+        # The remarks can be longer than usual. Then they are where the holder usually is.
+        if not self._layout or (is_holder and not has_usual_end(self._layout, self._lines)):
+            return []
+        in_box = self._layout.words_in(area, self._lines)
         return [
             Match(value, line, [run])
             for value in self._values[name][:1]
             for line, words in in_box
+            if not place or line in place
             # The label can be on the same line.
             for run in [words[1:] if _INSURED.fullmatch(words[0].text) else words]
             if run and _is_name(value, text_of(run))
@@ -597,12 +630,15 @@ class _Comparison:
         return above[headings[0] + 1 if headings else 1 :]
 
     @cached_property
-    def _free_text(self) -> list[Line]:
-        """The remarks and all other pages, where a policy can be contradicted."""
+    def _remarks(self) -> list[Line]:
         below = self._lines[self._remarks_start :]
         ends = [index for index, line in enumerate(below) if _HOLDER.search(line.text)]
-        remarks = below[: ends[-1]] if ends else below
-        return remarks + [line for line in self.document.lines if line.page != self.page]
+        return below[: ends[-1]] if ends else below
+
+    @cached_property
+    def _free_text(self) -> list[Line]:
+        """The remarks and all other pages, where a policy can be contradicted."""
+        return self._remarks + [line for line in self.document.lines if line.page != self.page]
 
 
 def _numbers(words: Sequence[Word]) -> list[Word]:
@@ -677,15 +713,19 @@ def _strokes(text: str) -> str:
     return re.sub(r"[1liIt!|/]", "|", text)
 
 
+def _letters(value: FieldValue) -> str:
+    return re.sub(r"[\W_]", "", str(value))
+
+
 def _plain(value: FieldValue) -> str:
-    return re.sub(r"[\W_]", "", str(value)).casefold()
+    return _letters(value).casefold()
 
 
 def _is_name(value: FieldValue, text: str) -> bool:
     """Whether the text is the name, maybe with letters that a line of the form cut off."""
-    name, seen = _plain(value), _plain(text)
+    name, seen = _letters(value), _letters(text)
     return len(name) == len(seen) and all(
-        letter == other or other in _LEFT_OF.get(letter, "")
+        letter.casefold() == other.casefold() or other in _LEFT_OF.get(letter, "")
         for letter, other in zip(name, seen, strict=True)
     )
 
