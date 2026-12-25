@@ -18,6 +18,7 @@ The industry's form always has the same layout. It is only printed smaller, move
 - **An insurer is found by the letter in its policy's row** and that letter's line in the list. A colon or the insurer's number that touches the name does not matter.
 - **The yes/no columns are found if their headings are unreadable,** but only if each policy has exactly the letters that the model copied.
 - **"Doubt wins" stays.** A date or amount in the remarks that nothing explains still leaves other fields to a person. This costs up to 63 of the 960 fields, but it catches a remark that contradicts the table.
+- **The layout also shows what to cover.** Before a picture is sent, everything outside the boxes that we read is covered: the agent, the notes above the table, the signature and all margins, where fax lines and user names are. Phone numbers that the scan split are covered outside the table, and a line for a person's attention in the boxes of the insured and the certificate holder. Without a layout, or if the lower part of the page does not fit it, the covers of ADR 27 stay. **Some names stay visible:** in the middle of the remarks, on a line of its own in the box of the insured or the certificate holder, or on the line below "Attn:". We cannot tell them from other words. The cover over an "Attn" line has no margin, so that it does not hide the lines beside it. The tips of its letters can show.
 
 ## Measured
 
@@ -29,7 +30,9 @@ On the saved readings of the 40 certificates that we know, 34 have a layout. Thr
 | Wrong value shown as read | 0 | 0 |
 | Wrong dates and amounts accepted, if the model had copied another one from the page (about 1,140 tries) | 4 | 1 |
 
-The 1 is on a page without a layout. **These numbers are too good,** because we measured the places on the same certificates. Dates written as MM-DD-YYYY, which are read since this change, are included. One test with ten new certificates follows, and the layout stays only if it passes.
+The 1 is on a page without a layout. **These numbers are too good,** because we measured the places on the same certificates. Dates written as MM-DD-YYYY, which are read since this change, are included.
+
+**So one test with ten new certificates decided.** We had set the rule before: no new wrong value, and at least 3 percentage points more. With the layout, 193 of 240 fields were correct without a person (80%), compared with 161 (67%). Neither check showed a wrong value as read. Only one of the ten was a scan, so the 80% cannot be compared with older tests ([results](../evals.md)).
 
 ## Alternatives
 

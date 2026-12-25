@@ -97,6 +97,25 @@ EFFECTIVE = _column(322, 376)
 EXPIRY = _column(376, 427)
 
 
+# The rows of all policies, with their headings.
+TABLE = Box(0, 292, _USUAL_WIDTH, 573)
+INSURED = Box(12, 188, 306, 253)
+# Below its label, up to the last line of the form.
+HOLDER = Box(12, 668, 306, 750)
+# Everything that we never read: the agent and its contact, the number and the notes above the
+# table, the notice and the signature, and all margins. Fax lines and square codes are often there.
+_FAR = 10_000
+NOT_READ = (
+    Box(-_FAR, -_FAR, _FAR, 168),
+    Box(-_FAR, 168, 306, 188),
+    Box(-_FAR, 253, _FAR, 293),
+    Box(306, 656, _FAR, _FAR),
+    Box(-_FAR, 750, _FAR, _FAR),
+    Box(-_FAR, -_FAR, 12, _FAR),
+    Box(601, -_FAR, _FAR, _FAR),
+)
+
+
 def _limit(middle: float) -> Box:
     return Box(505, middle - 6, 600, middle + 6)
 
@@ -130,6 +149,16 @@ class FormLayout:
         ]
         return [(line, words) for line, words in found if words]
 
+    def on_page(self, area: Box, width: float, height: float) -> Box:
+        """Return the place on the page of an area of the usual form."""
+        left, right = (
+            min(max(self.left + self.across * side, 0), width) for side in (area.left, area.right)
+        )
+        top, bottom = (
+            min(max(self.top + self.down * side, 0), height) for side in (area.top, area.bottom)
+        )
+        return Box(left, top, right, bottom)
+
     def _is_in(self, area: Box, box: Box) -> bool:
         left = ((box.left + box.right) / 2 - self.left) / self.across
         top = ((box.top + box.bottom) / 2 - self.top) / self.down
@@ -154,13 +183,7 @@ def find_layout(lines: Sequence[Line], width: float) -> FormLayout | None:
     page is tilted, the labels on one side do not agree with the other side. So most labels must
     agree in each part of the page.
     """
-    seen = [
-        _Seen(number, word.box.left, word.box.top, left, top)
-        for number, (label, left, top) in enumerate(_LABELS)
-        for line in lines
-        for match in label.finditer(line.text)
-        for word in [line.words[line.text.count(" ", 0, match.start())]]
-    ]
+    seen = _labels_on(lines)
     if len(seen) > _MOST_MATCHES:
         return None
     best: list[_Seen] = []
@@ -189,6 +212,22 @@ def find_layout(lines: Sequence[Line], width: float) -> FormLayout | None:
     ):
         return None
     return _place(best)
+
+
+def has_usual_end(layout: FormLayout, lines: Sequence[Line]) -> bool:
+    """Whether the part below the table is where the layout says, so it can be covered by it."""
+    seen = [each for each in _labels_on(lines) if each.usual_top >= _TABLE[1]]
+    return 2 * _count([each for each in seen if _agrees(each, layout)]) > _count(seen)
+
+
+def _labels_on(lines: Sequence[Line]) -> list[_Seen]:
+    return [
+        _Seen(number, word.box.left, word.box.top, left, top)
+        for number, (label, left, top) in enumerate(_LABELS)
+        for line in lines
+        for match in label.finditer(line.text)
+        for word in [line.words[line.text.count(" ", 0, match.start())]]
+    ]
 
 
 def _place(seen: Sequence[_Seen]) -> FormLayout | None:

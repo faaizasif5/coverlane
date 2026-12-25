@@ -97,7 +97,7 @@ On 10 new certificates, 59% of the fields were correct without a person, compare
 
 That test also showed two gaps in the app. It did not understand dates written as MM-DD-YYYY, which `feat/form-layout` fixes. And on five of the ten certificates it would have sent something private, such as a phone number or a contact's name. `feat/cover-more` is for that.
 
-**Our own check now costs more correct values than the text behind the scans or the model does** ([count](evals.md)). So it now finds the boxes by the form's layout too (ADR 29). One test with ten new certificates decides whether that stays.
+**Our own check now costs more correct values than the text behind the scans or the model does** ([count](evals.md)). So it now finds the boxes by the form's layout too (ADR 29). On ten other new certificates, 80% of the fields were correct without a person, compared with 67% before, and no wrong value was shown as read. So it stays. Only one of the ten was a scan, and it still misses the pass mark of 90%.
 
 | Status | Branch | Delivers |
 |---|---|---|
@@ -105,5 +105,5 @@ That test also showed two gaps in the app. It did not understand dates written a
 | Done | `fix/incomplete-replies` | A reply that lacks some fields is still used, yes/no columns are read, and more fields of a scan go to a person (ADR 25) |
 | Done | `feat/please-check` | A value that nothing confirms is filled in, and a person must tick or correct it (ADR 26) |
 | Done | `feat/read-pictures` | The app reads the picture and compares it with the text (ADR 27), and one test with 10 new certificates. On in the live app since 2026-12-25 |
-| In review | `feat/form-layout` | The check finds the boxes of the form by its usual layout if their labels are unreadable (ADR 29), and dates can have dashes |
-| Next | `feat/cover-more` | More private details are covered before a picture is sent, and one test of both with ten new certificates |
+| Done | `feat/form-layout` | The check finds the boxes of the form by its usual layout if their labels are unreadable (ADR 29), and dates can have dashes |
+| In review | `feat/cover-more` | More private details are covered before a picture is sent, and one test of both with ten new certificates |
