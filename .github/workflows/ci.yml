@@ -12,7 +12,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never stop a run on main, which could be changing the live database.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # Fail instead of updating a lockfile that is out of date.
@@ -25,6 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # Linux also gives these ports to outgoing connections, and then Supabase cannot start.
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -55,6 +58,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # Linux also gives these ports to outgoing connections, and then Supabase cannot start.
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -78,6 +83,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # Linux also gives these ports to outgoing connections, and then Supabase cannot start.
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -139,3 +146,23 @@ jobs:
       - run: pnpm api:types
       - name: Fail if the committed API types are out of date
         run: git diff --exit-code
+
+  # Changes the live database (ADR 28). It does not wait for the other jobs: the release pull request
+  # ran them on the same files. Render deploys only after this one passed, too.
+  migrate:
+    if: github.event_name == 'push' && !github.event.repository.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Only main may use its secrets.
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile --filter coverlane
+      - name: Apply new migrations
+        env:
+          MIGRATION_DATABASE_ADDRESS: ${{ secrets.MIGRATION_DATABASE_ADDRESS }}
+          PGPASSWORD: ${{ secrets.MIGRATION_DATABASE_PASSWORD }}
+        run: pnpm exec node scripts/migrate-live.mjs
