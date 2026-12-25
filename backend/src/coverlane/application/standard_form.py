@@ -95,9 +95,9 @@ class FormPage:
             and re.fullmatch("[A-F]", first := line.words[0].text.upper())
         }
 
-    def marks(self) -> Mapping[FieldName, list[Mark]]:
-        """Return the answers in each yes/no column, except those of policies we do not check."""
-        columns = {
+    def columns(self) -> Mapping[FieldName, float]:
+        """Return the middle of each yes/no column whose heading can be read."""
+        return {
             name: _middle(words)
             for name, heading in _COLUMNS.items()
             if (
@@ -109,6 +109,10 @@ class FormPage:
                 ]
             )
         }
+
+    def marks(self) -> Mapping[FieldName, list[Mark]]:
+        """Return the answers in each yes/no column, except those of policies we do not check."""
+        columns = self.columns()
         marks: dict[FieldName, list[Mark]] = {name: [] for name in _COLUMNS}
         is_other = False
         for line, policies in self.rows():
@@ -117,10 +121,8 @@ class FormPage:
             if not policies and OTHER_POLICY.search(line.text):
                 is_other = True
             for index, word in enumerate(line.words):
-                value = _MARKS.get(word.text.strip(".,").casefold())
-                # "N / A" and "Y / N" are printed in and near these columns.
-                beside = {other.text for other in line.words[max(index - 1, 0) : index + 2]}
-                if value is None or is_other or not columns or "/" in beside:
+                value = answer_at(line, index)
+                if value is None or is_other or not columns:
                     continue
                 distances = {
                     name: abs(_middle([word]) - middle) for name, middle in columns.items()
@@ -129,6 +131,13 @@ class FormPage:
                 if distances[nearest] <= _MAX_DISTANCE:
                     marks[nearest].append(Mark(line, word, value, bool(policies)))
         return marks
+
+
+def answer_at(line: Line, index: int) -> bool | None:
+    """Return the answer that a word is, if it stands in one of the two yes/no columns."""
+    # "N / A" and "Y / N" are printed in and near these columns.
+    beside = {other.text for other in line.words[max(index - 1, 0) : index + 2]}
+    return None if "/" in beside else _MARKS.get(line.words[index].text.strip(".,").casefold())
 
 
 def split_pages(document: Document) -> tuple[list[FormPage], list[Line]]:

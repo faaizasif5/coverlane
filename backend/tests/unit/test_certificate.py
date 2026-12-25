@@ -17,6 +17,9 @@ from coverlane.domain.certificate import (
         (FieldName.GENERAL_LIABILITY_EXPIRY_DATE, "06/30/2027", date(2027, 6, 30)),
         (FieldName.GENERAL_LIABILITY_EXPIRY_DATE, "2027-06-30", date(2027, 6, 30)),
         (FieldName.GENERAL_LIABILITY_EXPIRY_DATE, "Jun 30, 2027", date(2027, 6, 30)),
+        (FieldName.GENERAL_LIABILITY_EXPIRY_DATE, "06-30-2027", date(2027, 6, 30)),
+        # US order, like with slashes.
+        (FieldName.GENERAL_LIABILITY_EXPIRY_DATE, "7-1-2027", date(2027, 7, 1)),
         (FieldName.AUTO_LIABILITY_LIMIT, "$1,000,000", 1_000_000),
         (FieldName.AUTO_LIABILITY_LIMIT, "USD 1,000,000", 1_000_000),
         (FieldName.AUTO_LIABILITY_LIMIT, "500000", 500_000),
@@ -35,6 +38,7 @@ def test_reads_a_value(field: FieldName, text: str, value: FieldValue) -> None:
         (FieldName.GENERAL_LIABILITY_EXPIRY_DATE, "13/45/2027"),
         (FieldName.GENERAL_LIABILITY_EXPIRY_DATE, "07/01/2026 06/30/2027"),
         (FieldName.GENERAL_LIABILITY_EXPIRY_DATE, "06/30/27"),
+        (FieldName.GENERAL_LIABILITY_EXPIRY_DATE, "30-06-2027"),
         (FieldName.AUTO_LIABILITY_LIMIT, "1,00,000"),
         (FieldName.AUTO_LIABILITY_LIMIT, "$1,000,000.50"),
         (FieldName.AUTO_LIABILITY_LIMIT, "$1M"),

@@ -6,10 +6,22 @@ from datetime import date
 import pytest
 
 from coverlane.application.boxes import Boxes
+from coverlane.application.policies import POLICIES
 from coverlane.application.witness import compare
 from coverlane.domain.certificate import ExtractedField, FieldName, FieldStatus
-from coverlane.domain.document import Box, Document, Line, Word
-from tests.scans import AUTO, GENERAL, PAGE, Page, boxes, changed
+from coverlane.domain.document import Box, Document, Line
+from tests.scans import (
+    AUTO,
+    FORM_PAGE,
+    GENERAL,
+    PAGE,
+    UMBRELLA,
+    WORKERS,
+    Page,
+    boxes,
+    changed,
+    lines_of,
+)
 
 FOUND, UNCONFIRMED = FieldStatus.FOUND, FieldStatus.UNCONFIRMED
 MISSING, UNCLEAR = FieldStatus.MISSING, FieldStatus.UNCLEAR
@@ -26,20 +38,13 @@ AUTO_ENDS = FieldName.AUTO_LIABILITY_EXPIRY_DATE
 UMBRELLA_LIMIT = FieldName.UMBRELLA_LIMIT
 WORKERS_NUMBER = FieldName.WORKERS_COMPENSATION_POLICY_NUMBER
 ADDITIONAL = FieldName.ADDITIONAL_INSURED
+WAIVER = FieldName.WAIVER_OF_SUBROGATION
 
 
 def document(page: Page, *others: Page, scale: float = 1) -> Document:
     lines: list[Line] = []
     for number, each in enumerate((page, *others), start=1):
-        for top, texts in sorted(each.items()):
-            words: list[Word] = []
-            for start, text in sorted(texts.items()):
-                left = float(start)
-                for word in text.split():
-                    box = (left, top, left + 4 * len(word), top + 8)
-                    words.append(Word(word, Box(*(scale * side for side in box))))
-                    left += 4 * len(word) + 3
-            lines.append(Line(len(lines) + 1, number, tuple(words)))
+        lines += lines_of(each, number=number, first=len(lines) + 1, scale=scale)
     widths = (612 * scale,) * (1 + len(others))
     return Document(tuple(lines), scanned=True, page_widths=widths)
 
@@ -138,10 +143,11 @@ def test_a_date_at_the_end_of_time_is_no_problem() -> None:
     assert (result[GL_ENDS].status, result[GL_ENDS].value) == (FOUND, date(9999, 12, 31))
 
 
-def test_a_year_can_have_two_digits() -> None:
-    copied = boxes(GENERAL | {"effective": "07/01/26"}, AUTO)
+@pytest.mark.parametrize("text", ["07/01/26", "07-01-26", "07-01-2026", "7-1-26"])
+def test_a_date_can_have_two_digits_or_dashes(text: str) -> None:
+    copied = boxes(GENERAL | {"effective": text}, AUTO)
 
-    field = fields(copied, changed(304, {340: "07/01/26"}))[GL_STARTS]
+    field = fields(copied, changed(304, {340: text}))[GL_STARTS]
 
     assert (field.status, field.value) == (FOUND, date(2026, 7, 1))
 
@@ -502,3 +508,193 @@ def test_a_page_without_text_is_no_problem() -> None:
     result = compare(boxes(), replace(document(PAGE), lines=()), 1)
 
     assert FOUND not in {field.status for field in result.values()}
+
+
+def on_form(
+    copied: Boxes | None = None, top: int = 590, texts: dict[int, str] | None = None
+) -> dict[FieldName, ExtractedField]:
+    """Compare with a page that has the labels at their usual places (ADR 29)."""
+    return fields(copied, changed(top, texts or {}, FORM_PAGE))
+
+
+# In the order of POLICIES.
+ALL = (GENERAL, AUTO, WORKERS, UMBRELLA)
+WORKERS_STARTS = FieldName.WORKERS_COMPENSATION_EFFECTIVE_DATE
+WORKERS_ENDS = FieldName.WORKERS_COMPENSATION_EXPIRY_DATE
+
+
+def test_everything_on_the_form_is_found() -> None:
+    result = fields(boxes(*ALL), FORM_PAGE)
+
+    assert {field.status for field in result.values()} == {FOUND}
+    assert result[WORKERS_ENDS].value == date(2027, 7, 31)
+    assert result[UMBRELLA_LIMIT].value == 5_000_000
+
+
+@pytest.mark.parametrize(
+    ("name", "top", "texts"),
+    [
+        pytest.param(GL_EACH, 312, {428: "EA~H 0C~URR#E"}, id="each occurrence"),
+        pytest.param(GL_AGGREGATE, 360, {428: "G#N~RAL A6~R"}, id="aggregate"),
+        pytest.param(AUTO_LIMIT, 394, {428: "fE~~#1NGLE LIMIT"}, id="auto limit"),
+        pytest.param(UMBRELLA_LIMIT, 455, {428: "EA~H 0C~URR#E"}, id="umbrella limit"),
+        pytest.param(GL_STARTS, 322, {214: "~~#1"}, id="effective date without a number"),
+        pytest.param(GL_ENDS, 322, {214: "~~#1"}, id="expiry date without a number"),
+        pytest.param(GL_INSURER, 322, {214: "~~#1"}, id="insurer without a number"),
+        pytest.param(
+            GL_INSURER,
+            181,
+            {309: "INSURER A", 347: ":Example Mutual Insurance Co.", 360: ""},
+            id="colon",
+        ),
+        pytest.param(AUTO_INSURER, 193, {360: "Placeholder Casualty12345"}, id="company number"),
+        pytest.param(WORKERS_STARTS, 505, {214: "~~#1"}, id="workers' effective date"),
+        pytest.param(WORKERS_ENDS, 505, {214: "~~#1"}, id="workers' expiry date"),
+        pytest.param(
+            FieldName.WORKERS_COMPENSATION_INSURER, 505, {214: "~~#1"}, id="workers' insurer"
+        ),
+        pytest.param(FieldName.UMBRELLA_EXPIRY_DATE, 467, {214: "~~#1"}, id="umbrella expiry date"),
+        pytest.param(FieldName.UMBRELLA_INSURER, 467, {214: "~~#1"}, id="umbrella insurer"),
+        pytest.param(ADDITIONAL, 296, {177: "A~#", 197: "~~#"}, id="yes or no without a heading"),
+        pytest.param(WAIVER, 296, {177: "A~#", 197: "~~#"}, id="waiver without a heading"),
+    ],
+)
+@pytest.mark.parametrize("scale", [1, 1700 / 612])
+def test_a_box_is_found_by_its_usual_place(
+    name: FieldName, top: int, texts: dict[int, str], scale: float
+) -> None:
+    field = fields(boxes(*ALL), changed(top, texts, FORM_PAGE), scale=scale)[name]
+
+    assert field.status is FOUND
+    assert field.evidence
+
+
+@pytest.mark.parametrize(
+    ("name", "wrong", "top", "texts"),
+    [
+        pytest.param(GL_EACH, {"each_occurrence": "300000"}, 312, {428: "#"}, id="next limit"),
+        pytest.param(GL_AGGREGATE, {"aggregate": "1000000"}, 360, {428: "#"}, id="limit above"),
+        pytest.param(GL_ENDS, {"expiry": "07/01/2026"}, 322, {214: "#"}, id="other column"),
+        pytest.param(GL_ENDS, {"expiry": "09/14/2027"}, 322, {214: "#"}, id="other policy"),
+        pytest.param(GL_INSURER, {"letter": "B"}, 322, {214: "#"}, id="other letter"),
+        pytest.param(ADDITIONAL, {"addl_insd": "N"}, 296, {177: "#", 197: "#"}, id="other answer"),
+        # The label is on the same line, but the amount is below another one.
+        pytest.param(GL_EACH, {}, 312, {530: "", 470: "1,000,000"}, id="outside the box"),
+        pytest.param(GL_EACH, {}, 312, {530: "$", 470: "1,000,000"}, id="only a sign inside"),
+    ],
+)
+def test_a_value_from_another_box_of_the_form_is_not_found(
+    name: FieldName, wrong: dict[str, str], top: int, texts: dict[int, str]
+) -> None:
+    assert on_form(boxes(GENERAL | wrong, AUTO), top, texts)[name].status is UNCONFIRMED
+
+
+@pytest.mark.parametrize(
+    ("name", "top", "texts"),
+    [
+        pytest.param(GL_ENDS, 334, {384: "01/01/2026"}, id="dates"),
+        pytest.param(GL_EACH, 312, {428: "#", 575: "500,000"}, id="limits"),
+        pytest.param(GL_ENDS, 334, {384: "CONTINUOUS"}, id="a date without a number"),
+        pytest.param(GL_INSURER, 334, {22: "B"}, id="letters"),
+        pytest.param(GL_INSURER, 334, {22: "8"}, id="a damaged letter"),
+        pytest.param(ADDITIONAL, 334, {182: "N"}, id="answers"),
+    ],
+)
+def test_two_values_in_one_box_are_for_a_person(
+    name: FieldName, top: int, texts: dict[int, str]
+) -> None:
+    without_labels = changed(296, {177: "#", 197: "#"}, changed(322, {214: "~~#1"}, FORM_PAGE))
+
+    page = changed(top, texts, without_labels)
+    assert fields(boxes(*ALL), page)[name].status is UNCONFIRMED
+
+
+@pytest.mark.parametrize("name", ["PROFESSIONAL LIABILITY", "POLLUTION", "AUTOMOBILE LIABILITY"])
+@pytest.mark.parametrize("heading", ["ADDL", "#"])
+def test_the_row_of_another_policy_is_not_ours_at_its_usual_place(name: str, heading: str) -> None:
+    # A number such as GL-1001 would name our policy.
+    page = changed(322, {53: name, 214: "SYN-1001"}, changed(296, {177: heading}, FORM_PAGE))
+
+    result = fields(boxes(GENERAL | {"policy_number": "SYN-1001"}, *ALL[1:]), page)
+
+    for field in (GL_NUMBER, GL_INSURER, GL_STARTS, GL_ENDS):
+        assert result[field].status is UNCONFIRMED
+    if name != "AUTOMOBILE LIABILITY":
+        assert result[ADDITIONAL].status is UNCONFIRMED
+
+
+@pytest.mark.parametrize(
+    ("name", "damaged", "wrong"),
+    [
+        pytest.param(GL_ENDS, {384: "~~/~~/~~"}, {"expiry": "06/30/2026"}, id="date"),
+        pytest.param(GL_ENDS, {384: ""}, {"expiry": "06/30/2026"}, id="no trace of the date"),
+        pytest.param(GL_INSURER, {22: ""}, {"letter": "B"}, id="letter"),
+    ],
+)
+def test_a_second_policy_does_not_fill_the_gaps_of_the_first(
+    name: FieldName, damaged: dict[int, str], wrong: dict[str, str]
+) -> None:
+    second = {22: "B", 214: "GL-SYN-0999", 337: "07/01/2025", 384: "06/30/2026"}
+    page = changed(348, second, changed(322, damaged, FORM_PAGE))
+
+    assert fields(boxes(GENERAL | wrong, AUTO), page)[name].status is UNCONFIRMED
+
+
+def test_a_skipped_row_is_noticed_beside_a_refused_date() -> None:
+    page = changed(336, {337: "01/02/2025"}, changed(322, {424: "1"}, FORM_PAGE))
+
+    result = fields(page=page)
+
+    for name in (GL_NUMBER, GL_INSURER, GL_STARTS, GL_ENDS):
+        assert result[name].status is UNCONFIRMED
+
+
+@pytest.mark.parametrize("amount", ["$1,000 000", "$1,000 OOO"])
+@pytest.mark.parametrize("label", ["EACH OCCURRENCE", "#"])
+def test_a_part_of_an_amount_is_not_the_amount(amount: str, label: str) -> None:
+    page = changed(312, {428: label, 530: amount}, FORM_PAGE)
+
+    assert fields(page=page)[GL_EACH].status is FOUND
+    part = fields(boxes(GENERAL | {"each_occurrence": "1,000"}, AUTO), page)
+    assert part[GL_EACH].status is UNCONFIRMED
+
+
+def test_an_answer_that_the_model_skipped_for_one_policy_is_for_a_person() -> None:
+    page = changed(406, {182: "Y"}, changed(296, {177: "#", 197: "#"}, FORM_PAGE))
+
+    assert fields(boxes(*ALL), page)[ADDITIONAL].status is UNCONFIRMED
+
+
+def test_a_contradiction_in_the_remarks_counts_for_usual_places_too() -> None:
+    page = changed(590, {21: "Coverage ends 03/31/2027."}, changed(322, {214: "#"}, FORM_PAGE))
+
+    assert fields(page=page)[GL_ENDS].status is UNCONFIRMED
+
+
+def test_no_other_date_or_amount_of_the_form_is_ever_found() -> None:
+    """The model could copy any of them into any box."""
+    shown = [text for texts in FORM_PAGE.values() for text in texts.values()]
+    days = {text for text in shown if text.count("/") == 2 and text[0].isdigit()}
+    amounts = {text for text in shown if text.endswith(",000")}
+    rows = dict(zip(POLICIES, ALL, strict=True))
+    tried = 0
+    for unreadable in ({}, {214: "~~#1"}):
+        page = FORM_PAGE
+        for top in (322, 406, 467, 505):
+            page = changed(top, unreadable, page)
+        for start, row in rows.items():
+            for part, end, values in (
+                ("effective", "effective_date", days),
+                ("expiry", "expiry_date", days),
+                ("each_occurrence", "limit", amounts),
+            ):
+                if end == "limit" and row is WORKERS:
+                    continue
+                name = GL_EACH if (row, end) == (GENERAL, "limit") else FieldName(start + end)
+                others = [each for each in rows.values() if each is not row]
+                usual = fields(boxes(row, *others), FORM_PAGE)[name]
+                for value in values:
+                    field = fields(boxes(row | {part: value}, *others), page)[name]
+                    assert field.status is not FOUND or field.value == usual.value
+                    tried += 1
+    assert tried > 150

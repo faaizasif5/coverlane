@@ -15,7 +15,7 @@ A model that reads the picture has other problems. It is sure of itself when it 
 - **Doubt wins.** If a remark or another page has a different date or amount for a policy, its dates or limits are `unconfirmed`. If the model skipped a row of a policy, its number, insurer and dates are. If it copied a limit for only one of two policies of the same kind, that limit is. If it copied two rows that differ, the field is `unclear` and stays empty. A policy that it skipped completely is `unclear`, not `missing`, if the text has a date that can belong to it.
 - **A row must not belong to another policy.** If the text names another one beside it, nothing in the row is `found`. If the name is unreadable, which is common on scans, we accept what the model says. Refusing those rows too would leave 60 of the 480 fields of our real certificates to a person without need.
 - **The picture is used for scans and for the industry's form.** Other layouts are read from their text, as before. If a scan has several pages and we cannot tell which one is the certificate, the text is read too.
-- **Private areas are covered before the picture leaves the app:** the agent's contact box, the signature, and phone numbers and email addresses in the text. The labels around them show where they are. Without a readable label, the usual place on the form is covered. A page that was scanned sideways is not sent.
+- **Private areas are covered before the picture leaves the app:** the agent's contact box, the signature, and phone numbers and email addresses in the text. The labels around them show where they are. Without a readable label, the usual place on the form is covered. A page that is shown sideways or upside down is not sent, if the text behind it is turned with it.
 - **One gray page, as two overlapping halves.** Halves were read much better than one whole page. The page is drawn in the same limited process that reads PDFs (ADR 10).
 - **Nothing depends on this model.** It is `qwen/qwen3.8-27b` on Groq, a preview that can disappear. If it fails or its limit is used up, the text is read as before.
 - **It is off unless `GROQ_VISION_MODEL` is set.** Both hosts must run ADR 26 first.
@@ -38,12 +38,12 @@ The wrong value was a yes that the model made up. A column now confirms only an 
 ## Alternatives
 
 - **Trust the picture alone:** more values would need no person, but wrong ones would look certain. On 6 scans, 3% were wrong.
-- **Read the scan again with our own text recognition:** in [a trial](../evals.md) it raised the share of correct fields from 59% to 69% on the new certificates. But it needs more memory than the free host has beside the app, and minutes for each page there. The visitor's browser could do it instead. A trial there reached 68%. But the page froze in Safari's engine, one page took up to 900 MB of memory, and phones are untested.
+- **Read the scan again with our own text recognition:** in [a trial](../evals.md) it raised the share of correct fields from 59% to 69% on the new certificates. But it needs more memory than the free host has beside the app, and minutes for each page there. The visitor's browser could do it instead, and a trial there reached 68%. But a fair test with ten other scans gave only 55%, compared with 50% today. We had asked for 10 points more, so we do not build it. The page also froze in Safari's engine, and one page took up to 900 MB of memory.
 - **A paid model:** may read better. We would first ask for a budget.
 
 ## Consequences
 
-- Groq now receives pictures. **Covering can miss something:** a crooked scan can have its labels elsewhere, and a scan of another layout has the agent's name and the signature in other places. The privacy page says so, and the app still asks people not to upload real certificates.
+- Groq now receives pictures. **Covering can miss something:** a crooked scan can have its labels elsewhere, and a scan of another layout has the agent's name and the signature in other places. On a turned scan, some scanning software writes nonsense as normal text. The app then does not notice that the page is turned, and covers the wrong places. The privacy page says so, and the app still asks people not to upload real certificates.
 - Groq's free limit is about one certificate a minute and an estimated 40 to 50 a day, for all users together. After that, scans are read from their text, with worse results.
 - The samples and CI use no pictures from the real model. CI uses invented replies, because the same page can give slightly different picture files on different computers.
 - Scans without hidden text are still refused. Nothing could confirm what the model reads there.

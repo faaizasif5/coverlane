@@ -93,7 +93,11 @@ A first test with 20 public real certificates failed our pass mark. **Done when*
 
 The two fixes were not enough, because most mistakes come from the damaged text behind scans. So the app also learned to read the picture, in two pull requests: first how a person checks a doubtful value, then the reading.
 
-On 10 new certificates, 59% of the fields were correct without a person, compared with 49% from the text alone ([results](evals.md)). One wrong value was shown as read. **This still fails our pass mark,** so a person confirms every certificate. The next step could be a better second witness than the scanned text. Our own text recognition reached 69% in a trial, but does not fit the free host. In the visitor's browser it reached 68%, but it worked only partly in Safari's engine, and phones are untested. Building it needs its own plan and new certificates.
+On 10 new certificates, 59% of the fields were correct without a person, compared with 49% from the text alone ([results](evals.md)). One wrong value was shown as read. **This still fails our pass mark,** so a person confirms every certificate. We looked for a better second witness than the scanned text. Our own text recognition reached 69% in a trial, but does not fit the free host. In the visitor's browser it reached 68%. But on ten other new scans it was right on only 55% of the fields, compared with 50% today. That misses the 10 points more that we had asked for, so we do not build it.
+
+That test also showed two gaps in the app. It did not understand dates written as MM-DD-YYYY, which `feat/form-layout` fixes. And on five of the ten certificates it would have sent something private, such as a phone number or a contact's name. `feat/cover-more` is for that.
+
+**Our own check now costs more correct values than the text behind the scans or the model does** ([count](evals.md)). So it now finds the boxes by the form's layout too (ADR 29). On ten other new certificates, 80% of the fields were correct without a person, compared with 67% before, and no wrong value was shown as read. So it stays. Only one of the ten was a scan, and it still misses the pass mark of 90%.
 
 | Status | Branch | Delivers |
 |---|---|---|
@@ -101,3 +105,5 @@ On 10 new certificates, 59% of the fields were correct without a person, compare
 | Done | `fix/incomplete-replies` | A reply that lacks some fields is still used, yes/no columns are read, and more fields of a scan go to a person (ADR 25) |
 | Done | `feat/please-check` | A value that nothing confirms is filled in, and a person must tick or correct it (ADR 26) |
 | Done | `feat/read-pictures` | The app reads the picture and compares it with the text (ADR 27), and one test with 10 new certificates. On in the live app since 2026-12-25 |
+| Done | `feat/form-layout` | The check finds the boxes of the form by its usual layout if their labels are unreadable (ADR 29), and dates can have dashes |
+| Done | `feat/cover-more` | More private details are covered before a picture is sent, and one test of both with ten new certificates |

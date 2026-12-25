@@ -97,7 +97,7 @@ class Boxes(_Copied):
 
 
 def _with_century(day: str | None) -> str | None:
-    return re.sub(r"^(\d{1,2}/\d{1,2}/)(\d\d)$", r"\g<1>20\2", (day or "").strip()) or None
+    return re.sub(r"^(\d{1,2}([/-])\d{1,2}\2)(\d\d)$", r"\g<1>20\3", (day or "").strip()) or None
 
 
 def _digits(text: str | None) -> str:

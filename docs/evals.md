@@ -2,9 +2,91 @@
 
 Two kinds of certificates, never mixed: real ones, tested by hand, and our own synthetic ones, which `pnpm eval` runs. **The app does not read real certificates well enough to skip the person.**
 
+## 2026-12-25, final test: finding the boxes by the form's layout
+
+**It passes our rule, so it stays** ([ADR 29](adr/0029-form-layout.md)). We finished the code first. Then we looked for ten public certificates that the app had never read, from seven public bodies, and wrote down the answers. The model read each picture once, and both columns use that same reading. Only our check differs.
+
+| Result (240 fields) | Check before | Check with the layout |
+|---|---|---|
+| Correct value, or correctly not stated | 161 (67%) | 193 (80%) |
+| "Please check", and right | 51 | 19 |
+| "Please check", but wrong | 11 | 11 |
+| Left empty for a person | 17 | 17 |
+| Reported missing, but stated | 0 | 0 |
+| Wrong value shown as read | 0 | 0 |
+
+| Rule, set before we looked for certificates | Result |
+|---|---|
+| No value wrongly shown as read or as missing that the check before would not show | Passed, none in either |
+| At least 3 percentage points more correct without a person | Passed, 13.3 points |
+
+- **Do not compare the 80% with the older tests.** These certificates were easier: only one of the ten is a scan. The check before got 67% here, and 50% to 59% in the two tests below. Only the difference between the two columns says something about the layout.
+- **No certificate decides the result.** Eight got better by 1 to 9 fields, two stayed the same and none lost a field. Without the two that gained the most, it would still be 18 more of 192.
+- **The gain is mostly insurers:** 22 of the 32 fields. Six are dates, all on the scan, which went from 6 to 15 of its 24 fields. Three are limits, and one is a yes/no column.
+- **A person has less to check.** The certificates state 160 values. The app fills in 157 of them correctly either way. Before, 106 needed no check, and now 138 do not.
+- **It still fails the pass mark** in [ADR 9](adr/0009-person-confirms-extraction.md), which asks for 90% correct. Two certificates caused 28 of the 47 fields that are left to a person. One of them has no layout that we could find.
+
+**What the covers missed.** We looked at all ten pictures before they were sent. The layout was used on eight of them, and the older covers on the other two.
+
+- **On three, a person's name was still visible:** two as a line of the certificate holder without "Attn", and one after "c/o". The app cannot tell such a name from a company's.
+- **On two, the cover over an "Attn" line was a little too low,** so the tips of a few letters could be seen.
+- **We covered these by hand,** so the readings do not show if a visible name changes anything. In the app, they would have been sent.
+- **The new covers did not make the reading worse.** Before this test, the model read ten certificates that we know again. It had 232 of 240 values right, compared with 227 with the older covers. Some of the hand covers from earlier tests were still on them.
+
+**Limits of this test:** ten certificates are few, and there are two pairs from the same company in different years. After the readings had started, but before we saw a result, we made one more change: a page whose text is upside down or sideways is not sent. It does not change any of these ten pictures. These certificates are no longer new, so the next change needs others.
+
+## 2026-12-25, fair test: text recognition in the visitor's browser
+
+**It misses our rule, so we do not build it.** The trial below had used certificates that we knew. This test used ten public ones that the app had never read, all of them scans, from six public bodies. We wrote down the answers first. The model read each picture once, and both columns use that same reading. Only the text that must confirm it differs.
+
+| Result (240 fields) | Text behind the scan, as in the app | Recognized in Chrome |
+|---|---|---|
+| Correct value, or correctly not stated | 119 (50%) | 132 (55%) |
+| "Please check", and right | 92 | 65 |
+| "Please check", but wrong | 13 | 13 |
+| Left empty for a person | 16 | 30 |
+| Reported missing, but stated | 0 | 0 |
+| Wrong value shown as read | 0 | 0 |
+
+| Rule, set before we looked for certificates | Result |
+|---|---|
+| No more wrong values shown as read than today | Passed, none in either |
+| At least 10 percentage points more correct without a person | **Failed,** 5.4 points |
+
+- **We had first thought of 5 points,** which it would just have reached. We chose 10 before the test, because the gain on scans was 15 to 17 points in the trial. We changed nothing after seeing the result. Accepting a value if either text confirms it gives 139 (58%), which also misses the rule.
+- **It helps on most certificates and hurts on one.** Six got better by 3 to 6 fields, two stayed the same and one lost 1 field. One lost 13. Without that one, the gain would be 12 points. Such a certificate can come again, so this does not save the idea.
+- **Why that one got worse:** its remarks have the date of an event. The old text garbles it, but the browser reads it correctly. The app then leaves 14 fields open that the certificate does not state, because the date could belong to another policy. That caution is on purpose ([ADR 27](adr/0027-reading-pictures.md)). So today's correct answers there are partly luck.
+- **Both fill in the same values.** The certificates state 175, and 164 are filled in correctly either way. Today 72 of these need no check. With the browser it would be 99.
+- **It was slower this time:** 17 to 25 seconds a page on a laptop that ran on battery. After ten pages in a row, the browser tab had used up to 1.6 GB.
+
+**What we found in the app itself:**
+
+- **Dates written as MM-DD-YYYY are not understood.** The model copied four of them correctly, but the app left them empty.
+- **On five of the ten, the app would have sent something private.** On one it was a phone number, because the text behind the scan splits it in the middle of a group of digits. The others were names of business contacts, their user names, a fax line and a square code, which the app does not look for. We saw this before sending anything and covered all of it by hand.
+
+**Limits of this test:** ten certificates are few. Two came from a public body that is also in the older set. We covered details by hand on five, as described above. These ten are no longer new either.
+
+## 2026-12-25, what holds the result back
+
+We counted the reason for every field that was not right, in the saved picture readings of all 40 real certificates (960 fields).
+
+| Reason | Fields |
+|---|---|
+| Correct without a person | 585 (61%) |
+| **Our check:** the model is right and the text has the value, but our check did not accept it | 155 (16%) |
+| **The text behind the scan:** the model is right, but the text does not have the value | 89 (9%) |
+| **The model:** the value is wrong | 50 (5%) |
+| Our check: a correct yes or no that it could not confirm | 38 (4%) |
+| Left empty: 28 that the certificate does not state, and 15 that it does | 43 (4%) |
+
+- **Our own check costs the most, not the model.** In 116 of the 155 cases it does not find the value in the place where the form has it, mostly an amount, a date or a name. In 37 it finds the value but doubts it, because another date or amount on the page is left over.
+- **155 is the most that we could gain there, not a promise.** The count only asks if a line of the text has the value anywhere. The same amount can also stand for something else.
+- **The check must get better at finding the right place, not less strict.** A person can correct an open field, but would not look at a wrong value that is shown as read.
+- **We counted this after the tests.** A change made because of it needs new certificates.
+
 ## 2026-12-25, final test: 10 new real certificates
 
-**This is our fairest result.** The app had never read these ten public certificates, and we wrote down the answers first. Each was read once by the finished code, with `qwen/qwen3.8-27b` on Groq ([ADR 27](adr/0027-reading-pictures.md)). Afterwards we read them once from their text only, as the app does without a picture model.
+**This is our fairest result for scans and other files together.** The app had never read these ten public certificates, and we wrote down the answers first. Each was read once by the finished code, with `qwen/qwen3.8-27b` on Groq ([ADR 27](adr/0027-reading-pictures.md)). Afterwards we read them once from their text only, as the app does without a picture model.
 
 | Result | Text only (240 fields) | With the picture (240 fields) | Picture, 6 scans (144) | Picture, 4 others (96) |
 |---|---|---|---|---|
@@ -28,7 +110,7 @@ These ten are no longer new. We used them once more in each of the two trials be
 
 ## 2026-12-25, trial: text recognition in the visitor's browser
 
-**This is not in the app.** It is the trial below, repeated inside a browser, where it costs nothing. We used [PaddleOCR.js](https://github.com/PaddlePaddle/PaddleOCR/tree/main/paddleocr-js) 0.4.2 with its smallest model, PP-OCRv6 tiny, and drew the page at 150 dpi. We chose both on the older certificates.
+**This is not in the app,** and the fair test above decided against it. It is the trial below, repeated inside a browser, where it costs nothing. We used [PaddleOCR.js](https://github.com/PaddlePaddle/PaddleOCR/tree/main/paddleocr-js) 0.4.2 with its smallest model, PP-OCRv6 tiny, and drew the page at 150 dpi. We chose both on the older certificates.
 
 | Correct without a person | Text behind the scan | Recognized in Chrome |
 |---|---|---|

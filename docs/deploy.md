@@ -9,7 +9,9 @@ How Coverlane runs on free hosts, and how to set it up, change it and repair it.
 | Database, sign-in, files | Supabase, US East | `supabase/migrations/` |
 | Bot check | Cloudflare Turnstile | none |
 
-Only a merge to `main` deploys, and it deploys both apps. CI's `migrate` job applies new migrations to the database at the same time. Render waits until that job and every other check on the commit have passed, but Vercel does not. **So each migration must work with the version that is still running.**
+Only a merge to `main` deploys, and it deploys both apps. CI's `migrate` job applies new migrations to the database at the same time. Both hosts wait until that job and every other check on the commit have passed. Then the web app is usually first, because Render starts to build the API only at that point.
+
+**So each migration must work with the version that is still running, and a new web app must work with the old API for some minutes.**
 
 ## Secrets
 
@@ -62,7 +64,7 @@ The worker's address starts with `coverlane_worker.PROJECT`. The app refuses to 
 7. **Render.** Create a Blueprint from this repository. Render reads `render.yaml` and asks for the secrets.
    - Render wants a payment card, even for the free plan. Set the spend limit for build minutes to $0. Traffic above 5 GB a month costs money, and we found no limit for it, so look at the service's bandwidth now and then.
    - The current service was made by hand with "New Web Service", from the values in `render.yaml`. **A change to that file does not reach it.** Make the same change in Render's settings. The form there preselects a paid plan, so choose Free. Set Auto-Deploy to "After CI Checks Pass", or a new API can start before its migrations.
-8. **Vercel.** Import the repository with `frontend` as its root directory, and allow files outside it. Set `API_URL`, `SITE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `CRON_SECRET`, `TURNSTILE_SITE_KEY`, `DEMO_ENABLED=true`, `BREAK_IT_ENABLED=true` and `GOOGLE_SIGN_IN_ENABLED=true`. **Choose only the Production environment for each.** If previews are ever turned on, an unreviewed branch must not reach the live data. A changed setting works only after a new deployment.
+8. **Vercel.** Import the repository with `frontend` as its root directory, and allow files outside it. Set `API_URL`, `SITE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `CRON_SECRET`, `TURNSTILE_SITE_KEY`, `DEMO_ENABLED=true`, `BREAK_IT_ENABLED=true` and `GOOGLE_SIGN_IN_ENABLED=true`. **Choose only the Production environment for each.** If previews are ever turned on, an unreviewed branch must not reach the live data. A changed setting works only after a new deployment. Once CI has run on `main`, add all its jobs under Settings, Build and Deployment, Deployment Checks: choose GitHub, and turn on "Show All Checks". Without them, a new web app can go live before its database is ready, or although a check failed.
 9. **Sign-in.** In Supabase, set the site URL, and allow only `SITE_URL/auth/callback` to send people back. Turn off email. For Google, make a project in Google Cloud:
    - On its branding page, enter the address of the site and of its privacy page, and add the site's domain.
    - Publish the app on the audience page. Otherwise only listed test users can sign in.
@@ -75,7 +77,8 @@ Never run `supabase config push`. `supabase/config.jsonc` has the settings for t
 ## Changing it
 
 - **Reading pictures (ADR 27)** has been on since 2026-12-25, after both hosts ran v0.6.0. To turn it on for a new service, set `GROQ_VISION_MODEL=qwen/qwen3.8-27b` in Render. The worker's log then says `reads_pictures: true` when it starts. Upload a made-up scan and check that the log has no `picture_not_used`, which would mean that the text was read instead. To turn it off, remove the setting.
-- **New migration:** nothing to do by hand. The `migrate` job applies it when you merge the release. Its first line in the log is the server, and then each migration that it applies.
+- **New migration:** nothing to do by hand. The `migrate` job applies it when you merge the release. Its log names the server and each migration that it applies, or says that the database is up to date.
+- **Add or rename a CI job:** Vercel, GitHub's branch protection and the release steps in `.claude/skills/release/SKILL.md` know a job only by its name. Vercel offers a new name only after the job has run on `main`. So remove an old name there before the release, and add the new one after it. Vercel does not wait for that job in between.
 - **Make this repository private:** GitHub's free plan then ignores the environment, and the job fails. Store the same two secrets as repository secrets, and remove the line `environment: production` from `.github/workflows/ci.yml`. Any branch can use them then, so let nobody push whom you would not give the database.
 - **Undo a deployment:** never go back past ADR 26 once the app reads pictures, because older versions cannot show the values it saves. Vercel has "Instant Rollback", and Render has "Rollback" on an earlier deployment. Neither undoes a migration. Write a new one instead. **After a rollback, neither host publishes new releases by itself.** Once the fix is merged, set Auto-Deploy to "After CI Checks Pass" again in Render's settings, and promote the fixed deployment in Vercel.
 - **Replace a secret:** create the new one, enter it on the host, wait for the deployment, and then delete the old one. A new role password stops the running app until the host has the new address. After a new password for `postgres`, change `MIGRATION_DATABASE_PASSWORD` in GitHub.
@@ -87,7 +90,7 @@ Never run `supabase config push`. `supabase/config.jsonc` has the settings for t
 | "Waking up" for more than three minutes | Open `/alive` on the Render address. If it answers but `/health` does not, the problem is the database. |
 | `/health` says "unavailable" | Supabase may have paused the project. Restore it in its dashboard. The data stays. If it is running, the database address or the certificate in the image is wrong. |
 | Render restarts again and again | Its log says `program_ended` and which program it was. A refused setting is named above that line. |
-| The `migrate` check failed | Render keeps the old version, but Vercel may already have published the new web app. A migration that failed left nothing behind, and earlier ones stay. Its log says which of the cases below it is. **After the repair, check that Render deployed the commit. If not, start it with "Manual Deploy".** |
+| The `migrate` check failed | Both hosts keep the old version. A migration that failed left nothing behind, and earlier ones stay. Its log says which of the cases below it is. **After the repair, wait until all checks have passed, and see if both hosts published the commit. If not, use "Manual Deploy" in Render, and "Force Promote" in Vercel, which skips the checks.** |
 | Its log says "missing" or "No line was safe to show" | Check the two secrets from step 3. |
 | "failed to connect" | If it is the connection and not the password, run the failed job again. |
 | Only a code, such as "SQLSTATE 23505" | The log is public, so it hides the database's message. Run the preview and then `db push` from step 2 on your computer to see it. Fix it in a new release. |
