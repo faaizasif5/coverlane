@@ -16,7 +16,7 @@ from coverlane.application.pdf import UnsupportedPdfError
 from coverlane.application.policies import policies_named
 from coverlane.application.standard_form import split_pages
 from coverlane.application.witness import compare
-from coverlane.domain.certificate import ExtractedField, FieldName
+from coverlane.domain.certificate import Reading
 from coverlane.domain.document import Document
 
 _logger = structlog.get_logger(__name__)
@@ -47,7 +47,7 @@ class PictureReader:
     draw_page: Callable[[bytes, int], tuple[bytes, ...]]
     llm: Llm
 
-    def read(self, data: bytes, document: Document) -> dict[FieldName, ExtractedField] | None:
+    def read(self, data: bytes, document: Document) -> Reading | None:
         """Return every field, or None if only the text can be used."""
         page = _page_to_read(document)
         if page is None:

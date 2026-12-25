@@ -11,7 +11,7 @@ from dataclasses import replace
 from datetime import date, timedelta
 from functools import partial
 from pathlib import Path
-from typing import LiteralString
+from typing import LiteralString, cast
 from uuid import UUID
 
 import psycopg
@@ -51,6 +51,8 @@ from coverlane.domain.certificate import (
     FieldName,
     FieldStatus,
     FieldValue,
+    Reading,
+    Remarks,
     value_from_text,
 )
 from coverlane.domain.document import Box
@@ -61,7 +63,7 @@ from coverlane.logging import configure_logging
 from coverlane.worker import handler
 from coverlane.worker.runner import Worker
 from coverlane.workflow import graph
-from tests.scans import PAGE, boxes, changed, scan
+from tests.scans import boxes, changed, scan
 from tests.storage_server import SECRET_KEY, storage_server
 
 Values = Mapping[FieldName, FieldValue | None]
@@ -108,10 +110,18 @@ def confirm(
     run_id: UUID,
     values: Values,
     compared: Set[FieldName] = frozenset(),
+    *,
+    remarks_change_nothing: bool = False,
 ) -> None:
     with organization_transaction(pool, tenant.organization_id) as connection:
         confirm_fields(
-            connection, tenant.organization_id, run_id, values, compared=compared, actor="Sam"
+            connection,
+            tenant.organization_id,
+            run_id,
+            values,
+            compared=compared,
+            remarks_change_nothing=remarks_change_nothing,
+            actor="Sam",
         )
 
 
@@ -306,11 +316,9 @@ def test_a_crash_calls_the_llm_again_only_if_its_fields_were_not_saved(
     llm = RecordedLlm()
     worker = Worker(worker_pool, partial(handler.run_check, replace(recorded.reader, llm=llm), llm))
 
-    def crash(
-        connection: psycopg.Connection, job: ClaimedJob, fields: Mapping[FieldName, ExtractedField]
-    ) -> None:
+    def crash(connection: psycopg.Connection, job: ClaimedJob, reading: Reading) -> None:
         if saves_first:
-            save_fields(connection, job, fields)
+            save_fields(connection, job, reading)
             connection.commit()
         raise CrashError
 
@@ -332,13 +340,14 @@ def test_a_stale_worker_cannot_save_fields_and_a_late_one_changes_none(
     with worker_pool.connection() as connection:
         job = claim_job(connection, "worker", timedelta(minutes=1))
     assert job is not None
-    missing = dict.fromkeys(FieldName, ExtractedField(FieldStatus.MISSING))
-    unclear = dict.fromkeys(FieldName, ExtractedField(FieldStatus.UNCLEAR))
-    for fields in (missing, unclear):
+    missing = Reading(dict.fromkeys(FieldName, ExtractedField(FieldStatus.MISSING)))
+    unclear = Reading(dict.fromkeys(FieldName, ExtractedField(FieldStatus.UNCLEAR)), REMARKS)
+    for reading in (missing, unclear):
         with organization_transaction(worker_pool, job.organization_id) as connection:
-            save_fields(connection, job, fields)
+            save_fields(connection, job, reading)
     statuses = "SELECT DISTINCT status FROM app.extracted_fields WHERE check_run_id = %s"
     assert read(admin, statuses, run_id) == ["missing"]
+    assert saved_remarks(admin, run_id) is None
 
     admin.execute("UPDATE app.jobs SET lease_token = gen_random_uuid() WHERE id = %s", [job.id])
     with (
@@ -349,16 +358,33 @@ def test_a_stale_worker_cannot_save_fields_and_a_late_one_changes_none(
 
 
 UNSURE = ExtractedField(FieldStatus.UNCONFIRMED, date(2027, 6, 30))
+REMARKS = Remarks(
+    (
+        Evidence(1, Box(40, 540.5, 192, 548), "Event on 10/03/2026"),
+        Evidence(2, Box(1, 2, 3, 4), "“Ends” 10/11/2026"),
+    ),
+    frozenset({EXPIRY}),
+)
 
 
-def save(pool: ConnectionPool, admin: psycopg.Connection, run_id: UUID, stated: Fields) -> None:
+def saved_remarks(admin: psycopg.Connection, run_id: UUID) -> object:
+    return read(admin, "SELECT remarks FROM app.check_runs WHERE id = %s", run_id)[0]
+
+
+def save(
+    pool: ConnectionPool,
+    admin: psycopg.Connection,
+    run_id: UUID,
+    stated: Fields,
+    remarks: Remarks | None = None,
+) -> None:
     """Save a certificate that states only these fields, and wait for a person."""
     with pool.connection() as connection:
         job = claim_job(connection, "worker", timedelta(minutes=1))
     assert job is not None
     fields = dict.fromkeys(FieldName, ExtractedField(FieldStatus.MISSING)) | stated
     with organization_transaction(pool, job.organization_id) as connection:
-        save_fields(connection, job, fields)
+        save_fields(connection, job, Reading(fields, remarks))
         complete_job(connection, job)
     admin.execute(
         "UPDATE app.check_runs SET status = 'awaiting_confirmation' WHERE id = %s", [run_id]
@@ -426,6 +452,76 @@ def test_an_unconfirmed_value_is_not_accepted_until_a_person_compared_it(
     confirm(api_pool, tenant, run_id, values, {EXPIRY})
     assert confirmations(admin, run_id) == ["Sam"]
     assert events(admin, run_id)[-1] == "fields_confirmed"
+
+
+def test_one_answer_about_the_remarks_settles_what_waits_only_for_them(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    api_pool: ConnectionPool,
+    tenant: Tenant,
+    run_id: UUID,
+) -> None:
+    save(worker_pool, admin, run_id, {EXPIRY: UNSURE}, REMARKS)
+    values = extracted(admin, run_id)
+
+    with pytest.raises(InvalidFieldsError):
+        confirm(api_pool, tenant, run_id, values)
+    assert run_status(admin, run_id) == "awaiting_confirmation"
+
+    confirm(api_pool, tenant, run_id, values, remarks_change_nothing=True)
+    assert confirmations(admin, run_id) == ["Sam"]
+    # So it can be seen later that a person decided it.
+    assert events(admin, run_id)[-2:] == ["remarks_set_aside", "fields_confirmed"]
+
+
+def test_remarks_that_can_change_something_leave_each_value_to_the_person(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    api_pool: ConnectionPool,
+    tenant: Tenant,
+    run_id: UUID,
+) -> None:
+    save(worker_pool, admin, run_id, {EXPIRY: UNSURE}, REMARKS)
+
+    confirm(api_pool, tenant, run_id, extracted(admin, run_id), {EXPIRY})
+
+    assert "remarks_set_aside" not in events(admin, run_id)
+
+
+def test_the_answer_about_the_remarks_does_not_cover_a_field_with_another_doubt(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    api_pool: ConnectionPool,
+    tenant: Tenant,
+    run_id: UUID,
+) -> None:
+    other = FieldName.AUTO_LIABILITY_EXPIRY_DATE
+    save(worker_pool, admin, run_id, {EXPIRY: UNSURE, other: UNSURE}, REMARKS)
+    values = extracted(admin, run_id)
+
+    with pytest.raises(InvalidFieldsError):
+        confirm(api_pool, tenant, run_id, values, remarks_change_nothing=True)
+    # Nothing is saved, not even the answer.
+    assert "remarks_set_aside" not in events(admin, run_id)
+
+    confirm(api_pool, tenant, run_id, values, {other}, remarks_change_nothing=True)
+    assert confirmations(admin, run_id) == ["Sam"]
+
+
+def test_nobody_can_set_remarks_aside_that_the_certificate_does_not_have(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    api_pool: ConnectionPool,
+    tenant: Tenant,
+    run_id: UUID,
+) -> None:
+    save(worker_pool, admin, run_id, {EXPIRY: UNSURE})
+    values = extracted(admin, run_id)
+
+    with pytest.raises(InvalidFieldsError):
+        confirm(api_pool, tenant, run_id, values, {EXPIRY}, remarks_change_nothing=True)
+
+    assert run_status(admin, run_id) == "awaiting_confirmation"
 
 
 def test_a_value_is_saved_without_spaces_around_it(
@@ -595,11 +691,17 @@ class CopiedBoxes:
 
 
 def read_scan(
-    pool: ConnectionPool, folder: Path, admin: psycopg.Connection, tenant: Tenant, llm: CopiedBoxes
+    pool: ConnectionPool,
+    folder: Path,
+    admin: psycopg.Connection,
+    tenant: Tenant,
+    llm: CopiedBoxes,
+    remark: str = "Work at the example site.",
 ) -> dict[FieldName, str]:
     """Let the worker read a scan whose hidden text has one wrong letter, and return the states."""
     file = folder / "scan.pdf"
-    file.write_bytes(scan(PAGE, changed(304, {250: "GL-SYN-1O01"})))
+    page = changed(540, {40: remark})
+    file.write_bytes(scan(page, changed(304, {250: "GL-SYN-1O01"}, page)))
     use_certificate(admin, tenant, file)
     run_id = add_run(admin, tenant, as_of=IN_FORCE, confirmed=False)
     add_job(admin, tenant, run_id)
@@ -637,6 +739,26 @@ def test_a_scan_is_read_from_its_picture(
     assert states[EXPIRY] == states[FieldName.AUTO_LIABILITY_POLICY_NUMBER] == "found"
 
 
+def test_the_remarks_of_a_scan_are_saved_with_their_place(
+    worker_pool: ConnectionPool, tmp_path: Path, admin: psycopg.Connection, tenant: Tenant
+) -> None:
+    remark = "General liability: event on 10/03/2026."
+
+    states = read_scan(worker_pool, tmp_path, admin, tenant, CopiedBoxes(), remark)
+
+    [saved] = read(
+        admin,
+        "SELECT remarks FROM app.check_runs WHERE certificate_id = %s AND remarks IS NOT NULL",
+        tenant.certificate_id,
+    )
+    assert isinstance(saved, dict)
+    starts = FieldName.GENERAL_LIABILITY_EFFECTIVE_DATE
+    assert (states[EXPIRY], states[starts]) == ("unconfirmed", "unconfirmed")
+    assert set(cast("dict[str, list[str]]", saved)["fields"]) == {EXPIRY, starts}
+    [place] = cast("dict[str, list[dict[str, object]]]", saved)["places"]
+    assert (place["page"], place["quote"]) == (1, remark)
+
+
 def test_a_scan_is_read_from_its_text_if_the_picture_model_is_used_up(
     worker_pool: ConnectionPool, tmp_path: Path, admin: psycopg.Connection, tenant: Tenant
 ) -> None:
@@ -659,11 +781,11 @@ def test_a_sample_never_uses_the_picture_model() -> None:
         pictures=PictureReader(draw_page_safely, llm),
     )
 
-    fields = reader.read(
+    reading = reader.read(
         CertificateFile(None, sample, hashlib.sha256(sample_pdf(sample)).hexdigest())
     )
 
-    assert fields[EXPIRY].status is FieldStatus.FOUND
+    assert reading.fields[EXPIRY].status is FieldStatus.FOUND
     assert llm.requests == 0
 
 

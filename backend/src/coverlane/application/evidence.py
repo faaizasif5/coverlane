@@ -164,6 +164,10 @@ def accept(match: Match) -> ExtractedField:
     return ExtractedField(FieldStatus.FOUND, match.value, evidence)
 
 
+def whole_line(line: Line) -> Evidence:
+    return Evidence(line.page, _around(list(line.words)), line.text)
+
+
 def _confirm_mark(claim: Claim, marks: Sequence[Mark]) -> Match | None:
     """Confirm an answer that is only an X, a Y or an N in a column of the standard form."""
     for mark in marks:

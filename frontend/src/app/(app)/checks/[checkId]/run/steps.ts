@@ -43,6 +43,8 @@ function describe(action: string, run: Run): string | null {
       return run.sample ? "Sample check started" : "Certificate uploaded";
     case "fields_extracted":
       return "Certificate read";
+    case "remarks_set_aside":
+      return "Remarks set aside";
     case "fields_confirmed":
       return "Fields confirmed";
     case "fields_corrected":
