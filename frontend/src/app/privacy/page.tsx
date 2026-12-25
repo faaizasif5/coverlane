@@ -49,8 +49,9 @@ export default function PrivacyPage() {
             that, the app covers the agent’s contact box, the signature, phone
             numbers and email addresses where it finds them. On the usual form,
             it covers everything else that it does not read, too. It can miss
-            some, such as a name in the remarks, and more on a bad scan or an
-            unusual form. The demo’s samples are not sent to Groq.
+            some, such as a person’s name in the remarks or in an address, and
+            more on a bad scan or an unusual form. The demo’s samples are not
+            sent to Groq.
           </li>
           <li>Supabase stores accounts, data and files.</li>
           <li>

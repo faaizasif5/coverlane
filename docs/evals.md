@@ -33,7 +33,7 @@ Two kinds of certificates, never mixed: real ones, tested by hand, and our own s
 - **We covered these by hand,** so the readings do not show if a visible name changes anything. In the app, they would have been sent.
 - **The new covers did not make the reading worse.** Before this test, the model read ten certificates that we know again. It had 232 of 240 values right, compared with 227 with the older covers. Some of the hand covers from earlier tests were still on them.
 
-**Limits of this test:** ten certificates are few, and there are two pairs from the same company in different years. After the readings had started, but before we saw a result, we made one more change: a page that was scanned upside down is not sent. It does not change any of these ten pictures. These certificates are no longer new, so the next change needs others.
+**Limits of this test:** ten certificates are few, and there are two pairs from the same company in different years. After the readings had started, but before we saw a result, we made one more change: a page whose text is upside down or sideways is not sent. It does not change any of these ten pictures. These certificates are no longer new, so the next change needs others.
 
 ## 2026-12-25, fair test: text recognition in the visitor's browser
 
