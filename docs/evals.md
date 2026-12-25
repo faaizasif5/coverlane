@@ -24,7 +24,33 @@ Two kinds of certificates, never mixed: real ones, tested by hand, and our own s
 
 **Limits of this test:** ten certificates are few, and nine of them were made for a public body that is also in the older set. On two, we also covered a person's name by hand, which the app would have sent. For the reading from text only, we removed the contact box and signature, which the app does not do. We changed the comparison once after the run, before we looked at any result.
 
-These ten are no longer new. We used them once more, to measure the trial below, but chose nothing by them. The next change needs others.
+These ten are no longer new. We used them once more in each of the two trials below and chose no setting by them. But the fix above came from one of them. The next change needs others.
+
+## 2026-12-25, trial: text recognition in the visitor's browser
+
+**This is not in the app.** It is the trial below, repeated inside a browser, where it costs nothing. We used [PaddleOCR.js](https://github.com/PaddlePaddle/PaddleOCR/tree/main/paddleocr-js) 0.4.2 with its smallest model, PP-OCRv6 tiny, and drew the page at 150 dpi. We chose both on the older certificates.
+
+| Correct without a person | Text behind the scan | Recognized in Chrome |
+|---|---|---|
+| 20 older certificates (480 fields) | 325 (68%) | 392 (82%) |
+| Of these, 16 scans (384) | 239 (62%) | 306 (80%) |
+| 10 newer certificates (240 fields) | 141 (59%) | 163 (68%) |
+| Of these, 6 scans (144) | 60 (42%) | 82 (57%) |
+
+We set this rule before the trial:
+
+| Rule | Result |
+|---|---|
+| No wrong value shown as read | Passed, on all 30. This is weaker than it looks: two earlier mistakes on these same certificates had already been fixed. |
+| At least 76% correct on the older scans | Passed, 80% |
+| At most 30 seconds a page without the graphics chip, and 90 on a computer slowed down four times | Passed, 7 to 12 seconds and 64 seconds |
+| At most 40 MB on the first visit, and nothing later | Passed if the server compresses the files: about 20 MB. Without that, it would be 59 MB and fail. A second visit loaded nothing. |
+| Works in Chrome, Edge and Safari's engine | **Only partly.** Edge read the same as Chrome. Safari's engine needed 16 to 17 seconds and worked only without a background worker, so the page would freeze meanwhile. |
+
+- **Real Safari and phones are untested.** We used a test build of Safari's engine for Windows. It lacks a feature that the tool needs in a background worker.
+- **It needs a lot of memory:** the browser tab used up to 900 MB for one page. That may be too much for a phone.
+- **The larger model is not an option.** It needed 67 seconds for a page, and the tab crashed in one of our runs.
+- **The trial itself sent nothing anywhere.** It reused the picture readings that Groq gave in the earlier tests. In the app, Groq would still receive the picture.
 
 ## 2026-12-25, trial: our own text recognition as the second witness
 
@@ -32,13 +58,13 @@ These ten are no longer new. We used them once more, to measure the trial below,
 
 | Correct without a person | Text behind the scan | Our own recognition |
 |---|---|---|
-| 20 older certificates (480 fields) | 325 (68%) | 396 (82%) |
+| 20 older certificates (480 fields) | 325 (68%) | 396 (83%) |
 | Of these, 16 scans (384) | 239 (62%) | 310 (81%) |
 | 10 newer certificates (240 fields) | 141 (59%) | 165 (69%) |
 | Of these, 6 scans (144) | 60 (42%) | 84 (58%) |
 
 - **It helps, and showed no wrong value as read** in the end. It first confirmed one on the older certificates, because the model had copied the limit of only one of two umbrella policies. That was a gap in our comparison, and it is fixed.
-- **It does not fit the free host.** With the lightest settings we tried, one page needed 70 seconds of a full processor and 484 MB, or 101 seconds and 365 MB. The host has a tenth of a processor and 512 MB for everything. We did not measure how well these lighter settings read.
+- **It does not fit the free host.** With lighter settings, one page needed 22 seconds of a full processor and 485 MB, or 27 seconds and 364 MB. The host has a tenth of a processor and 512 MB for everything. We did not measure how well these lighter settings read. (Corrected: this page first said 70 to 101 seconds, because we had measured four runs at once.)
 
 ## 2026-12-25, trial: reading the picture of real certificates, `qwen/qwen3.8-27b` on Groq
 
