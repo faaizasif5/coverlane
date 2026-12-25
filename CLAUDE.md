@@ -70,6 +70,7 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - **A storage path is made by our server or read from a row of the current organization,** never taken from the caller. The storage key can read every file (ADR 15).
 - **A picture leaves the app only through `draw_page_safely`,** which covers private areas (ADR 27). A new layout or label needs a look at real pictures, not only tests.
 - **A copied value is `found` only if the text has it in its own place** (ADR 27). Never loosen this to raise the share of values that need no person.
+- **The places in `form_layout.py` belong to one edition of the form** (ADR 29). Never widen them for another one. A page that does not fit is compared by its labels.
 - **Neither host may go back to before v0.6.0** (ADR 26). The live app reads pictures, and older versions cannot show the values that this saves.
 - **Storage answers a missing file with status 400.** Read the `code` in its reply, never only the status.
 - **Decisions are read from `approvals`, not passed to LangGraph** with `Command(resume=...)` (ADR 3).

@@ -14,6 +14,7 @@ import pypdfium2
 from reportlab.pdfgen.canvas import Canvas
 
 from coverlane.application.boxes import Boxes
+from coverlane.domain.document import Box, Line, Word
 
 _WIDTH, _HEIGHT = 612, 792
 _VISIBLE, _INVISIBLE = 0, 3
@@ -51,9 +52,94 @@ PAGE: Page = {
     660: {40: "Sample General Contractors Inc."},
 }
 
+# The same certificate, with the labels at the places that they have on the industry's form.
+FORM_PAGE: Page = {
+    100: {28: "IMPORTANT"},
+    131: {22: "PRODUCER"},
+    142: {22: "Harbor Example Agency"},
+    169: {369: "INSURER(S) AFFORDING COVERAGE", 557: "NAIC #"},
+    181: {309: "INSURER A :", 360: "Example Mutual Insurance Co."},
+    191: {21: "INSURED"},
+    193: {309: "INSURER B :", 360: "Placeholder Casualty"},
+    197: {60: "Northwind Example Roofing LLC"},
+    205: {309: "INSURER C :"},
+    217: {309: "INSURER D :"},
+    230: {309: "INSURER E :"},
+    242: {309: "INSURER F :"},
+    251: {22: "COVERAGES", 158: "CERTIFICATE NUMBER:", 425: "REVISION NUMBER:"},
+    296: {177: "ADDL", 197: "SUBR"},
+    301: {75: "TYPE OF INSURANCE", 247: "POLICY NUMBER", 499: "LIMITS"},
+    312: {53: "COMMERCIAL GENERAL LIABILITY", 428: "EACH OCCURRENCE", 530: "1,000,000"},
+    322: {
+        22: "A",
+        182: "Y",
+        214: "GL-SYN-1001",
+        337: "07/01/2026",
+        384: "06/30/2027",
+        428: "PREMISES (Ea occurrence)",
+        530: "300,000",
+    },
+    336: {428: "MED EXP (Any one person)", 530: "5,000"},
+    348: {428: "PERSONAL & ADV INJURY", 530: "1,000,000"},
+    360: {428: "GENERAL AGGREGATE", 530: "2,000,000"},
+    372: {428: "PRODUCTS - COMP/OP AGG", 530: "2,000,000"},
+    394: {39: "AUTOMOBILE LIABILITY", 428: "COMBINED SINGLE LIMIT", 530: "3,000,000"},
+    406: {
+        22: "B",
+        214: "AU-SYN-2002",
+        337: "09/15/2026",
+        384: "09/14/2027",
+        428: "BODILY INJURY (Per person)",
+    },
+    418: {428: "BODILY INJURY (Per accident)"},
+    455: {53: "UMBRELLA LIAB", 428: "EACH OCCURRENCE", 530: "5,000,000"},
+    467: {
+        22: "A",
+        53: "EXCESS LIAB",
+        214: "UM-SYN-4004",
+        337: "10/01/2026",
+        384: "10/02/2027",
+        428: "AGGREGATE",
+        530: "6,000,000",
+    },
+    490: {37: "WORKERS COMPENSATION"},
+    505: {
+        22: "B",
+        201: "Y",
+        214: "WC-SYN-3003",
+        337: "08/01/2026",
+        384: "07/31/2027",
+        428: "E.L. EACH ACCIDENT",
+        530: "500,000",
+    },
+    517: {428: "E.L. DISEASE - EA EMPLOYEE", 530: "500,000"},
+    529: {428: "E.L. DISEASE - POLICY LIMIT", 530: "500,000"},
+    575: {21: "DESCRIPTION OF OPERATIONS / LOCATIONS / VEHICLES"},
+    590: {21: "Work at the example site."},
+    659: {21: "CERTIFICATE HOLDER", 309: "CANCELLATION"},
+    680: {316: "SHOULD ANY OF THE ABOVE"},
+    690: {21: "Sample General Contractors Inc."},
+    719: {310: "AUTHORIZED REPRESENTATIVE"},
+}
 
-def changed(top: int, texts: dict[int, str]) -> Page:
-    return PAGE | {top: PAGE.get(top, {}) | texts}
+
+def changed(top: int, texts: dict[int, str], page: Page = PAGE) -> Page:
+    return page | {top: page.get(top, {}) | texts}
+
+
+def lines_of(page: Page, *, number: int = 1, first: int = 1, scale: float = 1) -> list[Line]:
+    """Return the page as recognized text, where every letter has the same width."""
+    lines: list[Line] = []
+    for index, (top, texts) in enumerate(sorted(page.items())):
+        words: list[Word] = []
+        for start, text in sorted(texts.items()):
+            left = float(start)
+            for word in text.split():
+                box = (left, top, left + 4 * len(word), top + 8)
+                words.append(Word(word, Box(*(scale * side for side in box))))
+                left += 4 * len(word) + 3
+        lines.append(Line(first + index, number, tuple(words)))
+    return lines
 
 
 GENERAL: dict[str, Any] = {
@@ -76,6 +162,23 @@ AUTO: dict[str, Any] = GENERAL | {
     "expiry": "09/14/2027",
     "each_occurrence": "$ 3,000,000",
     "aggregate": None,
+}
+UMBRELLA: dict[str, Any] = GENERAL | {
+    "kind": "umbrella",
+    "addl_insd": None,
+    "policy_number": "UM-SYN-4004",
+    "effective": "10/01/2026",
+    "expiry": "10/02/2027",
+    "each_occurrence": "5,000,000",
+    "aggregate": "6,000,000",
+}
+WORKERS: dict[str, Any] = AUTO | {
+    "kind": "workers",
+    "subr_wvd": "Y",
+    "policy_number": "WC-SYN-3003",
+    "effective": "08/01/2026",
+    "expiry": "07/31/2027",
+    "each_occurrence": None,
 }
 INSURERS = {"A": "Example Mutual Insurance Co.", "B": "Placeholder Casualty"}
 
