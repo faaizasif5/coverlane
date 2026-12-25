@@ -95,9 +95,9 @@ The two fixes were not enough, because most mistakes come from the damaged text 
 
 On 10 new certificates, 59% of the fields were correct without a person, compared with 49% from the text alone ([results](evals.md)). One wrong value was shown as read. **This still fails our pass mark,** so a person confirms every certificate. We looked for a better second witness than the scanned text. Our own text recognition reached 69% in a trial, but does not fit the free host. In the visitor's browser it reached 68%. But on ten other new scans it was right on only 55% of the fields, compared with 50% today. That misses the 10 points more that we had asked for, so we do not build it.
 
-That test also showed two gaps in the app that are still open. It does not understand dates written as MM-DD-YYYY, and on five of the ten certificates it would have sent something private, such as a phone number or a contact's name.
+That test also showed two gaps in the app. It did not understand dates written as MM-DD-YYYY, which `feat/form-layout` fixes. And on five of the ten certificates it would have sent something private, such as a phone number or a contact's name. `feat/cover-more` is for that.
 
-**Our own check now costs more correct values than the text behind the scans or the model does** ([count](evals.md)). Making it find more values in the right place, without accepting more wrong ones, would need its own plan and new certificates.
+**Our own check now costs more correct values than the text behind the scans or the model does** ([count](evals.md)). So it now finds the boxes by the form's layout too (ADR 29). One test with ten new certificates decides whether that stays.
 
 | Status | Branch | Delivers |
 |---|---|---|
