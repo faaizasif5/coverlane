@@ -116,4 +116,4 @@ They failed. The known scans rose to 67%, but on ten new ones 57% were correct, 
 
 | Status | Branch | Delivers |
 |---|---|---|
-| Done | `feat/scan-details` | A "yes" that the text does not support stays empty, a policy number must fill its box, and one test with ten new scans |
+| Done | `feat/scan-details` | A "yes" from the remarks that the text does not support stays empty, a policy number must fill its box, and one test with ten new scans |

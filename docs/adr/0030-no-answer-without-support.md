@@ -1,4 +1,4 @@
-# 30. Fill in no "yes" and confirm no policy number that the text does not fully support
+# 30. Fill in no "yes" from the remarks and confirm no policy number without full support in the text
 
 Status: accepted, 2026-12-25
 
@@ -7,17 +7,19 @@ Status: accepted, 2026-12-25
 On the 33 real scans that we knew, 61% of the fields were correct without a person. Normal PDFs reached 88%. We looked at every field that a scan left to a person, and found causes in our own check (ADR 27). We also saw two places where it was not strict enough:
 
 - **The model answers "yes" for remarks that say nothing.** On 50 certificates, it did so 18 times for an additional insured or a waiver that the certificate does not state, 13 of them only because of the remarks. A person who ticks that without looking accepts a protection that is not there.
-- **A part of a policy number was accepted.** "GL-SYN-1001" was `found` although the box says "L GL-SYN-1001".
+- **A part of a policy number was accepted.** Such as "GL-SYN-1001" being `found` although the box says "L GL-SYN-1001".
 
-We wrote fixes for the causes too, and set a rule before we looked for new certificates: they stay only if at least 3 percentage points more fields are correct on ten new scans, and no wrong value is shown that was not shown before.
+We wrote fixes for the causes too, and set a rule before we looked for new certificates: they stay only if at least 3 percentage points more fields are correct on ten new scans, no wrong value is shown that was not shown before, and no more wrong "yes" answers are suggested.
 
 ## Decision
 
 - **A "yes" that comes only from the remarks needs a remark about it in the text of the same page,** which is all that the model sees. Without one, the field is `unclear` and stays empty. The remark can take two lines.
-- **A policy number must fill its box.** If the box has other text, such as the rest of the number or a second one, a person checks it. Without a layout (ADR 29), only the words beside it count.
+- **A policy number must fill its box.** If the box has other text, such as the rest of the number or a second one, a person checks it and sees all of that text. Without a layout (ADR 29), only the words beside it count.
 - **The fixes that should have confirmed more are not in the app.** They failed the test: 137 of 240 fields were correct, compared with 138 before.
 
 ## What we tried and took out
+
+These are four fixes. The one for yes/no fields has two parts, in the second and third row.
 
 | Fix | Gain in our trial, each alone (50 known certificates, 1,200 fields) | Gain on ten new scans (240 fields) |
 |---|---|---|

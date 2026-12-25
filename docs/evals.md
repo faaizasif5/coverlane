@@ -21,16 +21,16 @@ Two kinds of certificates, never mixed: real ones, tested by hand, and our own s
 | At least 3 percentage points more correct without a person | **Failed,** 0.4 points fewer |
 | No more wrong "yes" suggestions than v0.7.0 | Passed, 1 instead of 5 |
 
-- **No single certificate decides this.** Eight of the ten did not change at all, one gained a field and one lost two.
+- **No single certificate decides this.** Eight of the ten have as many correct fields as before, one gained a field and one lost two.
 - **The fixes fitted the scanners that we knew.** Their main part repaired letters that a line of the form had cut off. Only one of the new scans has a name like that. The others have other wrong letters, dates without their slashes, and names that cannot be read.
-- **Two stricter rules stay,** because they only send more to a person: a "yes" that the text does not support is left empty, and a policy number must fill its box. They cost two correct fields here. In return, four wrong suggestions of "yes" and one wrong value shown as read are gone.
+- **Two stricter rules stay,** because they only send more to a person: a "yes" from the remarks that the text does not support is left empty, and a policy number must fill its box. They cost two correct fields here. In return, four wrong suggestions of "yes" and one wrong value shown as read are gone.
 - **The model is not the limit.** It was right on 221 of the 240 fields (92%). The text behind the scans confirms too few of them.
 
 **Three values that v0.7.0 shows as read are wrong, all on one certificate.** Its scanner cut off the right edge of the page, so a limit ends in "500," and the app reads $500. The same happened to a second limit, and **both are still wrong in the app.** In the third case, the box has two policy numbers and the app showed the first. That one now goes to a person. On the same certificate, the row for auto liability has only the letter of its insurer, and the app reports the insurer as missing.
 
 **What the covers missed.** We looked at all ten pictures before they were sent. All contacts, phone numbers, email addresses and signatures were covered. The names of three people were still visible: two agents below their company's address, and an owner in the remarks. We covered these by hand.
 
-**Limits of this test:** ten certificates are few, and two come from one public body. We replaced one certificate before any reading, because an earlier test had already used it. We measured the column "What stays" after we knew the result, but had chosen its two rules before. These ten are no longer new, so the next change needs others.
+**Limits of this test:** ten certificates are few, and two come from one public body. We replaced one certificate before any reading, because an earlier test had already used it. We measured the column "What stays" after we knew the result, but had chosen its two rules before. A review then found three gaps in how they were built. Closing them changed no field of these ten or of the 50 older certificates. These ten are no longer new, so the next change needs others.
 
 ## 2026-12-25, final test: finding the boxes by the form's layout
 
