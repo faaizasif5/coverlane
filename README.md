@@ -92,7 +92,7 @@ These choices matter most:
 | Reported missing, but stated | 19 | 0 |
 | Wrong value shown as read | 2 | 1 |
 
-Scans are the hard part: 42% correct, compared with 84% on the other four. Reading the picture is new and **not turned on in the live app yet**, which reads only the text. [What fails and why](docs/evals.md)
+Scans are the hard part: 42% correct, compared with 84% on the other four. The live app has read the picture since 2026-12-25, as far as Groq's free limit allows. After that, it reads only the text. [What fails and why](docs/evals.md)
 
 **On our own synthetic certificates,** which have simple layouts, 638 of 696 fields were correct (91.7%), 11 contradictions were rightly left to a person, 47 fields were left to a person without need, and no wrong value was accepted. This says nothing about real ones.
 

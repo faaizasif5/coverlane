@@ -60,7 +60,7 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - **A fault on purpose is decided by the database** (ADR 20). `take_fault` makes it happen once, and only `POST /vendors/{id}/samples` can set one. Never wait or sleep in a fault: one worker serves everyone.
 - **The Dockerfile never gets an `ARG`** (ADR 23). Render passes every secret to the build as one.
 - **A setting that only the API or the worker needs belongs in its own settings class.** The supervisor hides it from the other one.
-- **Hosted migrations are applied by hand, before the merge** (`docs/deploy.md`). Never run `supabase config push` or push the seed to a hosted project.
+- **A merge to `main` changes the live database** (ADR 28). CI's `migrate` job applies new migrations while the old version still runs. Its logs are public, so its output is shown only through `publicLines`. Never run `supabase config push` or push the seed to a hosted project.
 - **`logging.serverFunctions` stays off in `next.config.ts`.** `next dev` would otherwise print passwords.
 - **Every write made for a job calls `require_lease()` first,** in the same transaction. Otherwise a worker that lost its lease could overwrite newer work.
 - **A workflow node can run more than once.** Keep each side effect in its own node with an idempotency key (ADRs 3 and 5).
@@ -70,7 +70,7 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - **A storage path is made by our server or read from a row of the current organization,** never taken from the caller. The storage key can read every file (ADR 15).
 - **A picture leaves the app only through `draw_page_safely`,** which covers private areas (ADR 27). A new layout or label needs a look at real pictures, not only tests.
 - **A copied value is `found` only if the text has it in its own place** (ADR 27). Never loosen this to raise the share of values that need no person.
-- **`GROQ_VISION_MODEL` stays unset on the hosts** until both run ADRs 26 and 27.
+- **Neither host may go back to before v0.6.0** (ADR 26). The live app reads pictures, and older versions cannot show the values that this saves.
 - **Storage answers a missing file with status 400.** Read the `code` in its reply, never only the status.
 - **Decisions are read from `approvals`, not passed to LangGraph** with `Command(resume=...)` (ADR 3).
 
