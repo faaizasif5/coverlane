@@ -27,6 +27,7 @@ POLICY_FIELDS: Mapping[str, str] = {
 _AMOUNT = re.compile(
     r"\D*(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d\d)?(?! ?(?:k|m|mm|mil\w*|thou\w*)\b)\D*", re.I
 )
+_NOT_APPLICABLE = re.compile(r"\s*n\s*/?\s*a\s*", re.I)
 _ANSWERS = {"Y": "yes", "X": "yes", "YES": "yes", "N": "no", "NO": "no"}
 
 
@@ -90,8 +91,14 @@ class Boxes(_Copied):
                 yield FieldName.GENERAL_LIABILITY_AGGREGATE_LIMIT, _digits(row.aggregate)
             elif row.kind != "workers":
                 yield FieldName(f"{policy}limit"), _digits(row.each_occurrence)
-            yield FieldName.ADDITIONAL_INSURED, _answer(row.addl_insd)
-            yield FieldName.WAIVER_OF_SUBROGATION, _answer(row.subr_wvd)
+            additional, waiver = row.addl_insd, row.subr_wvd
+            if row.kind == "workers":
+                # The form prints N/A for an additional insured here. The model mixes up the two.
+                if _NOT_APPLICABLE.fullmatch(waiver or ""):
+                    waiver = additional
+                additional = None
+            yield FieldName.ADDITIONAL_INSURED, _answer(additional)
+            yield FieldName.WAIVER_OF_SUBROGATION, _answer(waiver)
         yield FieldName.ADDITIONAL_INSURED, _answer(self.remarks.additional_insured)
         yield FieldName.WAIVER_OF_SUBROGATION, _answer(self.remarks.waiver_of_subrogation)
 
