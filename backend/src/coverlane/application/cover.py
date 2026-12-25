@@ -10,6 +10,7 @@ from collections.abc import Iterator, Sequence
 
 from coverlane.application.form_layout import (
     HOLDER,
+    INSURED,
     NOT_READ,
     TABLE,
     FormLayout,
@@ -59,23 +60,21 @@ _SPLIT_PHONE = re.compile(
     r"\d ?\d ?\d ?[-. ]{1,3}\d ?\d ?\d ?\d(?:(?![\w-])|x\d)"
 )
 _ATTENTION = re.compile(r"\b(?:attn|attention)\b.*", re.I)
-# The first line is the certificate holder, whose name can have the word "attention".
+# A company's name can have the word "attention". The certificate holder's is on the first line.
 _SURE_ATTENTION = re.compile(r"\b(?:attn\b|attention ?:).*", re.I)
 
 
 def areas_to_cover(lines: Sequence[Line], width: float, height: float) -> list[Box]:
     """Return every area to cover, in points of the page."""
     if (layout := find_layout(lines, width)) and has_usual_end(layout, lines):
-        holder = [
-            Line(line.number, line.page, words) for line, words in layout.words_in(HOLDER, lines)
-        ]
+        insured, holder = _parts_in(INSURED, lines, layout), _parts_in(HOLDER, lines, layout)
         return [
             *(layout.on_page(area, width, height) for area in NOT_READ),
             *_words_matching(_PRIVATE, lines),
             # In the table, it could be a part of a policy number.
             *_words_matching(_SPLIT_PHONE, _outside_the_table(lines, layout)),
             # The lines above and below are close, and one of them is the name that we read.
-            *_words_matching(_SURE_ATTENTION, holder[:1], above=0),
+            *_words_matching(_SURE_ATTENTION, [*insured, *holder[:1]], above=0),
             *_words_matching(_ATTENTION, holder[1:], above=0),
         ]
     insurers = _start_of_insurers(lines, width)
@@ -85,6 +84,10 @@ def areas_to_cover(lines: Sequence[Line], width: float, height: float) -> list[B
         _signature(lines, width, height),
         *_words_matching(_PRIVATE, lines),
     ]
+
+
+def _parts_in(area: Box, lines: Sequence[Line], layout: FormLayout) -> list[Line]:
+    return [Line(line.number, line.page, words) for line, words in layout.words_in(area, lines)]
 
 
 def _outside_the_table(lines: Sequence[Line], layout: FormLayout) -> list[Line]:

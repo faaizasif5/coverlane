@@ -119,10 +119,16 @@ def test_only_the_person_in_the_holders_box_is_covered(text: str) -> None:
     assert covered(page, 600) == []
 
 
-def test_a_holder_with_attention_in_its_name_stays() -> None:
-    page = changed(690, {21: "Attention Example Care LLC"}, FORM_PAGE)
+@pytest.mark.parametrize("text", ["Attn: Sam Sample", "Attention: Sam Sample"])
+def test_the_person_in_the_insureds_box_is_covered(text: str) -> None:
+    assert covered(changed(210, {21: text}, FORM_PAGE), 210) == text.split()
 
-    assert covered(page, 690) == []
+
+@pytest.mark.parametrize("top", [197, 690])
+def test_a_company_with_attention_in_its_name_stays(top: int) -> None:
+    page = changed(top, {21: "Attention Example Care LLC"}, FORM_PAGE)
+
+    assert covered(page, top) == []
 
 
 def test_the_lines_beside_the_person_are_not_cut() -> None:

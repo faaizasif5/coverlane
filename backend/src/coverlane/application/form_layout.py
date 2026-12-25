@@ -99,6 +99,7 @@ EXPIRY = _column(376, 427)
 
 # The rows of all policies, with their headings.
 TABLE = Box(0, 292, _USUAL_WIDTH, 573)
+INSURED = Box(12, 188, 306, 253)
 # Below its label, up to the last line of the form.
 HOLDER = Box(12, 668, 306, 750)
 # Everything that we never read: the agent and its contact, the number and the notes above the
