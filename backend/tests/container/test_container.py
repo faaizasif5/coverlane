@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from tests.integration.databases import create_database, drop_database
+from tests.scans import PAGE, scan
 
 REPOSITORY = Path(__file__).parents[3]
 IMAGE = "coverlane:test"
@@ -115,6 +116,26 @@ def test_the_driver_finds_the_certificate_that_proves_who_the_database_is() -> N
         "print(dict(each[0] for each in names)['commonName'])"
     )
     assert docker("run", "--rm", IMAGE, "python", "-c", code) == "Supabase Root 2021 CA"
+
+
+def test_a_scan_can_be_drawn_within_the_limits(container: str) -> None:
+    """Beside the API and the worker, with 512 MB for all of them."""
+    code = (
+        "import sys\n"
+        "from coverlane.infrastructure.pdf_process import draw_page_safely, read_pdf_safely\n"
+        "data = sys.stdin.buffer.read()\n"
+        "print(read_pdf_safely(data).scanned, len(draw_page_safely(data, 1)))"
+    )
+
+    result = subprocess.run(  # noqa: S603
+        ["docker", "exec", "--interactive", container, "python", "-c", code],  # noqa: S607
+        input=scan(PAGE, dots_per_inch=300),
+        capture_output=True,
+        check=False,
+    )
+
+    assert result.stdout.decode().split() == ["True", "2"], result.stderr.decode()
+    assert _is_running(container)
 
 
 def _find(container: str, name: str) -> str:

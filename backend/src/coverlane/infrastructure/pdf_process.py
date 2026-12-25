@@ -8,10 +8,11 @@ import subprocess
 import sys
 from dataclasses import dataclass
 
-from pydantic import TypeAdapter
+from pydantic import ConfigDict, TypeAdapter
 
 from coverlane.application.pdf import PdfProblem, UnsupportedPdfError
 from coverlane.domain.document import Document
+from coverlane.infrastructure.pdf_picture import draw_page
 from coverlane.infrastructure.pdf_text import (
     MAX_BYTES,
     read_pdf,
@@ -20,7 +21,11 @@ from coverlane.infrastructure.pdf_text import (
 # Sent just before reading the file. A failure after it is the file's fault, not ours.
 _READING = b"reading\n"
 _COMMAND = [sys.executable, "-m", "coverlane.infrastructure.pdf_process"]
-_result = TypeAdapter[Document | PdfProblem](Document | PdfProblem)
+_text = TypeAdapter[Document | PdfProblem](Document | PdfProblem)
+_pictures = TypeAdapter[tuple[bytes, ...] | PdfProblem](
+    tuple[bytes, ...] | PdfProblem,
+    config=ConfigDict(ser_json_bytes="base64", val_json_bytes="base64"),
+)
 
 
 @dataclass(frozen=True)
@@ -34,12 +39,26 @@ class PdfLimits:
 
 def read_pdf_safely(data: bytes, limits: PdfLimits | None = None) -> Document:
     """Read the PDF's text as numbered lines, or raise UnsupportedPdfError."""
+    return _run(_text, data, limits or PdfLimits())
+
+
+def draw_page_safely(
+    data: bytes, page_number: int, limits: PdfLimits | None = None
+) -> tuple[bytes, ...]:
+    """Draw one page as pictures with private areas covered, or raise UnsupportedPdfError."""
+    try:
+        return _run(_pictures, data, limits or PdfLimits(), str(page_number))
+    except (subprocess.SubprocessError, OSError):
+        # The process could not even start. The text was already read, so the check can go on.
+        raise UnsupportedPdfError(PdfProblem.TOO_COMPLEX) from None
+
+
+def _run[T](result: TypeAdapter[T | PdfProblem], data: bytes, limits: PdfLimits, *page: str) -> T:
     if len(data) > MAX_BYTES:
         raise UnsupportedPdfError(PdfProblem.TOO_LARGE)
-    limits = limits or PdfLimits()
     try:
         process = subprocess.run(  # noqa: S603
-            [*_COMMAND, str(limits.cpu_seconds), str(limits.memory_bytes)],
+            [*_COMMAND, str(limits.cpu_seconds), str(limits.memory_bytes), *page],
             input=data,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -60,10 +79,10 @@ def read_pdf_safely(data: bytes, limits: PdfLimits | None = None) -> Document:
         raise UnsupportedPdfError(PdfProblem.TOO_COMPLEX)
     process.check_returncode()
 
-    result = _result.validate_json(process.stdout.removeprefix(_READING))
-    if isinstance(result, PdfProblem):
-        raise UnsupportedPdfError(result)
-    return result
+    answer = result.validate_json(process.stdout.removeprefix(_READING))
+    if isinstance(answer, PdfProblem):
+        raise UnsupportedPdfError(answer)
+    return answer
 
 
 def _limit_this_process(cpu_seconds: int, memory_bytes: int) -> None:
@@ -75,16 +94,21 @@ def _limit_this_process(cpu_seconds: int, memory_bytes: int) -> None:
 
 
 def main() -> None:
-    cpu_seconds, memory_bytes = map(int, sys.argv[1:])
+    # With a page number, it draws that page. Without one, it reads the text.
+    cpu_seconds, memory_bytes, *page = map(int, sys.argv[1:])
     _limit_this_process(cpu_seconds, memory_bytes)
     data = sys.stdin.buffer.read()
     sys.stdout.buffer.write(_READING)
     sys.stdout.buffer.flush()
     try:
-        result = read_pdf(data)
+        answer = _pictures.dump_json(draw_page(data, *page)) if page else _read_text(data)
     except UnsupportedPdfError as error:
-        result = error.problem
-    sys.stdout.buffer.write(_result.dump_json(result))
+        answer = _text.dump_json(error.problem)
+    sys.stdout.buffer.write(answer)
+
+
+def _read_text(data: bytes) -> bytes:
+    return _text.dump_json(read_pdf(data))
 
 
 if __name__ == "__main__":

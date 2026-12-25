@@ -4,7 +4,7 @@ Usage: python e2e_stack.py prepare | api | worker | clean
 
 They differ from the real ones in four ways: their own database, recorded LLM replies, a fixed
 date, because the policies on the sample certificates expire, and one file with values that nothing
-confirms, because the real reader never returns those yet.
+confirms, because the samples have none and no picture is sent to a model here.
 """
 
 import hashlib

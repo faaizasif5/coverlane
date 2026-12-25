@@ -90,11 +90,13 @@ Landing page, deployment, README with architecture diagram, screenshots, measure
 
 A first test with 20 public real certificates failed our pass mark. **Done when** the two fixes are in and measured on real certificates that we did not use while fixing.
 
-The two fixes were measured only on the certificates we chose them with: 42% correct, up from 19% ([results](evals.md)). Most mistakes come from the damaged text behind scans, so 10 new certificates wait until the app can read the picture. [A trial](evals.md) on the old certificates passed the rule we had set, although one of its three numbers was slightly too low on the certificates we had not used to choose the rules. So it comes in two pull requests: first how a person checks a doubtful value, then the reading.
+The two fixes were not enough, because most mistakes come from the damaged text behind scans. So the app also learned to read the picture, in two pull requests: first how a person checks a doubtful value, then the reading.
+
+On 10 new certificates, 59% of the fields were correct without a person, compared with 49% from the text alone ([results](evals.md)). One wrong value was shown as read. **This still fails our pass mark,** so a person confirms every certificate. The next step could be a better second witness than the scanned text. Our own text recognition reached 69% in a trial, but does not fit the free host, so it needs its own plan and new certificates.
 
 | Status | Branch | Delivers |
 |---|---|---|
 | Done | `fix/standard-form` | A check that understands the industry's standard form, and policy numbers on scans left to a person (ADR 24) |
 | Done | `fix/incomplete-replies` | A reply that lacks some fields is still used, yes/no columns are read, and more fields of a scan go to a person (ADR 25) |
 | Done | `feat/please-check` | A value that nothing confirms is filled in, and a person must tick or correct it (ADR 26) |
-| Next | `feat/read-pictures` | The app reads the picture and compares it with the text, then one test with 10 new certificates. Turned on only after both hosts run `feat/please-check` (ADR 26) |
+| Done | `feat/read-pictures` | The app reads the picture and compares it with the text (ADR 27), and one test with 10 new certificates. Off until both hosts run a release with it |

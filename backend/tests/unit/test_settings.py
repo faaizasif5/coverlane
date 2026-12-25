@@ -56,6 +56,12 @@ def test_an_invalid_database_url_is_rejected_without_revealing_it(
     assert "secret" not in str(error.value)
 
 
+def test_pictures_are_read_only_if_a_model_is_set(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GROQ_VISION_MODEL", raising=False)
+
+    assert not load_llm_settings().groq_vision_model
+
+
 @pytest.mark.parametrize("load", [load_llm_settings, load_worker_settings])
 @pytest.mark.parametrize("key", [None, ""])
 def test_a_missing_groq_key_is_reported_by_name(
