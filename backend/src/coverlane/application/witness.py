@@ -203,14 +203,12 @@ class _Comparison:
         is_mentioned = any(LABELS[name].search(line.text) for line in self._free_text)
         if len(set(values)) > 1:
             return ExtractedField(FieldStatus.UNCLEAR)
-        if not values:
-            is_missing = not is_mentioned and not marks
+        # The model also answers for remarks that say nothing. Only a "no" is safe to leave out.
+        is_invented = not self._values_of_rows[name] and not is_mentioned
+        if not values or is_invented:
+            is_missing = not (is_mentioned or marks or any(values) or self.boxes.has_stray_answer)
             return ExtractedField(FieldStatus.MISSING if is_missing else FieldStatus.UNCLEAR)
         told = getattr(self.boxes.remarks, name.value)
-        if not self._values_of_rows[name] and not is_mentioned:
-            # The model answers for remarks that say nothing. Only a "no" is safe to leave out.
-            is_missing = values[0] is False and not marks
-            return ExtractedField(FieldStatus.MISSING if is_missing else FieldStatus.UNCLEAR)
         # A letter in the column says nothing about an answer that came only from the remarks.
         in_column = {mark.value for mark in marks} == set(self._values_of_rows[name])
         if marks and in_column and fits_rows and (not is_mentioned or told):

@@ -130,7 +130,10 @@ def test_control_characters_are_removed() -> None:
 def with_unknown_letters(*texts: str, scanned: bool = True) -> bytes:
     """Return a PDF with a tab for each { and another character without a letter for each }."""
     canvas = Canvas(buffer := BytesIO(), pageCompression=0)
-    (text_over_background if scanned else write)(canvas)
+    text_over_background(canvas)
+    if not scanned:
+        # Only the page before it is a scan.
+        canvas.showPage()
     for index, text in enumerate(texts):
         canvas.drawString(72, 300 - index * 20, text)
     canvas.save()
@@ -149,7 +152,9 @@ def test_a_tab_behind_a_scan_is_a_space() -> None:
     ("data", "expected"),
     [
         pytest.param(with_unknown_letters("00{", "}"), "00(cid:9)", id="other unknown letters"),
-        pytest.param(with_unknown_letters("00{", scanned=False), "00(cid:9)", id="no scan"),
+        pytest.param(
+            with_unknown_letters("00{", scanned=False), "00(cid:9)", id="page that is no scan"
+        ),
         pytest.param(with_unknown_letters("1{0"), "1(cid:9)0", id="inside a word"),
     ],
 )

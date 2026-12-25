@@ -810,6 +810,20 @@ def test_the_form_has_no_additional_insured_for_workers_compensation(
     assert (result[WAIVER].status, result[WAIVER].value) == (status, expected)
 
 
+@pytest.mark.parametrize("remark", [None, "no"])
+def test_a_letter_that_belongs_to_no_box_leaves_both_answers_to_a_person(
+    remark: str | None,
+) -> None:
+    """It can be the waiver's letter, which the text lost."""
+    rows = (GENERAL | {"addl_insd": None}, AUTO, WORKERS | {"addl_insd": "Y", "subr_wvd": None})
+    remarks = {"additional_insured": remark, "waiver_of_subrogation": remark}
+    page = changed(505, {201: ""}, changed(322, {182: ""}, FORM_PAGE))
+
+    result = fields(boxes(*rows, UMBRELLA, remarks=remarks), page)
+
+    assert (result[ADDITIONAL].status, result[WAIVER].status) == (UNCLEAR, UNCLEAR)
+
+
 @pytest.mark.parametrize(
     ("remark", "text", "expected"),
     [

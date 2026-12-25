@@ -17,9 +17,9 @@ On the 33 real scans that we know, 61% of the fields were correct without a pers
   - Only for a company in the list of insurers, the insured and the certificate holder. Never for a policy number, a date or an amount.
   - Only in the name's own box, found by the layout of the form (ADR 29). An insurer must also have the letter that is in its policy's row.
   - Only in one direction. If the model copies "Comoanv", it stays for a person.
-- **Workers' compensation has no answer for an additional insured.** What the model copied into that box is ignored. If it copied the N/A into the waiver's box, it swapped the two, and we swap them back. The text must still have the letter.
+- **Workers' compensation has no answer for an additional insured.** What the model copied into that box does not count. If it copied the N/A into the waiver's box, it swapped the two, and we swap them back. The text must still have the letter. If it did not swap them, the letter can belong to the waiver, so neither field is called `missing`.
 - **An answer that comes only from the remarks needs a remark about it in the text.** Without one, a "yes" is not filled in, and the field is `unclear`. A "no" means that nothing is stated, so the field is `missing`, unless the column has a letter.
-- **A tab around a word is removed,** but only on a scan, and only if the file has no other unknown character. Otherwise the font can use the same number for a digit.
+- **A tab around a word is removed,** but only on a scanned page, and only if the file has no other unknown character. Otherwise the font can use the same number for a digit.
 - **A name is also found as a whole line of its box** if the label of the box is unreadable.
 - **A policy number must fill its box.** Until now, "GL-SYN-1001" was `found` although the box says "L GL-SYN-1001".
 

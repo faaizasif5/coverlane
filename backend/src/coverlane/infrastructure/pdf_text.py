@@ -1,5 +1,5 @@
 import re
-from collections.abc import Generator
+from collections.abc import Generator, Set
 from contextlib import contextmanager
 from dataclasses import replace
 from io import BytesIO
@@ -43,18 +43,18 @@ def read_pdf(data: bytes) -> Document:
 
     rows: list[tuple[int, tuple[Word, ...]]] = []
     widths: list[float] = []
-    scanned = False
+    scanned: set[int] = set()
     with _parser_errors_hidden(), pdfplumber.open(BytesIO(data)) as pdf:
         if len(pdf.pages) > MAX_PAGES:
             raise UnsupportedPdfError(PdfProblem.TOO_LONG)
         for page in pdf.pages:
             rows += [(page.page_number, words) for words in _lines_of_words(page)]
             widths.append(float(page.width))
-            scanned = scanned or _is_mostly_images(page, _visible_part(page))
+            if _is_mostly_images(page, _visible_part(page)):
+                scanned.add(page.page_number)
             page.close()
 
-    if scanned:
-        rows = _without_tabs(rows)
+    rows = _without_tabs(rows, scanned)
     lines = [Line(number, page, words) for number, (page, words) in enumerate(rows, start=1)]
     if not lines:
         raise UnsupportedPdfError(PdfProblem.NO_TEXT)
@@ -63,7 +63,7 @@ def read_pdf(data: bytes) -> Document:
         or sum(len(line.aligned_text) for line in lines) > _MAX_ALIGNED_CHARACTERS
     ):
         raise UnsupportedPdfError(PdfProblem.TOO_LONG)
-    return Document(tuple(lines), scanned, tuple(widths))
+    return Document(tuple(lines), bool(scanned), tuple(widths))
 
 
 def _lines_of_words(page: Page) -> list[tuple[Word, ...]]:
@@ -101,8 +101,10 @@ def _lines_of_words(page: Page) -> list[tuple[Word, ...]]:
     ]
 
 
-def _without_tabs(rows: list[tuple[int, tuple[Word, ...]]]) -> list[tuple[int, tuple[Word, ...]]]:
-    """Remove the tabs that some scanners write around words.
+def _without_tabs(
+    rows: list[tuple[int, tuple[Word, ...]]], scanned: Set[int]
+) -> list[tuple[int, tuple[Word, ...]]]:
+    """Remove the tabs that some scanners write around words, only on those pages.
 
     A font can also use the number of the tab for a letter or a digit. Then it has others like it.
     """
@@ -118,7 +120,9 @@ def _without_tabs(rows: list[tuple[int, tuple[Word, ...]]]) -> list[tuple[int, t
                 replace(word, text=text)
                 for word in words
                 if (text := word.text.removeprefix(_TAB).removesuffix(_TAB))
-            ),
+            )
+            if page in scanned
+            else words,
         )
         for page, words in rows
     ]

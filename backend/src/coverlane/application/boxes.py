@@ -59,6 +59,16 @@ class Boxes(_Copied):
     rows: tuple[PolicyRow, ...]
     remarks: RemarkAnswers
 
+    @property
+    def has_stray_answer(self) -> bool:
+        """Whether a letter was copied for workers' compensation that values() leaves out."""
+        return any(
+            row.kind == "workers"
+            and _answer(row.addl_insd) is not None
+            and not _NOT_APPLICABLE.fullmatch(row.subr_wvd or "")
+            for row in self.rows
+        )
+
     def values(self) -> dict[FieldName, list[FieldValue]]:
         """Return every value that the boxes state for each field, in the order of the page."""
         values: dict[FieldName, list[FieldValue]] = {name: [] for name in FieldName}
