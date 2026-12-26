@@ -3,11 +3,13 @@ import { createServer } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
 
 import { tryDemo } from "./demo";
+import { accessToken, expireSession } from "./session";
 
 const VENDOR = "Northwind Example Roofing LLC";
 // The same web app with other settings. See playwright.config.ts.
 const WITH_BOT_CHECK = "http://localhost:3101";
 const WITHOUT_API = "http://localhost:3102";
+const WITHOUT_AUTH = "http://localhost:3103";
 
 test("the demo opens once the app has woken up", async ({ page }) => {
   await answerStatus(page, [false, false, true]);
@@ -254,6 +256,47 @@ test("the landing page shows the demo and the gap at once, then the app", async 
     expect(await screen.evaluate(shownFile)).toMatch(file);
     // Whoever read everything does not have to go back up.
     await expect(demo).toHaveCount(2);
+  }
+});
+
+test("a public page renews a session and keeps it", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await tryDemo(page);
+  await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
+  const before = await accessToken(context);
+  await expireSession(context);
+
+  // A page cannot store the renewed session itself. Losing it would sign the person out.
+  await page.goto("/privacy");
+  expect(await accessToken(context)).not.toBe(before);
+  await page.goto("/dashboard");
+  await expect(page.getByRole("link", { name: VENDOR })).toBeVisible();
+});
+
+test("the public pages work while signing in does not", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await tryDemo(page);
+  await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
+  await expireSession(context);
+  const before = await accessToken(context);
+
+  const silent = createServer(() => {}).listen(8198, "127.0.0.1");
+  try {
+    const start = Date.now();
+    await page.goto(`${WITHOUT_AUTH}/`);
+    // One time limit is 5 seconds, so it was asked only once.
+    expect(Date.now() - start).toBeLessThan(9_000);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(await accessToken(context)).toBe(before);
+  } finally {
+    silent.closeAllConnections();
+    silent.close();
   }
 });
 
