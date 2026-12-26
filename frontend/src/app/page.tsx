@@ -136,7 +136,8 @@ export default async function HomePage() {
           {(isGoogleEnabled() || isEmailLinkEnabled()) && (
             <Fact title="Your own PDFs are read live">
               Sign in to upload 5 a day, with up to 5 pages each. Please use
-              made-up certificates. Scans leave more for you to fill in.
+              made-up certificates. A scan works only if you can select its
+              text, and leaves more for you to fill in.
             </Fact>
           )}
         </dl>
@@ -234,9 +235,9 @@ function CertificatePart() {
         <span>COVERAGE</span>
         <span>EFFECTIVE</span>
         <span>EXPIRES</span>
-        {SAMPLE_POLICIES.map(({ name, from, until }) => (
+        {SAMPLE_POLICIES.map(({ name, onTheForm, from, until }) => (
           <div key={name} className="col-span-3 grid grid-cols-subgrid">
-            <span className="truncate">{name}</span>
+            <span className="truncate">{onTheForm ?? name}</span>
             <span>{asOnTheForm(from)}</span>
             <span
               className={
