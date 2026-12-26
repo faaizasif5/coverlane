@@ -175,7 +175,9 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 
 | Screen | Content |
 |---|---|
-| Landing page | "Try the demo" and "Sign in", a picture of the review screen, one sample's policy dates, the three steps, and what to expect. It shares its frame with sign-in, welcome, demo ended and privacy. |
+| Landing page | One sample's policies as bars against the day when work starts, with the gap marked (ADR 33). "Try the demo" at the top and at the end, the three steps with parts of that sample, a picture of the review screen, and what to expect. People with an account see "Open the app" instead. |
+| Sign-in | Google, what a new person gets, what went wrong if signing in failed, and the demo. Shares its frame with welcome and demo ended. |
+| Privacy | What is stored, for how long, and who else gets it and why. It names no company that we use to run the app, except Google for signing in. |
 | Overview | How many vendors there are, have issues, expire soon or were not checked. Vendors grouped by their newest result: issues found, expiring within 30 days, or no issues found. A newer certificate that has no result yet is shown as a note, so known issues stay visible. |
 | Vendors | All vendors with status, first issue and latest check. Search by name or email, and filter by status. |
 | Vendor page | Policies that have expired since the newest result or will within 30 days. Each check with its issues, and what a corrected certificate fixed, left open or added. It says if the requirements changed in between. |

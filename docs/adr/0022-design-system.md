@@ -1,6 +1,6 @@
 # 22. One design system for the whole interface
 
-Status: accepted, 2026-12-24
+Status: accepted, 2026-12-24. The last two points of the decision changed in ADR 33.
 
 ## Context
 
