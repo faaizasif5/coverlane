@@ -9,10 +9,7 @@ export const metadata: Metadata = { title: `Privacy | ${brand.name}` };
 // It says who gets the data and why. Which companies those are is in docs/deploy.md.
 export default function PrivacyPage() {
   return (
-    <PublicPage
-      hasSignIn
-      className="mx-auto w-full max-w-2xl space-y-10 px-5 py-12 sm:px-8 sm:py-16"
-    >
+    <PublicPage className="mx-auto w-full max-w-2xl space-y-10 px-5 py-12 sm:px-8 sm:py-16">
       <div className="space-y-3">
         <h1 className={`${HEADING} text-4xl sm:text-5xl`}>Privacy</h1>
         <p className="text-muted-foreground sm:text-lg">

@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { tryDemo } from "./demo";
+
 const VENDOR = "Northwind Example Roofing LLC";
 const PHONE = { width: 375, height: 812 };
 
@@ -115,7 +117,7 @@ test("no screen scrolls sideways", async ({ page }) => {
 
 async function openDemo(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
 }
 

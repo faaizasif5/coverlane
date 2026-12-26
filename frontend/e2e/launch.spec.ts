@@ -2,6 +2,8 @@ import { createServer } from "node:http";
 
 import { expect, type Page, test } from "@playwright/test";
 
+import { tryDemo } from "./demo";
+
 const VENDOR = "Northwind Example Roofing LLC";
 // The same web app with other settings. See playwright.config.ts.
 const WITH_BOT_CHECK = "http://localhost:3101";
@@ -14,7 +16,7 @@ test("the demo opens once the app has woken up", async ({ page }) => {
     page.getByText("Waking up. This can take a minute"),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await expect(page.getByRole("button", { name: "Waking up…" })).toBeDisabled();
   await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
 });
@@ -40,7 +42,7 @@ test("a page without its data waits for the app, then reloads once", async ({
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
 
   await answerStatus(page, [false, true]);
@@ -64,13 +66,13 @@ test("the demo opens after the bot check", async ({ page }) => {
   // Cloudflare learns nothing about people who only read the page.
   expect(scripts.loaded).toBe(0);
 
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
   expect(scripts.loaded).toBe(1);
 
   // Coming back needs no new account, so also no check.
   await page.goto(`${WITH_BOT_CHECK}/`);
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await expect(page.getByRole("link", { name: VENDOR })).toBeVisible();
   expect(scripts.loaded).toBe(1);
 });
@@ -78,7 +80,7 @@ test("the demo opens after the bot check", async ({ page }) => {
 test("the demo stays closed without the bot check", async ({ page }) => {
   await replaceBotCheck(page, "options['error-callback']('110200')");
   await page.goto(`${WITH_BOT_CHECK}/`);
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await expect(
     page.getByText("We could not check that you are not a bot"),
   ).toBeVisible();
@@ -87,7 +89,7 @@ test("the demo stays closed without the bot check", async ({ page }) => {
   // Our server refuses too, whatever the page sends.
   await replaceBotCheck(page, "options.callback('')");
   await page.reload();
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await expect(
     page.getByText("We could not check that you are not a bot"),
   ).toBeVisible();
@@ -100,7 +102,7 @@ test("the demo says so if the bot check never loads", async ({ page }) => {
   });
   await page.goto(`${WITH_BOT_CHECK}/`);
   const asked = page.waitForRequest("https://challenges.cloudflare.com/**");
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await asked;
   await page.clock.fastForward("00:20");
   await expect(
@@ -135,7 +137,7 @@ test("the demo says why a slow bot check takes long", async ({ page }) => {
 
   async function startCheck() {
     await page.evaluate("delete window.botCheck");
-    await page.getByRole("button", { name: "Try the demo" }).click();
+    await tryDemo(page);
     await page.waitForFunction("window.botCheck");
   }
 
@@ -169,9 +171,27 @@ test("the privacy page says who gets the data, not how the app is built", async 
   );
 });
 
+test("the sign-in page explains itself and what went wrong", async ({
+  page,
+}) => {
+  await page.goto("/sign-in");
+  await expect(page.getByText("If you are new")).toBeVisible();
+  // Next.js has an alert of its own, which is empty.
+  const problem = page.getByRole("main").getByRole("alert");
+  await expect(problem.filter({ hasText: /./ })).toHaveCount(0);
+
+  await page.goto("/sign-in?reason=not_finished");
+  await expect(problem.filter({ hasText: /./ })).toHaveText(
+    "Signing in was not finished. Please try again.",
+  );
+  // Whoever does not want an account finds the demo here too.
+  await tryDemo(page);
+  await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
+});
+
 test("every public page has the same frame", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await page.waitForURL("**/vendors/*");
   for (const path of ["/", "/privacy", "/sign-in", "/demo-ended", "/welcome"]) {
     await page.goto(path);
@@ -187,10 +207,11 @@ test("every public page has the same frame", async ({ page }) => {
   }
 });
 
-test("the landing page shows the demo and the app at once", async ({
+test("the landing page shows the demo and the gap at once, then the app", async ({
   page,
 }) => {
   const demo = page.getByRole("button", { name: "Try the demo" });
+  const gap = page.getByText("expired Feb 28, 2026", { exact: true });
   const screen = page.getByRole("img", { name: /^The review screen/ });
   // A phone gets a picture of the phone view, because the wide one would be too small to read.
   for (const { width, height, file } of [
@@ -199,10 +220,13 @@ test("the landing page shows the demo and the app at once", async ({
   ]) {
     await page.setViewportSize({ width, height });
     await page.goto("/");
-    await expect(demo).toBeInViewport({ ratio: 1 });
+    await expect(demo.first()).toBeInViewport({ ratio: 1 });
+    await expect(gap).toBeInViewport({ ratio: 1 });
     await expect(screen).toHaveCount(1);
-    await expect(screen).toBeInViewport();
+    await screen.scrollIntoViewIfNeeded();
     expect(await screen.evaluate(shownFile)).toMatch(file);
+    // Whoever read everything does not have to go back up.
+    await expect(demo).toHaveCount(2);
   }
 });
 

@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 
-import { CardPage } from "@/components/card-page";
 import { DemoButton } from "@/components/demo-button";
+import { SplitPage } from "@/components/split-page";
 import { brand } from "@/lib/brand";
 import { isDemoEnabled } from "@/lib/demo";
 
@@ -15,10 +15,10 @@ export default async function DemoEndedPage() {
   // Reads the setting for every visit, not once during the build.
   await connection();
   return (
-    <CardPage title="This demo has ended">
-      <p className="text-muted-foreground">
-        A demo lasts 24 hours. After that, it is deleted with everything in it.
-      </p>
+    <SplitPage
+      title="This demo has ended"
+      description="A demo lasts 24 hours. After that, it is deleted with everything in it."
+    >
       {isDemoEnabled() && (
         <DemoButton open={openNewDemo}>Start a new demo</DemoButton>
       )}
@@ -30,6 +30,6 @@ export default async function DemoEndedPage() {
           Sign in to check your own certificates
         </Link>
       </p>
-    </CardPage>
+    </SplitPage>
   );
 }

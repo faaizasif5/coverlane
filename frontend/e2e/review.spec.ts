@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { tryDemo } from "./demo";
+
 import type { ReviewedField } from "../src/lib/api/checks";
 import { FIELD_GROUPS, progressOf, readAnswers } from "../src/lib/fields";
 
@@ -337,7 +339,7 @@ test("a finished review compares the confirmed dates with the day", async ({
 
 async function openSample(page: Page, name = "Expired policy") {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await page
     .getByRole("listitem")
     .filter({ has: page.getByRole("heading", { name }) })
