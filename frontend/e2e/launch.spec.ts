@@ -204,11 +204,16 @@ test("a shared link has a title and a picture", async ({ page, request }) => {
     await content("og:image").getAttribute("content"),
     await page.locator("link[rel='apple-touch-icon']").getAttribute("href"),
   ]) {
-    // The address of the live site is only known there.
-    const { pathname } = new URL(picture ?? "", page.url());
-    const response = await request.get(pathname);
+    const response = await request.get(picture ?? "");
     expect(response.headers()["content-type"]).toBe("image/png");
   }
+
+  // Other sites can only load it from the address in the settings, whichever server answered.
+  await page.goto(`${WITH_BOT_CHECK}/`);
+  await expect(content("og:image")).toHaveAttribute(
+    "content",
+    /^http:\/\/localhost:3100\//,
+  );
 });
 
 test("every public page has the same frame", async ({ page }) => {
