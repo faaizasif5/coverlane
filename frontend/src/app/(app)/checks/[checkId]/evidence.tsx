@@ -11,8 +11,12 @@ import {
 
 import { Button } from "@/components/ui/button";
 import type { FieldName, ReviewedField } from "@/lib/api/checks";
+import { REMARKS } from "@/lib/fields";
 
 export type Evidence = NonNullable<ReviewedField["evidence"]>;
+
+/** A field, or the remarks that the person is asked about. */
+type Name = FieldName | typeof REMARKS;
 
 /** The part that a small screen shows. A large one always shows both. */
 export type Part = "document" | "work";
@@ -24,11 +28,11 @@ interface State {
 }
 
 interface Highlight extends State {
-  /** Marks where the document states these fields, or nothing if it states none. */
-  show: (names: FieldName[]) => void;
+  /** Marks where the document states these, or nothing if it states none. */
+  show: (names: Name[]) => void;
   /** Also brings the document into view, which a small screen may have hidden. */
-  bringIntoView: (names: FieldName[]) => void;
-  evidenceFor: (names: FieldName[]) => Evidence[];
+  bringIntoView: (names: Name[]) => void;
+  evidenceFor: (names: Name[]) => Evidence[];
   open: (part: Part) => void;
 }
 
@@ -43,9 +47,11 @@ export function useHighlight(): Highlight {
 /** Connects the fields and findings on one side to the document on the other. */
 export function HighlightProvider({
   fields,
+  remarks,
   children,
 }: {
   fields: ReviewedField[];
+  remarks: Evidence[];
   children: ReactNode;
 }) {
   const [state, setState] = useState<State>({
@@ -54,23 +60,25 @@ export function HighlightProvider({
     part: "work",
   });
   const evidenceFor = useCallback(
-    (names: FieldName[]) =>
-      fields.flatMap(({ name, evidence }) =>
+    (names: Name[]) => [
+      ...(names.includes(REMARKS) ? remarks : []),
+      ...fields.flatMap(({ name, evidence }) =>
         evidence && names.includes(name) ? [evidence] : [],
       ),
-    [fields],
+    ],
+    [fields, remarks],
   );
   const highlight = useMemo(
     () => ({
       ...state,
       evidenceFor,
-      show: (names: FieldName[]) =>
+      show: (names: Name[]) =>
         setState((current) => ({
           ...current,
           shown: evidenceFor(names),
           isRequested: false,
         })),
-      bringIntoView: (names: FieldName[]) =>
+      bringIntoView: (names: Name[]) =>
         setState({
           shown: evidenceFor(names),
           isRequested: true,
@@ -89,7 +97,7 @@ export function ShowEvidenceButton({
   names,
   about,
 }: {
-  names: FieldName[];
+  names: Name[];
   about: string;
 }) {
   const { bringIntoView, evidenceFor } = useHighlight();

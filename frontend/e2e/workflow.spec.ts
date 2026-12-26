@@ -106,14 +106,8 @@ test("a new user has a certificate with an issue corrected", async ({
     .getByRole("link", { name: /^Coverage on/ })
     .first()
     .click();
-  for (const [policy, insurer] of [
-    ["General liability", "Example Mutual Insurance Co."],
-    ["Auto liability", "Placeholder Casualty Group"],
-    ["Workers’ compensation", "Example Mutual Insurance Co."],
-    ["Umbrella", "Placeholder Casualty Group"],
-  ] as const) {
-    await insurerOf(page, policy).fill(insurer);
-  }
+  await fillInsurers(page);
+  await insurerOf(page, "Umbrella").fill("Placeholder Casualty Group");
   await settleUnsureValues(page);
   await confirmFields(page);
   await expect(
@@ -127,6 +121,22 @@ test("a new user has a certificate with an issue corrected", async ({
     VENDOR,
   );
   await expect(group(page, "Issues found")).toHaveCount(0);
+
+  await page.goto(vendorUrl);
+  // With this comment, a remark could change two dates or be about an umbrella.
+  await upload(page, "complete_table.pdf", "\n%remarked\n");
+  await page
+    .getByRole("link", { name: /^Coverage on/ })
+    .first()
+    .click();
+  await fillInsurers(page);
+  await answerForRemarks(page);
+  await confirmFields(page);
+  await expect(
+    page.getByRole("heading", { name: "Confirmed fields" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: /^See each step/ }).click();
+  await expect(page.getByText("Remarks set aside")).toBeVisible();
 
   // The same way in leads a returning user to their own vendors.
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -316,6 +326,55 @@ async function settleUnsureValues(page: Page) {
   await expect(page.getByText("Please check", { exact: true })).toHaveCount(0);
   await expect(progress).not.toContainText("need");
   if (desktop) await page.setViewportSize(desktop);
+}
+
+async function fillInsurers(page: Page) {
+  for (const [policy, insurer] of [
+    ["General liability", "Example Mutual Insurance Co."],
+    ["Auto liability", "Placeholder Casualty Group"],
+    ["Workers’ compensation", "Example Mutual Insurance Co."],
+  ] as const) {
+    await insurerOf(page, policy).fill(insurer);
+  }
+}
+
+/** One answer about a remark settles what waits only for it, and can be taken back. */
+async function answerForRemarks(page: Page) {
+  const question = page.getByRole("radiogroup", { name: /^Does this text/ });
+  const no = question.getByLabel("No, it is about something else");
+  const yes = question.getByLabel("Yes, or I’m not sure");
+  const auto = page.getByRole("group", { name: "Auto liability" });
+  const umbrella = page.getByRole("group", { name: "Umbrella" });
+  const progress = page.getByRole("region", { name: "Progress" });
+  const toCheck = page.getByText("Please check", { exact: true });
+  // A screen reader says the text too, because the focus can go right to the answers.
+  await expect(question).toHaveAccessibleDescription(/Event on 10\/03\/2026/);
+  await expect(toCheck).toHaveCount(2);
+  await expect(progress).toContainText("17 of 24 filled in, 8 need you");
+
+  await confirmFields(page);
+  await expect(question.getByText("then choose an answer")).toBeVisible();
+  await expect(no).toBeFocused();
+  await expect(page.locator("[data-evidence]")).toHaveCount(1);
+  await page.keyboard.press("Space");
+  await expect(toCheck).toHaveCount(0);
+  await expect(progress).toContainText("19 of 24 filled in, 5 need you");
+  const none = umbrella.getByLabel("The certificate has no umbrella policy");
+  await none.check();
+  await auto.getByLabel("Expiry date", { exact: true }).fill("2027-08-01");
+  await expect(progress).not.toContainText("need");
+
+  await page.keyboard.press("Shift+Tab");
+  await yes.check();
+  await expect(toCheck).toHaveCount(1);
+  await expect(auto.getByText("Changed by you")).toBeVisible();
+  await expect(umbrella.getByText("Unclear")).toHaveCount(5);
+  await expect(none).toHaveCount(0);
+
+  await no.check();
+  await expect(none).toBeChecked();
+  await expect(progress).toContainText("19 of 24 filled in, 5 not on the");
+  await expect(progress).not.toContainText("need");
 }
 
 async function checkSample(page: Page, name: string) {

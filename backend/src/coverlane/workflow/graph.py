@@ -116,9 +116,9 @@ def _extract_fields(state: CheckState, runtime: Runtime[StepContext]) -> None:
         return
     # No transaction is open here, because reading takes many seconds.
     with _without_error_details():
-        fields = context.certificate_reader.read(file)
+        reading = context.certificate_reader.read(file)
     with _step(context) as connection:
-        save_fields(connection, context.job, fields)
+        save_fields(connection, context.job, reading)
     with _without_error_details():
         context.after_reading()
 

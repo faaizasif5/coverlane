@@ -166,3 +166,21 @@ class ExtractedField:
     status: FieldStatus
     value: FieldValue | None = None
     evidence: Evidence | None = None
+
+
+@dataclass(frozen=True)
+class Remarks:
+    """Text outside the table of policies, with a date or an amount that nothing explains."""
+
+    places: tuple[Evidence, ...]
+    # Fields that wait only for a person to say that this text is about something else. Then an
+    # unconfirmed value counts as found, and an unclear field as missing.
+    fields: frozenset[FieldName]
+
+
+@dataclass(frozen=True)
+class Reading:
+    """What was read from a certificate. Its fields are as if the remarks changed them."""
+
+    fields: dict[FieldName, ExtractedField]
+    remarks: Remarks | None = None

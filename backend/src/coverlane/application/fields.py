@@ -2,7 +2,8 @@
 
 import hashlib
 from collections.abc import Callable, Mapping, Set
-from dataclasses import dataclass, field
+from dataclasses import astuple, dataclass, field
+from typing import Any
 from uuid import UUID
 
 import psycopg
@@ -18,15 +19,18 @@ from coverlane.application.picture import PictureReader
 from coverlane.application.samples import Sample, SavedReplies, sample_pdf
 from coverlane.application.storage import FileError, FileProblem, Storage
 from coverlane.domain.certificate import (
+    Evidence,
     ExtractedField,
     FieldName,
     FieldStatus,
     FieldValue,
+    Reading,
+    Remarks,
     has_valid_type,
     value_from_text,
     value_to_text,
 )
-from coverlane.domain.document import Document
+from coverlane.domain.document import Box, Document
 
 
 class NotAwaitingConfirmationError(Exception):
@@ -34,7 +38,10 @@ class NotAwaitingConfirmationError(Exception):
 
 
 class InvalidFieldsError(Exception):
-    """A field has no answer, a value of another type, or an unconfirmed value nobody compared."""
+    """A field has no answer, a value of another type, or an unconfirmed value nobody compared.
+
+    Or somebody set remarks aside that the certificate does not have.
+    """
 
 
 @dataclass(frozen=True)
@@ -56,14 +63,14 @@ class CertificateReader:
     # Without one, every certificate is read from its text.
     pictures: PictureReader | None = None
 
-    def read(self, file: CertificateFile) -> dict[FieldName, ExtractedField]:
+    def read(self, file: CertificateFile) -> Reading:
         """Return every field, or raise CheckError."""
         data = read_file(self.storage, file)
         document = self.read_pdf(data)
         if file.sample:
-            return extract_fields(self.saved_replies, document)
-        fields = self.pictures.read(data, document) if self.pictures else None
-        return fields or extract_fields(self.llm, document)
+            return Reading(extract_fields(self.saved_replies, document))
+        reading = self.pictures.read(data, document) if self.pictures else None
+        return reading or Reading(extract_fields(self.llm, document))
 
 
 def read_file(storage: Storage, file: CertificateFile) -> bytes:
@@ -118,9 +125,7 @@ def unread_certificate(connection: psycopg.Connection, job: ClaimedJob) -> Certi
         ).fetchone()
 
 
-def save_fields(
-    connection: psycopg.Connection, job: ClaimedJob, fields: Mapping[FieldName, ExtractedField]
-) -> None:
+def save_fields(connection: psycopg.Connection, job: ClaimedJob, reading: Reading) -> None:
     """Save every field at once. If an earlier attempt already did, keep its fields."""
     require_lease(connection, job)
     if unread_certificate(connection, job) is None:
@@ -135,8 +140,13 @@ def save_fields(
             """,
             [
                 [job.organization_id, job.check_run_id, name, *_columns(field)]
-                for name, field in fields.items()
+                for name, field in reading.fields.items()
             ],
+        )
+    if reading.remarks:
+        connection.execute(
+            "UPDATE app.check_runs SET remarks = %s WHERE organization_id = %s AND id = %s",
+            [Jsonb(_remarks_to_json(reading.remarks)), job.organization_id, job.check_run_id],
         )
     record_event(
         connection, job.organization_id, job.check_run_id, actor=SYSTEM, action="fields_extracted"
@@ -162,6 +172,28 @@ def _columns(field: ExtractedField) -> list[object]:
     ]
 
 
+def _remarks_to_json(remarks: Remarks) -> dict[str, Any]:
+    return {
+        "places": [
+            {"page": place.page, "quote": place.quote, "box": astuple(place.box)}
+            for place in remarks.places
+        ],
+        "fields": sorted(remarks.fields),
+    }
+
+
+def remarks_from_json(saved: dict[str, Any] | None) -> Remarks | None:
+    """Read back what save_fields wrote."""
+    if saved is None:
+        return None
+    return Remarks(
+        tuple(
+            Evidence(place["page"], Box(*place["box"]), place["quote"]) for place in saved["places"]
+        ),
+        frozenset(map(FieldName, saved["fields"])),
+    )
+
+
 def confirm_fields(
     connection: psycopg.Connection,
     organization_id: UUID,
@@ -169,12 +201,14 @@ def confirm_fields(
     values: Mapping[FieldName, FieldValue | None],
     *,
     compared: Set[FieldName],
+    remarks_change_nothing: bool,
     actor: str,
 ) -> None:
     """Save the values a person confirmed and queue the run, in one transaction.
 
     None means the certificate does not state that field. An unconfirmed value must be changed, or
-    be among those that the person says they compared.
+    be among those that the person says they compared. If it waits only for the remarks, it is
+    enough that they change nothing (ADR 32).
     """
     if set(values) != set(FieldName) or not all(
         value is None or has_valid_type(name, value) for name, value in values.items()
@@ -186,11 +220,18 @@ def confirm_fields(
         """
         UPDATE app.check_runs SET status = 'queued'
         WHERE organization_id = %s AND id = %s AND status = 'awaiting_confirmation'
+        RETURNING remarks
         """,
         [organization_id, check_run_id],
-    )
-    if run.rowcount == 0:
+    ).fetchone()
+    if run is None:
         raise NotAwaitingConfirmationError
+    settled = compared
+    if remarks_change_nothing:
+        remarks = remarks_from_json(run[0])
+        if remarks is None:
+            raise InvalidFieldsError
+        settled = compared | remarks.fields
 
     confirmed = {
         name.value: None if value is None else value_to_text(value)
@@ -204,7 +245,7 @@ def confirm_fields(
         [organization_id, check_run_id],
     ).fetchall()
     if any(
-        status == FieldStatus.UNCONFIRMED and confirmed[name] == value and name not in compared
+        status == FieldStatus.UNCONFIRMED and confirmed[name] == value and name not in settled
         for name, status, value in rows
     ):
         raise InvalidFieldsError
@@ -219,6 +260,10 @@ def confirm_fields(
     )
     extracted = {name: value for name, _, value in rows}
     enqueue_job(connection, organization_id, check_run_id)
+    if remarks_change_nothing:
+        record_event(
+            connection, organization_id, check_run_id, actor=actor, action="remarks_set_aside"
+        )
     record_event(
         connection,
         organization_id,

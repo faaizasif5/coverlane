@@ -26,7 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { FieldName, ReviewedField } from "@/lib/api/checks";
+import type { FieldName, Review, ReviewedField } from "@/lib/api/checks";
 import type { ActionResult } from "@/lib/explain-problem";
 import {
   editable,
@@ -37,12 +37,15 @@ import {
   progressOf,
   quoteIfDifferent,
   readAnswers,
+  REMARKS,
+  settle,
 } from "@/lib/fields";
 import { ignoreEnter } from "@/lib/ignore-enter";
 import { useHydrated } from "@/lib/use-hydrated";
 
 import { confirm } from "../actions";
 import { ShowEvidenceButton, useHighlight } from "./evidence";
+import { RemarksQuestion } from "./remarks-question";
 
 type Texts = Record<string, string>;
 type Errors = Partial<Record<string, string>>;
@@ -51,16 +54,17 @@ type Errors = Partial<Record<string, string>>;
 export function FieldsForm({
   checkId,
   fields,
+  remarks,
   isBroken,
 }: {
   checkId: string;
   fields: ReviewedField[];
+  remarks: Review["remarks"];
   isBroken: boolean;
 }) {
   // Before that, a browser would submit the form by itself and reload the page.
   const hydrated = useHydrated();
   const formRef = useRef<HTMLFormElement>(null);
-  const byName = new Map(fields.map((field) => [field.name, field]));
   const [texts, setTexts] = useState<Texts>(() =>
     Object.fromEntries(
       fields.map(({ name, value }) => [name, editable(name, value)]),
@@ -68,13 +72,22 @@ export function FieldsForm({
   );
   const [absent, setAbsent] = useState<ReadonlySet<string>>(new Set());
   const [compared, setCompared] = useState<ReadonlySet<string>>(new Set());
+  const [changeNothing, setChangeNothing] = useState<boolean | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [result, submit, pending] = useActionState(
     (_previous: ActionResult, confirmation: Parameters<typeof confirm>[1]) =>
       confirm(checkId, confirmation, isBroken),
     {},
   );
-  const reading = readAnswers(fields, { texts, absent, compared });
+  const answer = remarks && { fields: remarks.fields, changeNothing };
+  const settled = settle(fields, answer);
+  const byName = new Map(settled.map((field) => [field.name, field]));
+  const reading = readAnswers(fields, {
+    texts,
+    absent,
+    compared,
+    remarks: answer,
+  });
   const lastOpened = useRef(-1);
 
   function change(name: FieldName, text: string) {
@@ -92,6 +105,12 @@ export function FieldsForm({
     setErrors((current) => ({ ...current, [name]: undefined }));
   }
 
+  function answerRemarks(isNo: boolean) {
+    setChangeNothing(isNo);
+    // What the other fields need can be different now.
+    setErrors({});
+  }
+
   function send() {
     const { values, notOnCertificate, errors: found } = reading;
     setErrors(found);
@@ -99,7 +118,9 @@ export function FieldsForm({
       // After React has marked them.
       requestAnimationFrame(() =>
         formRef.current
-          ?.querySelector<HTMLElement>("[aria-invalid=true]")
+          ?.querySelector<HTMLElement>(
+            ":is(input, select)[aria-invalid=true], [data-invalid]",
+          )
           ?.focus(),
       );
       return;
@@ -109,6 +130,7 @@ export function FieldsForm({
         values: values as Parameters<typeof confirm>[1]["values"],
         not_on_certificate: notOnCertificate,
         compared: reading.compared,
+        remarks_change_nothing: reading.remarksChangeNothing,
       }),
     );
   }
@@ -153,10 +175,18 @@ export function FieldsForm({
           An AI read these values. Compare each one with the document and
           correct it if needed. The AI can miss things, so look for “Missing”
           fields yourself.
-          {fields.some(({ status }) => status === "unconfirmed") &&
-            " Nothing else on the certificate confirms the values marked “Please check”."}
+          {settled.some(({ status }) => status === "unconfirmed") &&
+            " The app is not sure about the values marked “Please check”."}
         </p>
       </div>
+      {remarks && (
+        <RemarksQuestion
+          places={remarks.places}
+          changeNothing={changeNothing}
+          error={errors[REMARKS]}
+          onAnswer={answerRemarks}
+        />
+      )}
       {FIELD_GROUPS.map((group) => (
         <Group
           key={group.title}

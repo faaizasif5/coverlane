@@ -118,3 +118,13 @@ They failed. The known scans rose to 67%, but on ten new ones 57% were correct, 
 |---|---|---|
 | Done | `feat/scan-details` | A "yes" from the remarks that the text does not support stays empty, a policy number must fill its box, and one test with ten new scans |
 | Done | `fix/cut-off-limits` | A limit that a scanner can have cut off goes to a person (ADR 31) |
+
+## Phase 8: Less to answer
+
+Reading scans better did not work, but some answers that a person gives are not needed. A remark that nothing explains made the app ask about up to 12 values. **Done when** one question replaces them, and no field changes before somebody answers.
+
+On 13 of our 60 real certificates, the page asks this question. A person now gives 81 answers on them instead of 176 (ADR 32). Nobody has timed it yet.
+
+| Status | Branch | Delivers |
+|---|---|---|
+| Done | `feat/remark-question` | The review page shows the remarks and asks once whether they change a policy |

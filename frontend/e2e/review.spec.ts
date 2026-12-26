@@ -176,6 +176,7 @@ test("missing fields need one tick for their group, or their values", () => {
     texts,
     absent: new Set(),
     compared: new Set(),
+    remarks: null,
   });
   expect(Object.keys(open.errors)).toEqual(["Umbrella"]);
   expect(progressOf(open)).toBe("19 of 24 filled in, 5 need you");
@@ -184,6 +185,7 @@ test("missing fields need one tick for their group, or their values", () => {
     texts,
     absent: new Set(["Umbrella"]),
     compared: new Set(),
+    remarks: null,
   });
   expect(ticked.errors).toEqual({});
   expect(ticked.notOnCertificate).toHaveLength(5);
@@ -196,6 +198,7 @@ test("missing fields need one tick for their group, or their values", () => {
     texts: { ...texts, umbrella_insurer: "Example" },
     absent: new Set(["Umbrella"]),
     compared: new Set(),
+    remarks: null,
   });
   expect(partly.values["umbrella_insurer"]).toBe("Example");
   expect(partly.notOnCertificate).toHaveLength(4);
@@ -214,6 +217,7 @@ test("a value to check stays one until it really changes", () => {
       texts: { umbrella_limit: text },
       absent: new Set(["umbrella_limit"]),
       compared: new Set(ticked),
+      remarks: null,
     });
 
   // Written differently, it is still the value that nobody has compared.
@@ -227,6 +231,73 @@ test("a value to check stays one until it really changes", () => {
     );
     expect(read(text, ["umbrella_limit"]).compared).toEqual([]);
   }
+});
+
+test("one answer about the remarks settles what waits only for them", () => {
+  const values: Record<string, string> = {
+    auto_liability_expiry_date: "2027-06-30",
+    // This amount is cut off, so it needs a look in any case.
+    auto_liability_limit: "1000000",
+  };
+  const fields = FIELD_GROUPS.flatMap((group) =>
+    group.fields.map(({ name }): ReviewedField => {
+      const isEmpty = group.title === "Umbrella";
+      const value = isEmpty ? null : (values[name] ?? "Example");
+      const status = values[name] ? "unconfirmed" : "found";
+      return {
+        name,
+        value,
+        status: isEmpty ? "unclear" : status,
+        evidence: null,
+        confirmed_value: null,
+      };
+    }),
+  );
+  const umbrella = fields
+    .map(({ name }) => name)
+    .filter((name) => name.startsWith("umbrella_"));
+  const texts: Record<string, string> = {};
+  for (const { name, value } of fields) {
+    // Only the count matters for these, not what they say.
+    texts[name] = /_date$/.test(name)
+      ? "2027-06-30"
+      : /_limit$/.test(name)
+        ? "1,000,000"
+        : (value ?? "");
+    if (umbrella.includes(name)) texts[name] = "";
+  }
+  const read = (changeNothing: boolean | null, absent: string[] = []) =>
+    readAnswers(fields, {
+      texts,
+      absent: new Set(absent),
+      compared: new Set(["auto_liability_limit"]),
+      remarks: {
+        fields: ["auto_liability_expiry_date", ...umbrella],
+        changeNothing,
+      },
+    });
+
+  // Without an answer, the question is open too, but it is no field.
+  const open = read(null);
+  expect(Object.keys(open.errors)).toEqual([
+    "remarks",
+    "auto_liability_expiry_date",
+    ...umbrella,
+  ]);
+  expect(progressOf(open)).toBe("18 of 24 filled in, 7 need you");
+
+  const yes = read(false);
+  expect(Object.keys(yes.errors)).toEqual([
+    "auto_liability_expiry_date",
+    ...umbrella,
+  ]);
+  expect(yes.remarksChangeNothing).toBe(false);
+
+  const no = read(true);
+  expect(Object.keys(no.errors)).toEqual(["Umbrella"]);
+  expect(no.compared).toEqual(["auto_liability_limit"]);
+  expect(no.remarksChangeNothing).toBe(true);
+  expect(read(true, ["Umbrella"]).errors).toEqual({});
 });
 
 test("a finished review compares the confirmed dates with the day", async ({

@@ -25,6 +25,7 @@ from coverlane.application.evidence import (
     looks_like_date,
     runs,
     text_of,
+    whole_line,
 )
 from coverlane.application.form_layout import FormLayout, find_layout, insurer_name
 from coverlane.application.policies import POLICIES, policies_named
@@ -40,6 +41,8 @@ from coverlane.domain.certificate import (
     FieldName,
     FieldStatus,
     FieldValue,
+    Reading,
+    Remarks,
     parse_value,
 )
 from coverlane.domain.document import Box, Document, Line, Word
@@ -69,6 +72,8 @@ _MOST_WORDS = {"number": 4, "date": 3, "limit": 4, "insurer": 9, "name": 12}
 
 _TABLE = re.compile(r"type of insurance|policy number", re.I)
 _REMARKS = re.compile(r"description of op\w*\s*/|operations\s*/|locations|vehicles", re.I)
+# A row of the table can have a word such as "vehicles", but not this.
+_WHOLE_LABEL = re.compile(r"description\w* of op\w*\s*/|operations\s*/\s*loc", re.I)
 _HOLDER = re.compile(r"certificate holder\W*(cancellation\W*)?$", re.I)
 # Where the remarks start if no label is readable, as a part of the text's height.
 _USUAL_REMARKS = 0.66
@@ -108,11 +113,24 @@ _COLUMNS: Mapping[FieldName, Mapping[str, Box]] = {
 _NO_REMARKS = RemarkAnswers(additional_insured=None, waiver_of_subrogation=None)
 # The number that insurers have on the form, if it touches the name.
 _COMPANY_NUMBER = re.compile(r"\d{5}$")
+# Nobody reads a longer list with care.
+_MOST_REMARKS = 5
 
 
-def compare(boxes: Boxes, document: Document, page: int) -> dict[FieldName, ExtractedField]:
+def compare(boxes: Boxes, document: Document, page: int) -> Reading:
     """Return every field. The boxes were copied from a picture of the given page."""
-    return _Comparison(boxes, document, page).fields()
+    return _Comparison(boxes, document, page).reading()
+
+
+@dataclass(frozen=True)
+class _Remark:
+    """A line outside the table with a date or an amount."""
+
+    line: Line
+    # The dates and limits that it could change.
+    fields: Set[FieldName]
+    # Any of them could exist, although the table has none.
+    policies: Set[str]
 
 
 @dataclass(frozen=True)
@@ -121,7 +139,7 @@ class _Comparison:
     document: Document
     page: int
 
-    def fields(self) -> dict[FieldName, ExtractedField]:
+    def reading(self) -> Reading:
         seen: _Matches = {name: [] for name in FieldName}
         for policy in POLICIES:
             seen |= self._policy(policy)
@@ -134,8 +152,7 @@ class _Comparison:
             )
             explained = {name: found.get(name) or matches for name, matches in seen.items()}
             seen = seen | found
-        doubtful = fields_left_out(seen, self._free_text) & (DATES | LIMITS)
-        doubtful |= {
+        doubtful = {
             name
             for policy in POLICIES
             if self._has_another_date(policy, explained)
@@ -143,7 +160,29 @@ class _Comparison:
             if name.startswith(policy) and name not in LIMITS
         }
         doubtful |= {name for name in LIMITS if self._lacks_a_limit(name)} | limits_cut_off(seen)
-        stated = tuple(policy for policy in POLICIES if self._may_be_stated(policy))
+        with_dates = self._policies_with_dates
+        remarks: list[_Remark] = []
+        for line in self._free_text:
+            remark = self._remark(line, seen)
+            if line.number not in self._outside_table:
+                doubtful |= remark.fields
+                with_dates = with_dates | remark.policies
+            elif remark.fields or remark.policies:
+                remarks.append(remark)
+        fields = self._fields(
+            seen,
+            doubtful.union(*(remark.fields for remark in remarks)),
+            with_dates.union(*(remark.policies for remark in remarks)),
+        )
+        if not remarks:
+            return Reading(fields)
+        settled = self._fields(seen, doubtful, with_dates)
+        return Reading(fields, _open_remarks(remarks, fields, settled))
+
+    def _fields(
+        self, seen: _Matches, doubtful: Set[FieldName], with_dates: Set[str]
+    ) -> dict[FieldName, ExtractedField]:
+        stated = tuple(policy for policy in POLICIES if self._may_be_stated(policy, with_dates))
         return {
             name: self._answer(name)
             if name in LABELS
@@ -188,7 +227,7 @@ class _Comparison:
         differ = len({_plain(number) for number in numbers}) > 1
         return differ and len(self._values[name]) < len(numbers)
 
-    def _may_be_stated(self, policy: str) -> bool:
+    def _may_be_stated(self, policy: str, with_dates: Set[str]) -> bool:
         """Whether the certificate has the policy, although the model skipped some or all of it."""
         copied = any(
             values
@@ -196,7 +235,7 @@ class _Comparison:
             # An insurer alone is not a policy.
             if name.startswith(policy) and not name.endswith("_insurer")
         )
-        return copied or len(self._all_forms) > 1 or policy in self._policies_with_dates
+        return copied or len(self._all_forms) > 1 or policy in with_dates
 
     def _answer(self, name: FieldName) -> ExtractedField:
         """Read a yes/no field, which is a letter in a column, or a sentence in the remarks."""
@@ -548,17 +587,20 @@ class _Comparison:
 
     @cached_property
     def _policies_with_dates(self) -> set[str]:
-        """Return the policies that a date can belong to, whatever the model says."""
+        """Return the policies that a date in the table can belong to, whatever the model says."""
         found: set[str] = set()
         for line in self._table:
             found |= self._policy_of_line[line.number] if _has_date(line) else set()
-        for line in self._free_text:
-            # Such as "umbrella policy ends 03/31/2027". Without a name, it can be any policy.
-            if _has_date(line):
-                found |= policies_named(line.text) or set(POLICIES)
-            elif any(looks_like_amount(line.words, index) for index in range(len(line.words))):
-                found |= policies_named(line.text)
         return found
+
+    def _remark(self, line: Line, seen: _Matches) -> _Remark:
+        policies: Set[str] = frozenset()
+        if _has_date(line):
+            # Such as "umbrella policy ends 03/31/2027". Without a name, it can be any policy.
+            policies = policies_named(line.text) or set(POLICIES)
+        elif any(looks_like_amount(line.words, index) for index in range(len(line.words))):
+            policies = policies_named(line.text)
+        return _Remark(line, fields_left_out(seen, [line]) & (DATES | LIMITS), policies)
 
     @cached_property
     def _policy_of_line(self) -> dict[int, Set[str]]:
@@ -613,14 +655,37 @@ class _Comparison:
         return (labels or low or [len(self._lines)])[0]
 
     @cached_property
+    def _headings(self) -> int:
+        """Return the line with the headings of the table, or -1."""
+        return next((i for i, line in enumerate(self._lines) if _TABLE.search(line.text)), -1)
+
+    @cached_property
     def _lines_below_table(self) -> list[Line]:
         """Everything from the remarks on, also if their unreadable label is higher than usual."""
-        in_box = self._layout.words_in(form_layout.BELOW_TABLE, self._lines) if self._layout else []
-        if in_box:
-            return self._lines[min(self._lines.index(line) for line, _ in in_box) :]
         # A company's name can have the words of the label, such as "Vehicles".
-        table = next((i for i, line in enumerate(self._lines) if _TABLE.search(line.text)), -1)
-        return self._lines[self._find_remarks(after=table) :]
+        return self._below_table_box or self._lines[self._find_remarks(self._headings) :]
+
+    @cached_property
+    def _below_table_box(self) -> list[Line]:
+        """Everything from the remarks on by the form's layout, or nothing if that is unknown."""
+        in_box = self._layout.words_in(form_layout.BELOW_TABLE, self._lines) if self._layout else []
+        first = min((self._lines.index(line) for line, _ in in_box), default=len(self._lines))
+        return self._lines[first:]
+
+    @cached_property
+    def _outside_table(self) -> Set[int]:
+        """Return the lines that a person may set aside, because they are no rows of the table.
+
+        A guess where the remarks start is not enough for that.
+        """
+        labels = [
+            index
+            for index, line in enumerate(self._lines)
+            if index > self._headings and _WHOLE_LABEL.search(line.text)
+        ]
+        below = self._below_table_box or (self._lines[labels[0] :] if labels else [])
+        others = [line for line in self.document.lines if line.page != self.page]
+        return {line.number for line in below + others}
 
     @cached_property
     def _table(self) -> list[Line]:
@@ -636,6 +701,23 @@ class _Comparison:
         ends = [index for index, line in enumerate(below) if _HOLDER.search(line.text)]
         remarks = below[: ends[-1]] if ends else below
         return remarks + [line for line in self.document.lines if line.page != self.page]
+
+
+def _open_remarks(
+    remarks: Sequence[_Remark],
+    fields: Mapping[FieldName, ExtractedField],
+    settled: Mapping[FieldName, ExtractedField],
+) -> Remarks | None:
+    """Return the remarks that are the only doubt about some fields, for one question (ADR 32)."""
+    waiting = {name for name in FieldName if settled[name].status != fields[name].status}
+    values = {name for name in waiting if settled[name].status is FieldStatus.FOUND}
+    places = tuple(
+        whole_line(remark.line)
+        for remark in remarks
+        if remark.fields & values
+        or any(name.startswith(tuple(remark.policies)) for name in waiting - values)
+    )
+    return Remarks(places, frozenset(waiting)) if 0 < len(places) <= _MOST_REMARKS else None
 
 
 def _numbers(words: Sequence[Word]) -> list[Word]:

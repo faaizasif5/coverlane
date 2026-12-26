@@ -8,7 +8,7 @@ import pytest
 from coverlane.application.boxes import Boxes
 from coverlane.application.policies import POLICIES
 from coverlane.application.witness import compare
-from coverlane.domain.certificate import ExtractedField, FieldName, FieldStatus
+from coverlane.domain.certificate import ExtractedField, FieldName, FieldStatus, Reading
 from coverlane.domain.document import Box, Document, Line
 from tests.scans import (
     AUTO,
@@ -52,6 +52,12 @@ def document(page: Page, *others: Page, scale: float = 1) -> Document:
 def fields(
     copied: Boxes | None = None, page: Page = PAGE, *others: Page, scale: float = 1
 ) -> dict[FieldName, ExtractedField]:
+    return reading(copied, page, *others, scale=scale).fields
+
+
+def reading(
+    copied: Boxes | None = None, page: Page = PAGE, *others: Page, scale: float = 1
+) -> Reading:
     return compare(copied or boxes(), document(page, *others, scale=scale), 1)
 
 
@@ -535,7 +541,7 @@ def test_a_page_without_any_label_confirms_nothing_but_names() -> None:
 
 
 def test_a_page_without_text_is_no_problem() -> None:
-    result = compare(boxes(), replace(document(PAGE), lines=()), 1)
+    result = compare(boxes(), replace(document(PAGE), lines=()), 1).fields
 
     assert FOUND not in {field.status for field in result.values()}
 
@@ -937,3 +943,190 @@ def test_a_label_right_before_a_policy_number_is_not_a_part_of_it() -> None:
     result = fields(page=changed(304, {250: "No: GL-SYN-1001"}))
 
     assert result[GL_NUMBER].status is FOUND
+
+
+EVENT = "Event on 10/03/2026 through 10/11/2026."
+DATES = {GL_STARTS, GL_ENDS, FieldName.AUTO_LIABILITY_EFFECTIVE_DATE, AUTO_ENDS}
+# The certificate has none of these policies.
+NOT_STATED = {name for name in FieldName if name.startswith(("workers_compensation_", "umbrella_"))}
+
+
+def with_remarks(*remarks: str, page: Page = PAGE) -> Page:
+    return page | {540 + 10 * index: {40: remark} for index, remark in enumerate(remarks)}
+
+
+def test_an_unexplained_remark_is_shown_with_what_waits_only_for_it() -> None:
+    result = reading(page=with_remarks(EVENT))
+
+    assert result.remarks
+    [place] = result.remarks.places
+    assert (place.page, place.quote, place.box) == (1, EVENT, Box(40, 540, 192, 548))
+    assert result.remarks.fields == DATES | NOT_STATED
+    # Until a person says so, nothing changes.
+    assert {result.fields[name].status for name in DATES} == {UNCONFIRMED}
+    assert {result.fields[name].status for name in NOT_STATED} == {UNCLEAR}
+
+
+@pytest.mark.parametrize(
+    "remark",
+    [
+        EVENT,
+        "General liability ends 03/31/2027.",
+        "Leased equipment: $400,000",
+        "Excess policy, $5,000,000, ends 07/01/2027",
+        "Workers compensation: $500,000",
+    ],
+)
+def test_without_the_remark_its_fields_would_have_been_read(remark: str) -> None:
+    result, plain = reading(page=with_remarks(remark)), fields()
+
+    assert result.remarks
+    settled = {UNCONFIRMED: FOUND, UNCLEAR: MISSING}
+    assert {
+        name: settled[field.status] if name in result.remarks.fields else field.status
+        for name, field in result.fields.items()
+    } == {name: field.status for name, field in plain.items()}
+    assert {name: field.value for name, field in result.fields.items()} == {
+        name: field.value for name, field in plain.items()
+    }
+
+
+def test_a_remark_on_another_page_is_shown_there() -> None:
+    result = reading(None, PAGE, {100: {40: EVENT}})
+
+    assert result.remarks
+    assert [place.page for place in result.remarks.places] == [2]
+
+
+@pytest.mark.parametrize(
+    ("name", "top", "texts"),
+    [
+        pytest.param(GL_EACH, 280, {540: "$ 9,000,000"}, id="another amount"),
+        pytest.param(GL_ENDS, 304, {390: "06/30/2028"}, id="another date"),
+        pytest.param(GL_ENDS, 292, {390: "05/05/2025"}, id="a second row"),
+        pytest.param(WORKERS_NUMBER, 452, {340: "08/01/2026"}, id="a policy that was skipped"),
+    ],
+)
+def test_a_field_with_another_doubt_does_not_wait_only_for_the_remark(
+    name: FieldName, top: int, texts: dict[int, str]
+) -> None:
+    remark = "Event on 10/03/2026, $400,000"
+    result = reading(page=changed(top, texts, with_remarks(remark)))
+
+    assert fields(page=changed(top, texts))[name].status in (UNCONFIRMED, UNCLEAR)
+    assert result.remarks
+    assert result.remarks.fields
+    assert name not in result.remarks.fields
+
+
+def test_a_limit_that_can_be_cut_off_does_not_wait_only_for_the_remark() -> None:
+    copied = boxes(GENERAL | {"each_occurrence": "$ 1,000,"}, AUTO)
+    page = changed(280, {540: "$ 1,000,"}, with_remarks("Event on 10/03/2026, $400,000"))
+
+    result = reading(copied, page)
+
+    assert result.fields[GL_EACH].value == 1_000
+    assert result.remarks
+    assert result.remarks.fields & {GL_EACH, GL_AGGREGATE} == {GL_AGGREGATE}
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        # The layout of the form still says where the table ends.
+        pytest.param(changed(575, {21: "#"}, FORM_PAGE), id="no label"),
+        pytest.param(changed(197, {60: "Example Vehicles LLC"}, FORM_PAGE), id="a name like it"),
+    ],
+)
+def test_a_row_of_the_table_is_never_a_remark(page: Page) -> None:
+    # The model skipped a policy, so the dates and amounts of its row are unexplained.
+    copied = boxes(GENERAL, AUTO, UMBRELLA)
+
+    alone = reading(copied, page)
+    both = reading(copied, changed(590, {21: "Event on 10/03/2026"}, page))
+
+    assert alone.fields[WORKERS_NUMBER].status is UNCLEAR
+    assert alone.remarks is None
+    assert both.remarks
+    assert [place.quote for place in both.remarks.places] == ["Event on 10/03/2026"]
+    assert GL_ENDS in both.remarks.fields
+    assert not any(name.startswith("workers_compensation_") for name in both.remarks.fields)
+
+
+@pytest.mark.parametrize("row", ["OWNED VEHICLES", "HIRED / VEHICLES", "ALL LOCATIONS"])
+def test_a_row_with_a_word_of_the_label_does_not_end_the_table(row: str) -> None:
+    # The model skipped the policy below that row.
+    workers = {250: "WC-SYN-3003", 340: "08/01/2026", 390: "07/31/2027"}
+
+    result = reading(page=PAGE | {380: {60: row}, 452: workers})
+
+    assert result.fields[WORKERS_NUMBER].status is UNCLEAR
+    assert result.remarks is None
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        pytest.param({520: {40: "#"}}, id="no label"),
+        pytest.param(
+            {260: {40: "#"}, 192: {40: "Example Vehicles LLC"}}, id="a name and no headings"
+        ),
+        pytest.param({192: {40: "Example Vehicles LLC"}}, id="a name like the label"),
+        pytest.param(
+            {150: {40: "DESCRIPTION OF OPERATIONS / LOCATIONS"}}, id="the label above the table"
+        ),
+    ],
+)
+def test_nothing_is_asked_if_a_row_of_the_table_could_be_meant(page: Page) -> None:
+    result = reading(page=with_remarks("Event on 10/03/2026", page=PAGE | page))
+
+    assert result.fields[GL_ENDS].status is UNCONFIRMED
+    assert result.remarks is None
+
+
+def test_the_label_is_enough_if_the_headings_of_the_table_are_unreadable() -> None:
+    result = reading(page=with_remarks("Event on 10/03/2026", page=PAGE | {260: {40: "#"}}))
+
+    assert result.remarks
+    assert [place.quote for place in result.remarks.places] == ["Event on 10/03/2026"]
+
+
+def test_the_limits_of_only_one_of_two_policies_do_not_wait_only_for_the_remark() -> None:
+    second = GENERAL | {"policy_number": "GL-SYN-9009", "aggregate": None}
+
+    result = reading(boxes(GENERAL, second, AUTO), with_remarks("Leased equipment: $400,000"))
+
+    assert result.remarks
+    assert result.remarks.fields & {GL_AGGREGATE, AUTO_LIMIT} == {AUTO_LIMIT}
+
+
+@pytest.mark.parametrize(
+    ("top", "texts", "remark"),
+    [
+        pytest.param(366, {340: "~~", 390: "~~"}, "Auto liability ends 03/31/2027.", id="dates"),
+        pytest.param(352, {540: "~~"}, "Auto liability: $400,000", id="a limit"),
+    ],
+)
+def test_only_remarks_that_something_waits_for_are_shown(
+    top: int, texts: dict[int, str], remark: str
+) -> None:
+    unread = changed(top, texts)
+
+    alone = reading(page=with_remarks(remark, page=unread))
+    both = reading(page=with_remarks(remark, EVENT, "Work at the site.", page=unread))
+
+    assert alone.remarks is None
+    assert both.remarks
+    assert [place.quote for place in both.remarks.places] == [EVENT]
+
+
+def test_nothing_is_asked_without_such_a_remark() -> None:
+    assert reading().remarks is None
+
+
+@pytest.mark.parametrize(("count", "is_asked"), [(5, True), (6, False)])
+def test_a_long_list_of_remarks_is_not_asked_about(count: int, is_asked: bool) -> None:
+    result = reading(page=with_remarks(*[EVENT] * count))
+
+    assert (result.remarks is not None) == is_asked
+    assert result.fields[GL_ENDS].status is UNCONFIRMED
