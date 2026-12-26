@@ -147,10 +147,26 @@ test("the demo says why a slow bot check takes long", async ({ page }) => {
   }
 });
 
-test("anyone can read the privacy page", async ({ page }) => {
+test("the privacy page says who gets the data, not how the app is built", async ({
+  page,
+}) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Privacy" }).click();
   await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
+  const text = page.getByRole("main");
+  for (const fact of [
+    "outside AI service",
+    "it can miss some",
+    "after 24 hours",
+    "until you ask us to delete it",
+    "see your IP address",
+    "that keep you signed in",
+  ]) {
+    await expect(text).toContainText(fact);
+  }
+  await expect(text).not.toContainText(
+    /groq|supabase|vercel|render\b|cloudflare/i,
+  );
 });
 
 test("every public page has the same frame", async ({ page }) => {
