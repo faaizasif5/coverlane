@@ -2,6 +2,28 @@
 
 Notable changes to Coverlane, one entry per release.
 
+## v0.8.0 - 2026-12-26
+
+A person has less to answer if a certificate has a remark that the app cannot explain, such as the date of an event. On the saved readings of 60 real certificates, 13 have such a question. If a person answers "No", which was right on all 13, they give 81 answers on these instead of 176, and 439 instead of 534 on all 60. An answer is one tick or one typed value, and the question counts as one. The app reads certificates exactly as v0.7.1 does, so a person still confirms each one ([ADR 32](docs/adr/0032-one-question-for-remarks.md)).
+
+### Added
+
+- If a date or an amount outside the table of policies is the only reason to doubt some fields, the review page shows that line and asks once whether it changes or adds a date or limit. "No" settles these fields, but a missing policy still needs its own tick. "Yes, or I'm not sure" leaves each field to its own answer, as before
+- A "No" is its own step in the history of a check, "Remarks set aside"
+
+### Changed
+
+- The review page no longer says that nothing confirms the values marked "Please check". That was not true for a limit that can be cut off
+
+### Known gaps
+
+- One wrong "No" accepts several values at once. Before, each needed its own tick.
+- We have no real certificate on which "Yes" is right, so that was only tested with invented ones.
+- The app does not ask if it read only the text, such as in the demo's samples or after Groq's free limit is used up. It also does not ask about more than five lines, or about a line on the certificate's page that could be a row of the table.
+- If another page has a table of policies, its rows can be in the question. A wrong "No" can then set one aside.
+- Certificates that were read before this release do not get the question.
+- The answers were counted by a script. Nobody has timed a person.
+
 ## v0.7.1 - 2026-12-26
 
 Fewer mistakes look certain on scans, and slightly more values need a person. On ten new scans, v0.7.0 showed three wrong values as read and suggested five wrong "yes" answers. On the same scans, this version shows no wrong value as read and suggests one wrong "yes". 57% of the fields are correct without a person, compared with 58% before ([results](docs/evals.md), whose table is from before the fix for limits).
