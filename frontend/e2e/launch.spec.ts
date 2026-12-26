@@ -189,6 +189,28 @@ test("the sign-in page explains itself and what went wrong", async ({
   await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
 });
 
+test("a shared link has a title and a picture", async ({ page, request }) => {
+  await page.goto("/");
+  await expect(page).toHaveTitle(/^Coverlane \| ./);
+  const content = (name: string) =>
+    page.locator(`meta[property="${name}"], meta[name="${name}"]`);
+  await expect(content("og:title")).toHaveAttribute("content", /Coverlane/);
+  await expect(content("og:image:alt")).toHaveAttribute("content", /expired/);
+  await expect(content("twitter:card")).toHaveAttribute(
+    "content",
+    "summary_large_image",
+  );
+  for (const picture of [
+    await content("og:image").getAttribute("content"),
+    await page.locator("link[rel='apple-touch-icon']").getAttribute("href"),
+  ]) {
+    // The address of the live site is only known there.
+    const { pathname } = new URL(picture ?? "", page.url());
+    const response = await request.get(pathname);
+    expect(response.headers()["content-type"]).toBe("image/png");
+  }
+});
+
 test("every public page has the same frame", async ({ page }) => {
   await page.goto("/");
   await tryDemo(page);
