@@ -246,15 +246,29 @@ test("a forged return link signs nobody in and leads nowhere else", async ({
 
 /** Someone with an account is never asked to sign in again, or sent to a demo that is not one. */
 async function expectWayBackToTheApp(page: Page) {
-  for (const path of ["/", "/privacy", "/sign-in"]) {
+  for (const path of [
+    "/",
+    "/demo-ended",
+    "/privacy",
+    "/sign-in",
+    "/sign-in?reason=old_link",
+  ]) {
     await page.goto(path);
     const wayBack = page.getByRole("link", { name: "Open the app" }).first();
     await expect(wayBack, path).toHaveAttribute("href", "/dashboard");
     await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0);
     await expect(
-      page.getByRole("button", { name: /Try the demo|Email me a link/ }),
+      page.getByRole("button", { name: /demo|Email me a link/ }),
     ).toHaveCount(0);
   }
+
+  // The API can refuse a session that looks fine to the page. The demo would use the same one.
+  await page.goto("/sign-in?reason=refused");
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /demo/ })).toHaveCount(0);
+
+  await page.goto("/");
   await page.getByRole("link", { name: "Open the app" }).first().click();
   await expect(page.getByRole("link", { name: VENDOR })).toBeVisible();
 }

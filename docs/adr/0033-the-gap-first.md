@@ -13,8 +13,8 @@ The first landing page opened with a picture of a form in which everything is fi
 - **Every value on the page comes from one sample,** and the parts of the certificate, the result and the email are the sample's own. We never show an invented customer, quote or number.
 - **On the dark green, "expired" is a light red.** The plain red is not readable there. Amber keeps meaning "expires soon".
 - **Sign-in, welcome and demo ended share a page in two halves,** `SplitPage`. The green half has the same bars without their names, because there they only decorate.
-- **Somebody with an account sees "Open the app"** instead of "Sign in" and "Try the demo". A visitor in the demo still sees both, because they have no account.
-- **So these pages refresh the session like the pages inside the app,** but never send anybody away. A page cannot store a refreshed session itself, and using it up without storing it would sign the person out.
+- **Somebody with an account sees "Open the app"** instead of "Sign in" and "Try the demo". A visitor in the demo still sees both, because they have no account. The only exception is a session that the API refused: "Sign out" stands there instead, because the app and the demo would both use that session again.
+- **So these pages refresh the session like the pages inside the app,** but never send anybody away. A page cannot store a refreshed session itself, and using it up without storing it would sign the person out. If the sign-in service does not answer, the proxy hides the session from the page, which then shows what any visitor sees. Otherwise the page would wait a second time.
 - **The privacy page says who gets the data and why, not which company it is.** It names Google, because people choose it to sign in, and says that an outside AI service reads each upload. The companies are listed in the [deployment guide](../deploy.md). A test keeps their names out of the page.
 - **Google's button follows [Google's rules](https://developers.google.com/identity/branding-guidelines),** with its logo, colors and font.
 

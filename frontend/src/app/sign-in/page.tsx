@@ -27,8 +27,9 @@ export default async function SignInPage({
 }: PageProps<"/sign-in">) {
   const { reason, method } = await searchParams;
   const problem = typeof reason === "string" ? problemFor(reason) : undefined;
-  // The API can refuse a session that looks fine here, so a problem always leads to the form.
-  if (!problem && (await hasAccount())) return <AlreadySignedIn />;
+  // The API refused a session that may look fine here.
+  const isRefused = reason === "refused";
+  if (!isRefused && (await hasAccount())) return <AlreadySignedIn />;
 
   const hasOtherWays = isEmailLinkEnabled() || isGoogleEnabled();
   const showsPassword =
@@ -65,7 +66,16 @@ export default async function SignInPage({
           </Link>
         </p>
       )}
-      {isDemoEnabled() && (
+      {isRefused && (
+        <section className="space-y-4 border-t pt-6">
+          <p className="text-muted-foreground">
+            Or sign out in this browser and start again.
+          </p>
+          <SignOutButton />
+        </section>
+      )}
+      {/* It would go on with the session that was refused. */}
+      {isDemoEnabled() && !isRefused && (
         <section className="space-y-4 border-t pt-6">
           <p className="text-muted-foreground">
             Just looking? The demo needs no account.
@@ -86,13 +96,19 @@ function AlreadySignedIn() {
         <Button asChild size="lg">
           <Link href="/dashboard">Open the app</Link>
         </Button>
-        <form action={signOut}>
-          <Button type="submit" variant="outline" size="lg">
-            Sign out
-          </Button>
-        </form>
+        <SignOutButton />
       </div>
     </SplitPage>
+  );
+}
+
+function SignOutButton() {
+  return (
+    <form action={signOut}>
+      <Button type="submit" variant="outline" size="lg">
+        Sign out
+      </Button>
+    </form>
   );
 }
 
