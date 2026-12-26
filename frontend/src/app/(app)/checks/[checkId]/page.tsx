@@ -88,7 +88,11 @@ async function Check({
         </>
       }
     >
-      <HighlightProvider fields={review.fields}>
+      <HighlightProvider
+        fields={review.fields}
+        // An API from before ADR 32 has no such list.
+        remarks={review.remarks?.places ?? []}
+      >
         <Workspace
           certificate={<CertificatePanel checkId={review.id} />}
           workLabel={
@@ -106,10 +110,17 @@ async function Check({
 
 /** What there is to do now, and what has been done. */
 function Work({ review }: { review: Review }) {
-  const { id, status, fields, findings, email } = review;
+  const { id, status, fields, remarks, findings, email } = review;
   const isBroken = review.fault !== null;
   if (status === "awaiting_confirmation") {
-    return <FieldsForm checkId={id} fields={fields} isBroken={isBroken} />;
+    return (
+      <FieldsForm
+        checkId={id}
+        fields={fields}
+        remarks={remarks ?? null}
+        isBroken={isBroken}
+      />
+    );
   }
   return (
     <>

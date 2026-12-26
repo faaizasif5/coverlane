@@ -11,6 +11,7 @@ import pytest
 from api_client import client_for, signed_in
 from fastapi.testclient import TestClient
 from folder_storage import FolderStorage
+from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 from recorded import CERTIFICATES, VENDOR, run_check
 from runs import (
@@ -337,6 +338,67 @@ def test_a_value_to_check_needs_its_own_answer(
         f"/checks/{run_id}/confirmation", headers=headers, json={**body, "compared": [EXPIRY]}
     )
     assert accepted.status_code == 204
+
+
+def test_a_person_sees_the_remarks_and_answers_once_for_what_waits_for_them(
+    admin: psycopg.Connection,
+    client: TestClient,
+    headers: dict[str, str],
+    worker: Worker,
+    run_id: UUID,
+) -> None:
+    worker.run_next_job()
+    assert review(client, headers, run_id)["remarks"] is None
+    admin.execute(
+        """
+        UPDATE app.extracted_fields SET status = 'unconfirmed'
+        WHERE check_run_id = %s AND name = %s
+        """,
+        [run_id, EXPIRY],
+    )
+    place = {"page": 1, "quote": "Event on 10/03/2026", "box": [40, 540.5, 192, 548]}
+    admin.execute(
+        "UPDATE app.check_runs SET remarks = %s WHERE id = %s",
+        [Jsonb({"places": [place], "fields": [EXPIRY]}), run_id],
+    )
+
+    assert review(client, headers, run_id)["remarks"] == {
+        "places": [
+            {
+                "page": 1,
+                "quote": "Event on 10/03/2026",
+                "box": {"left": 40, "top": 540.5, "right": 192, "bottom": 548},
+            }
+        ],
+        "fields": [EXPIRY],
+    }
+    path, body = f"/checks/{run_id}/confirmation", as_extracted(admin, run_id)
+    refused = client.post(path, headers=headers, json=body)
+    assert (refused.status_code, refused.json()["code"]) == (422, "invalid_fields")
+    accepted = client.post(path, headers=headers, json={**body, "remarks_change_nothing": True})
+    assert accepted.status_code == 204
+    assert events(admin, run_id)[-2:] == ["remarks_set_aside", "fields_confirmed"]
+
+
+def test_nobody_answers_for_the_remarks_of_another_organization(
+    admin: psycopg.Connection,
+    client: TestClient,
+    auth: AuthServer,
+    worker: Worker,
+    run_id: UUID,
+) -> None:
+    worker.run_next_job()
+    admin.execute(
+        "UPDATE app.check_runs SET remarks = %s WHERE id = %s",
+        [Jsonb({"places": [], "fields": [EXPIRY]}), run_id],
+    )
+    other = signed_in(auth, create_tenant(admin, "Theirs").user_id)
+    body = {**as_extracted(admin, run_id), "remarks_change_nothing": True}
+
+    response = client.post(f"/checks/{run_id}/confirmation", headers=other, json=body)
+
+    assert response.status_code == 404
+    assert run_status(admin, run_id) == "awaiting_confirmation"
 
 
 def test_only_one_of_two_confirmations_at_once_counts(

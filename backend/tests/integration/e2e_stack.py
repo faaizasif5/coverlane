@@ -3,8 +3,8 @@
 Usage: python e2e_stack.py prepare | api | worker | clean
 
 They differ from the real ones in four ways: their own database, recorded LLM replies, a fixed
-date, because the policies on the sample certificates expire, and one file with values that nothing
-confirms, because the samples have none and no picture is sent to a model here.
+date, because the policies on the sample certificates expire, and two files that a picture would
+leave to a person, because no picture is sent to a model here.
 """
 
 import hashlib
@@ -24,7 +24,13 @@ from recorded import CERTIFICATES, RecordedLlm
 from coverlane.api.app import build_app
 from coverlane.api.caller import current_date
 from coverlane.application.fields import CertificateFile, CertificateReader
-from coverlane.domain.certificate import ExtractedField, FieldName, FieldStatus
+from coverlane.domain.certificate import (
+    ExtractedField,
+    FieldName,
+    FieldStatus,
+    Reading,
+    Remarks,
+)
 from coverlane.infrastructure.database import create_pool
 from coverlane.infrastructure.pdf_process import read_pdf_safely
 from coverlane.infrastructure.supabase_storage import SupabaseStorage
@@ -35,17 +41,37 @@ from coverlane.worker.runner import Worker
 DATABASE = "coverlane_e2e"
 TODAY = date(2027, 1, 15)
 PORT = 8100
-# The browser test adds the same comment to the end of the file.
-UNSURE_FILE = hashlib.sha256(
-    (CERTIFICATES / "complete_table.pdf").read_bytes() + b"\n%unsure\n"
-).hexdigest()
+
+
+def _with_comment(comment: bytes) -> str:
+    """The browser test adds the same comment to the end of the file."""
+    data = (CERTIFICATES / "complete_table.pdf").read_bytes()
+    return hashlib.sha256(data + b"\n%" + comment + b"\n").hexdigest()
+
+
+UNSURE_FILE, REMARKED_FILE = _with_comment(b"unsure"), _with_comment(b"remarked")
 
 
 class UnsureReader(CertificateReader):
-    """Reads one file as if nothing confirmed two of its values, one of them without a place."""
+    """Reads one file as if nothing confirmed two of its values, one of them without a place.
 
-    def read(self, file: CertificateFile) -> dict[FieldName, ExtractedField]:
-        fields = super().read(file)
+    Another one, as if a remark could change the auto policy's dates or be about an umbrella.
+    """
+
+    def read(self, file: CertificateFile) -> Reading:
+        reading = super().read(file)
+        fields = reading.fields
+        if file.sha256 == REMARKED_FILE:
+            dates = {FieldName.AUTO_LIABILITY_EFFECTIVE_DATE, FieldName.AUTO_LIABILITY_EXPIRY_DATE}
+            umbrella = {name for name in FieldName if name.startswith("umbrella_")}
+            for name in dates:
+                fields[name] = replace(fields[name], status=FieldStatus.UNCONFIRMED)
+            for name in umbrella:
+                fields[name] = ExtractedField(FieldStatus.UNCLEAR)
+            place = fields[FieldName.CERTIFICATE_HOLDER].evidence
+            assert place
+            remark = replace(place, quote="Event on 10/03/2026 through 10/11/2026")
+            return Reading(fields, Remarks((remark,), frozenset(dates | umbrella)))
         if file.sha256 == UNSURE_FILE:
             auto, umbrella = (
                 FieldName.AUTO_LIABILITY_POLICY_NUMBER,
@@ -54,7 +80,7 @@ class UnsureReader(CertificateReader):
             unsure = FieldStatus.UNCONFIRMED
             fields[auto] = replace(fields[auto], status=unsure, evidence=None)
             fields[umbrella] = replace(fields[umbrella], status=unsure)
-        return fields
+        return reading
 
 
 def prepare() -> None:

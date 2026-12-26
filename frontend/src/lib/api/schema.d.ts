@@ -430,6 +430,11 @@ export interface components {
              * @default []
              */
             compared: components["schemas"]["FieldName"][];
+            /**
+             * Remarks Change Nothing
+             * @default false
+             */
+            remarks_change_nothing: boolean;
         };
         /** CurrentOrganizationResponse */
         CurrentOrganizationResponse: {
@@ -583,6 +588,16 @@ export interface components {
              */
             email_draft_id: string;
         };
+        /**
+         * RemarksResponse
+         * @description Text with a date or an amount that nothing explains, for one question to the person.
+         */
+        RemarksResponse: {
+            /** Places */
+            places: components["schemas"]["EvidenceResponse"][];
+            /** Fields */
+            fields: components["schemas"]["FieldName"][];
+        };
         /** RequirementsChange */
         RequirementsChange: {
             /** General Liability Each Occurrence */
@@ -662,6 +677,7 @@ export interface components {
             vendor: components["schemas"]["CheckedVendor"];
             /** Fields */
             fields: components["schemas"]["FieldResponse"][];
+            remarks: components["schemas"]["RemarksResponse"] | null;
             /** Confirmed At */
             confirmed_at: string | null;
             /** Findings */

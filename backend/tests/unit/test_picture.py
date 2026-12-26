@@ -41,10 +41,10 @@ class FailingLlm:
 def test_the_pictures_are_sent_and_the_reply_is_compared() -> None:
     llm = FakeLlm(REPLY)
 
-    fields = PictureReader(Drawing(), llm).read(b"", certificate(PAGE))
+    reading = PictureReader(Drawing(), llm).read(b"", certificate(PAGE))
 
-    assert fields
-    assert fields[FieldName.GENERAL_LIABILITY_POLICY_NUMBER].status is FieldStatus.FOUND
+    assert reading
+    assert reading.fields[FieldName.GENERAL_LIABILITY_POLICY_NUMBER].status is FieldStatus.FOUND
     [request] = llm.requests
     assert request.pictures == HALVES
     # Nothing from the document is in the text, because the text on a scan is damaged.
@@ -55,11 +55,11 @@ def test_a_scan_with_damaged_text_is_read() -> None:
     damaged = changed(304, {250: "GL-SYN-1O01", 340: "O7/0l/2026"})
     data = scan(PAGE, damaged)
 
-    fields = PictureReader(draw_page, FakeLlm(REPLY)).read(data, read_pdf(data))
+    reading = PictureReader(draw_page, FakeLlm(REPLY)).read(data, read_pdf(data))
 
-    assert fields
-    number = fields[FieldName.GENERAL_LIABILITY_POLICY_NUMBER]
-    starts = fields[FieldName.GENERAL_LIABILITY_EFFECTIVE_DATE]
+    assert reading
+    number = reading.fields[FieldName.GENERAL_LIABILITY_POLICY_NUMBER]
+    starts = reading.fields[FieldName.GENERAL_LIABILITY_EFFECTIVE_DATE]
     assert (number.status, number.value) == (FieldStatus.UNCONFIRMED, "GL-SYN-1001")
     assert (starts.status, starts.value) == (FieldStatus.FOUND, date(2026, 7, 1))
 

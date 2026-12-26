@@ -91,6 +91,15 @@ class FieldResponse(_Response):
     confirmed_value: str | None
 
 
+class RemarksResponse(_Response):
+    """Text with a date or an amount that nothing explains, for one question to the person."""
+
+    places: list[EvidenceResponse]
+    # If the text changes no policy, an unconfirmed one of these counts as found, and an unclear
+    # one as missing.
+    fields: list[FieldName]
+
+
 class FindingResponse(_Response):
     rule: Rule
     outcome: Outcome
@@ -115,6 +124,7 @@ class ReviewResponse(CheckResponse):
     vendor: CheckedVendor
     # Every field, or none until the certificate has been read.
     fields: list[FieldResponse]
+    remarks: RemarksResponse | None
     confirmed_at: datetime | None
     findings: list[FindingResponse]
     email: EmailResponse | None
@@ -148,6 +158,9 @@ class Confirmation(BaseModel):
     not_on_certificate: list[FieldName]
     # Every unconfirmed value that stays as it is, because the person compared it.
     compared: list[FieldName] = []
+    # Whether the person says that the remarks are about something else. Then the fields that wait
+    # only for them need no answer of their own above.
+    remarks_change_nothing: bool = False
 
 
 class Approval(BaseModel):
@@ -177,6 +190,7 @@ def get_check_review(
         can_break=can_break and review.check.sample is not None,
         vendor=CheckedVendor.model_validate(review.vendor),
         fields=[FieldResponse.model_validate(field) for field in review.fields],
+        remarks=RemarksResponse.model_validate(review.remarks) if review.remarks else None,
         confirmed_at=review.confirmed_at,
         findings=[FindingResponse.model_validate(finding) for finding in review.findings],
         email=EmailResponse.model_validate(review.email) if review.email else None,
@@ -316,6 +330,7 @@ def post_confirmation(
             check_id,
             values,
             compared=set(confirmation.compared),
+            remarks_change_nothing=confirmation.remarks_change_nothing,
             actor=str(user_id),
         )
 

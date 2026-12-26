@@ -140,6 +140,17 @@ export function editable(name: FieldName, value: string | null): string {
   return kindOf(name) === "dollars" ? groupDigits(value) : value;
 }
 
+/** The key of the question about the remarks, among the errors. */
+export const REMARKS = "remarks";
+
+/** A person's answer about text with a date or an amount that nothing explains (ADR 32). */
+export interface RemarksAnswer {
+  /** Fields that wait only for this answer. */
+  fields: FieldName[];
+  /** Whether the text is about something else, or null without an answer. */
+  changeNothing: boolean | null;
+}
+
 export interface Answers {
   /** What each field's input says. */
   texts: Record<string, string>;
@@ -147,16 +158,34 @@ export interface Answers {
   absent: ReadonlySet<string>;
   /** Unconfirmed values that the person says they compared with the document. */
   compared: ReadonlySet<string>;
+  /** Null if there is nothing to ask about. */
+  remarks: RemarksAnswer | null;
 }
 
 export interface Reading {
   values: Record<string, string | null>;
   notOnCertificate: FieldName[];
   compared: FieldName[];
-  /** What stops the confirmation, by the name of a field or the title of a group. */
+  remarksChangeNothing: boolean;
+  /** What stops the confirmation, by the name of a field, the title of a group, or REMARKS. */
   errors: Record<string, string>;
-  /** How many fields the errors are about. */
+  /** How many fields the errors are about, and the question about the remarks. */
   open: number;
+}
+
+/** The fields as they count after the answer. The API decides the same way. */
+export function settle(
+  fields: ReviewedField[],
+  remarks: RemarksAnswer | null,
+): ReviewedField[] {
+  if (!remarks?.changeNothing) return fields;
+  return fields.map((field) => {
+    if (!remarks.fields.includes(field.name)) return field;
+    return {
+      ...field,
+      status: field.status === "unconfirmed" ? "found" : "missing",
+    };
+  });
 }
 
 /**
@@ -179,16 +208,24 @@ export function mustCompare(
  */
 export function readAnswers(
   fields: ReviewedField[],
-  { texts, absent, compared }: Answers,
+  { texts, absent, compared, remarks }: Answers,
 ): Reading {
-  const byName = new Map(fields.map((field) => [field.name, field]));
+  const byName = new Map(
+    settle(fields, remarks).map((field) => [field.name, field]),
+  );
   const reading: Reading = {
     values: {},
     notOnCertificate: [],
     compared: [],
+    remarksChangeNothing: remarks?.changeNothing ?? false,
     errors: {},
     open: 0,
   };
+  if (remarks?.changeNothing === null) {
+    reading.errors[REMARKS] =
+      "Look at the text on the certificate, then choose an answer.";
+    reading.open += 1;
+  }
   for (const group of FIELD_GROUPS) {
     for (const { name } of group.fields) {
       const text = texts[name] ?? "";
@@ -232,12 +269,15 @@ export function readAnswers(
 export function progressOf({
   values,
   notOnCertificate,
+  errors,
   open,
 }: Reading): string {
   const absent = notOnCertificate.length;
   const answered = Object.keys(values).length;
+  // The question is not a field.
+  const openFields = errors[REMARKS] ? open - 1 : open;
   return [
-    `${answered - absent} of ${answered + open} filled in`,
+    `${answered - absent} of ${answered + openFields} filled in`,
     absent > 0 && `${absent} not on the certificate`,
     open > 0 && `${open} ${open === 1 ? "needs" : "need"} you`,
   ]

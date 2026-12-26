@@ -8,8 +8,9 @@ import psycopg
 from psycopg.rows import class_row, dict_row
 
 from coverlane.application.checks import Check, get_check
+from coverlane.application.fields import remarks_from_json
 from coverlane.application.vendors import Vendor, get_vendor
-from coverlane.domain.certificate import Evidence, FieldName, FieldStatus
+from coverlane.domain.certificate import Evidence, FieldName, FieldStatus, Remarks
 from coverlane.domain.document import Box
 from coverlane.domain.rules import Outcome, Rule
 
@@ -55,6 +56,7 @@ class Review:
     vendor: Vendor
     # In the order of FieldName. Empty until the certificate has been read.
     fields: list[ReviewedField]
+    remarks: Remarks | None
     confirmed_at: datetime | None
     # In the order of the rules.
     findings: list[SavedFinding]
@@ -69,6 +71,7 @@ def get_review(connection: psycopg.Connection, organization_id: UUID, check_run_
         check=check,
         vendor=get_vendor(connection, organization_id, check.vendor_id),
         fields=_fields(connection, organization_id, check_run_id, confirmed),
+        remarks=_remarks(connection, organization_id, check_run_id),
         confirmed_at=confirmed_at,
         findings=_findings(connection, organization_id, check_run_id),
         email=_email(connection, organization_id, check_run_id),
@@ -122,6 +125,16 @@ def _fields(
         )
         for row in rows
     ]
+
+
+def _remarks(
+    connection: psycopg.Connection, organization_id: UUID, check_run_id: UUID
+) -> Remarks | None:
+    row = connection.execute(
+        "SELECT remarks FROM app.check_runs WHERE organization_id = %s AND id = %s",
+        [organization_id, check_run_id],
+    ).fetchone()
+    return remarks_from_json(row[0]) if row else None
 
 
 def _findings(
