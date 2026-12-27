@@ -11,11 +11,19 @@ import {
   uploadCertificate,
   type VendorDetails,
 } from "@/lib/api/vendors";
-import { type ActionResult, explain } from "@/lib/explain-problem";
+import type { ApiProblem } from "@/lib/api/client";
+import {
+  type ActionResult,
+  explain,
+  isInvalid,
+  NAME_NEEDED,
+} from "@/lib/explain-problem";
 
 export interface VendorFormState {
   // Shown again after a failed attempt, so nothing must be retyped.
   details: VendorDetails;
+  /** What is wrong with one of them. */
+  wrong?: Partial<Record<keyof VendorDetails, string>>;
   error?: string;
 }
 
@@ -25,8 +33,7 @@ export async function saveNewVendor(
 ): Promise<VendorFormState> {
   const details = readDetails(form);
   const result = await addVendor(details);
-  if (result.status !== "ok")
-    return { details, error: explain(result, DETAILS_NEEDED) };
+  if (result.status !== "ok") return refused(details, result);
   redirect(`/vendors/${result.data.id}`);
 }
 
@@ -37,8 +44,7 @@ export async function saveVendor(
 ): Promise<VendorFormState> {
   const details = readDetails(form);
   const result = await updateVendor(vendorId, details);
-  if (result.status !== "ok")
-    return { details, error: explain(result, DETAILS_NEEDED) };
+  if (result.status !== "ok") return refused(details, result);
   redirect(`/vendors/${vendorId}`);
 }
 
@@ -76,5 +82,14 @@ function readDetails(form: FormData): VendorDetails {
   };
 }
 
-const DETAILS_NEEDED =
-  "Enter a name of up to 200 characters and one email address, such as office@example.com.";
+/** The API does not say which one it refused. A browser already asks for both. */
+function refused(details: VendorDetails, problem: ApiProblem): VendorFormState {
+  if (!isInvalid(problem)) return { details, error: explain(problem) };
+  const hasName = /[\p{L}\p{N}]/u.test(details.name);
+  return {
+    details,
+    wrong: hasName ? { contact_email: EMAIL_NEEDED } : { name: NAME_NEEDED },
+  };
+}
+
+const EMAIL_NEEDED = "Enter one email address, such as office@example.com.";

@@ -4,13 +4,14 @@ import { useActionState } from "react";
 
 import { FormError } from "@/components/form-error";
 import { FormSection } from "@/components/form-section";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SubmitButton } from "@/components/submit-button";
+import { TextField } from "@/components/text-field";
 import { Label } from "@/components/ui/label";
 import type { Requirements } from "@/lib/api/requirements";
+import { useWrongField } from "@/lib/use-wrong-field";
 
 import { saveRequirements } from "./actions";
-import { LIMITS, toForm } from "./limits";
+import { LIMIT_NEEDED, LIMITS, toForm } from "./limits";
 import { Saved } from "./saved";
 
 export function RequirementsForm({
@@ -18,14 +19,15 @@ export function RequirementsForm({
 }: {
   requirements: Requirements;
 }) {
-  const [{ typed, version, error, hasConflict, isSaved }, action, pending] =
-    useActionState(saveRequirements, {
-      typed: toForm(requirements),
-      version: requirements.version,
-    });
+  const [state, action, pending] = useActionState(saveRequirements, {
+    typed: toForm(requirements),
+    version: requirements.version,
+  });
+  const { typed, version, wrong, error, hasConflict, isSaved } = state;
+  const form = useWrongField(state);
 
   return (
-    <form action={action} aria-labelledby="requirements">
+    <form ref={form} action={action} aria-labelledby="requirements">
       <FormSection
         id="requirements"
         title="Requirements"
@@ -43,9 +45,9 @@ export function RequirementsForm({
         }
         footer={
           <>
-            <Button type="submit" disabled={pending}>
+            <SubmitButton pending={pending}>
               {pending ? "Saving…" : "Save requirements"}
-            </Button>
+            </SubmitButton>
             <Saved>
               {!pending && isSaved ? "Saved. New checks will use these." : null}
             </Saved>
@@ -53,17 +55,16 @@ export function RequirementsForm({
         }
       >
         {LIMITS.map(({ name, label }) => (
-          <div key={name} className="space-y-2">
-            <Label htmlFor={name}>{label}</Label>
-            <Input
-              id={name}
-              name={name}
-              inputMode="numeric"
-              defaultValue={typed.limits[name]}
-              maxLength={20}
-              required
-            />
-          </div>
+          <TextField
+            key={name}
+            name={name}
+            label={label}
+            error={wrong?.includes(name) ? LIMIT_NEEDED : undefined}
+            inputMode="numeric"
+            defaultValue={typed.limits[name]}
+            maxLength={20}
+            required
+          />
         ))}
         <Label className="flex items-start gap-3 leading-normal font-normal">
           <input

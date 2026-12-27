@@ -3,7 +3,7 @@
 import { type ComponentProps, useActionState, useRef, useState } from "react";
 
 import { FormError } from "@/components/form-error";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/submit-button";
 import { passBotCheck } from "@/lib/bot-check";
 import { type ActionResult, BOT_CHECK_FAILED } from "@/lib/explain-problem";
 import type { DemoResult } from "@/lib/demo";
@@ -20,7 +20,7 @@ export function DemoButton({
 }: {
   open: (botCheckToken: string | null) => Promise<DemoResult>;
   children: string;
-} & Pick<ComponentProps<typeof Button>, "variant" | "size">) {
+} & Pick<ComponentProps<typeof SubmitButton>, "variant" | "size">) {
   const botCheck = useRef<HTMLDivElement>(null);
   const [isCheckSlow, setIsCheckSlow] = useState(false);
   const status = useApiStatus();
@@ -41,19 +41,18 @@ export function DemoButton({
 
   return (
     <form action={action} className="space-y-3">
-      <Button
-        type="submit"
+      <SubmitButton
         variant={variant}
         size={size}
         className="max-sm:w-full"
-        disabled={pending}
+        pending={pending}
       >
         {pending
           ? status === "waking"
             ? "Waking up…"
             : "Opening the demo…"
           : children}
-      </Button>
+      </SubmitButton>
       <p role="status" className="text-sm text-muted-foreground empty:hidden">
         {isCheckSlow &&
           "Checking that you are not a bot. This can take a minute. If a box appears here, please tick it."}
