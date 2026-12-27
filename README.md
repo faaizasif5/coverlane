@@ -81,31 +81,26 @@ These choices matter most:
 
 ## Measured results
 
-**On real certificates, 59% of the fields were correct without a person.** That is not good enough to skip the person, so someone confirms every certificate. We tested the version before v0.7.0 on 2026-12-25 with 10 public certificates that it had never read. Six are scans.
+**The app is built to know when it is unsure.** We tested it on 40 real, public certificates that it had never read, in four tests of ten. It read 81% to 88% of the fields correctly. Our code confirmed most of these against the document. The others are filled in and marked "Please check", because they can be wrong: between 12% and 37% of the marked values were. A few fields stay empty.
 
-| Result | Text only (240 fields) | With the picture (240 fields) |
-|---|---|---|
-| Correct value, or correctly not stated | 117 (49%) | 141 (59%) |
-| Filled in for a person to check, and right | - | 64 |
-| Filled in for a person to check, but wrong | - | 11 |
-| Left empty for a person | 102 | 23 |
-| Reported missing, but stated | 19 | 0 |
-| Wrong value shown as read | 2 | 1 |
+| Test (240 fields each) | Confirmed by code | Filled in to check, and right | Correct together | Wrong, but looked certain |
+|---|---|---|---|---|
+| Mostly clean PDFs, one scan | 80% | 8% | 88% | 0 |
+| Six scans, four clean PDFs | 59% | 27% | 85% | 1 |
+| Only scans, first test | 50% | 38% | 88% | 0 |
+| Only scans, second test | 58% | 24% | 81% | 3 |
 
-Scans are the hard part: 42% correct, compared with 84% on the other four. A second test with ten other scans got 50% correct and showed no wrong value as read. Since v0.7.0, the app also finds the form's boxes by their usual places. On ten more certificates, only one of them a scan, that got 80% correct instead of 67%, again with no wrong value shown as read. On ten more scans, v0.7.0 got 58% correct and showed three wrong values as read, all on one certificate. Since v0.7.1, a person checks these three. The live app has read the picture since 2026-12-25, as far as Groq's free limit allows. After that, it reads only the text. [What fails and why](docs/evals.md)
+Percentages are rounded, and each test used the newest version at that time. Four of 960 fields looked certain and were wrong. We fixed the cause of each afterwards, which no new test covers yet. This is why a person confirms every certificate before the rules run. On our own synthetic certificates, which have simple layouts, code confirmed 92% of the fields and accepted no wrong value.
 
-**On our own synthetic certificates,** which have simple layouts, 638 of 696 fields were correct (91.7%), 11 contradictions were rightly left to a person, 47 fields were left to a person without need, and no wrong value was accepted. This says nothing about real ones.
+Reading a synthetic certificate from its text took about 5 seconds on the live hosts, measured once. Reading a picture was not timed there. [How we test, what fails and why](docs/evals.md)
 
-On the real hosts on 2026-12-24, reading one certificate took 5.2 seconds and writing one email 0.8 seconds, each measured once. Waking the sleeping API took 23, 60 and 24 seconds. [All measurements](docs/adr/0006-free-hosting.md)
+**Tests:** more than 1,500 backend tests and 47 browser tests run on every pull request. Some of them kill the real worker in the middle of a run.
 
-## Known limitations
+## Scope
 
-- **It does not read real certificates well enough to skip the person.** The tests above are small, and two of them found wrong values that looked certain.
-- **Only PDFs with real text work.** Scans without text and filled-in PDF forms are refused with a message. Scans with recognized text are accepted, but that text often has mistakes, and it must confirm what the AI reads in the picture.
-- **Emails are never really sent.** They go to a test inbox.
-- **It is a demo, not a service.** It runs on free plans that sleep, without backups or monitoring. One worker handles one check at a time, and all users share one free AI quota.
-- **Memory on the real host is unmeasured,** because the free plan does not show it. In a local test on 2026-12-22, before the final container was built, the API and worker used at most 377 MB of 512 MB.
-- **The demo was never timed with a person.** The goal is to run, break and recover a sample in under two minutes. Only a script has done that so far.
+- **A person stays in the loop.** We would only change that at 90% confirmed fields and no wrong value, on real certificates.
+- **It reads PDFs of up to five pages that contain text.** Longer files, scans without a text layer and filled-in PDF forms are refused with a message.
+- **It is a demo.** Emails go to a test inbox, and it runs on free plans without backups or monitoring. When the shared free AI limit is used up, scans are read from their text only, with worse results.
 
 ## Run it locally
 
