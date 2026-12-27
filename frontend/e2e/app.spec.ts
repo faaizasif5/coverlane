@@ -93,7 +93,10 @@ test("a click shows at once that a page is loading", async ({ page }) => {
 
   for (const open of [
     () => page.getByRole("link", { name: VENDOR }).click(),
+    () => page.getByRole("link", { name: "Edit vendor" }).click(),
+    () => page.getByRole("link", { name: "Cancel" }).click(),
     () => page.getByRole("link", { name: /^Coverage on/ }).click(),
+    () => page.getByRole("link", { name: /^See each step/ }).click(),
   ]) {
     await page.waitForLoadState("networkidle");
     let release = () => {};
@@ -109,9 +112,7 @@ test("a click shows at once that a page is loading", async ({ page }) => {
     await expect(loading).toHaveCount(0);
     await page.unroute("**/*_rsc=*");
   }
-  await expect(
-    page.getByRole("button", { name: "Confirm fields" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Steps" })).toBeVisible();
 });
 
 test("a phone shows a vendor's results before the samples", async ({
@@ -142,6 +143,10 @@ test("a phone shows a vendor's results before the samples", async ({
     .click();
   await expect(checks).toContainText("Coverage on");
   expect(await isFirst(checks, samples)).toBe(true);
+  // The keyboard and a screen reader follow the same order.
+  await page.getByRole("link", { name: "Edit vendor" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(checks.getByRole("link").first()).toBeFocused();
 });
 
 test("the menu works by keyboard on a phone", async ({ page }) => {

@@ -66,20 +66,20 @@ export default async function VendorPage({
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-[21rem_minmax(0,1fr)]">
         <div className="min-w-0 space-y-6">
-          {!isGuest && <UploadForm vendorId={vendorId} />}
-          <SamplePicker vendorId={vendorId} isGuest={isGuest} />
-        </div>
-        <div
-          className={cn(
-            "min-w-0 space-y-6",
-            // Without any, there is only one thing to do.
-            checks.length > 0 && "max-lg:order-first",
-          )}
-        >
           {latest_result && (
             <SinceTheCheck result={latest_result} checks={checks} />
           )}
           <History checks={checks} isGuest={isGuest} />
+        </div>
+        <div
+          className={cn(
+            "min-w-0 space-y-6",
+            // On the left of a large screen, and first while it is the only thing to do.
+            checks.length > 0 ? "lg:order-first" : "order-first",
+          )}
+        >
+          {!isGuest && <UploadForm vendorId={vendorId} />}
+          <SamplePicker vendorId={vendorId} isGuest={isGuest} />
         </div>
       </div>
     </Page>
