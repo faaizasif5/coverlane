@@ -2,6 +2,40 @@
 
 Notable changes to Coverlane, one entry per release.
 
+## v0.9.0 - 2026-12-28
+
+The public pages show what the app finds, and the app no longer loses what a person typed when they open another page. An audit of the live app found that the landing and sign-in pages looked plain, and nine bugs. All nine are fixed. How the app reads and checks certificates did not change.
+
+### Added
+
+- The landing page starts with the gap: one sample's four policies as bars, a line for the day when work starts, and one bar that ends before it. Below are the steps with parts of that certificate, its result and its email ([ADR 33](docs/adr/0033-the-gap-first.md))
+- "Reject" asks first, because the email cannot be sent after it
+- A page for a wrong address, one for a crash outside the app, and a loading view as soon as a person opens another page of the app
+- The Overview counts the vendors with "No issues found, please review"
+- Shared links have a title and a picture, and phones have an icon for the app
+
+### Changed
+
+- Sign-in, "Welcome" and "Demo ended" look like the landing page. Sign-in says that new people get an account, shows clearly what went wrong, and offers the demo
+- The privacy page is much shorter. It says who gets the data and why, and names no company that runs the app, except Google for signing in
+- People with an account see "Open the app" on the public pages, instead of "Sign in" and "Try the demo"
+- Results and new emails write dates as "Feb 28, 2026". The rules and the check of the AI's draft still use the exact form, so no instruction to the AI changed
+- On a phone, a vendor's results come before the samples, and the demo notice takes two lines instead of four. On a large screen, the keyboard also reaches the results first, although the samples are on their left
+
+### Fixed
+
+- Corrected fields and a changed email stay while a person moves around in the app, only in the memory of the tab. Most browsers ask before a reload or closing the tab loses them, and signing out removes them ([ADR 34](docs/adr/0034-typed-values-stay-in-the-tab.md))
+- The search of the vendor list is still there after going back
+- The keyboard keeps its place after saving, and goes to the field that is wrong
+- A date in a result or a title no longer breaks across two lines
+
+### Known gaps
+
+- Safari on iPhones does not ask before a reload, so typed values are lost there. We know this from published browser data and did not try it on a phone.
+- Emails that were drafted before this release keep their old dates.
+- Nobody tested the app with a real screen reader. An automatic test finds only a part of all problems.
+- The picture of a shared link was not tried in a real chat, because it needs the live address.
+
 ## v0.8.0 - 2026-12-26
 
 A person has less to answer if a certificate has a remark that the app cannot explain, such as the date of an event. On the saved readings of 60 real certificates, 13 have such a question. If a person answers "No", which was right on all 13, they give 81 answers on these instead of 176, and 439 instead of 534 on all 60. An answer is one tick or one typed value, and the question counts as one. The app reads certificates exactly as v0.7.1 does, so a person still confirms each one ([ADR 32](docs/adr/0032-one-question-for-remarks.md)).
