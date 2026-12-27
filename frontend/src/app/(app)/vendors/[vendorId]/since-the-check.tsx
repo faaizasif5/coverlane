@@ -2,6 +2,7 @@ import { Clock, TriangleAlert } from "lucide-react";
 import { cn } from "cn";
 
 import type { CheckInHistory, Result } from "@/lib/api/vendors";
+import { withReadableDates } from "@/lib/dates";
 
 /**
  * Says which policies have expired since the check, or will soon.
@@ -38,7 +39,7 @@ export function SinceTheCheck({
         <ul className="mt-1 space-y-1">
           {reasons.map((reason) => (
             <li key={reason} className="break-words">
-              {reason}
+              {withReadableDates(reason)}
             </li>
           ))}
         </ul>
