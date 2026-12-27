@@ -1,10 +1,9 @@
 import { Pencil } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import { cn } from "cn";
 
 import { LoadProblem } from "@/components/load-problem";
-import { LoadingList } from "@/components/notice";
 import { Page } from "@/components/page";
 import { SampleNote } from "@/components/sample-note";
 import { StandingBadge, standingOf } from "@/components/standing";
@@ -23,25 +22,9 @@ export const metadata: Metadata = { title: `Vendor | ${brand.name}` };
 
 const CRUMBS = [{ label: "Vendors", href: "/vendors" }];
 
-export default function VendorPage({
+export default async function VendorPage({
   params,
 }: PageProps<"/vendors/[vendorId]">) {
-  return (
-    <Suspense
-      fallback={
-        <Page crumbs={CRUMBS}>
-          <LoadingList />
-        </Page>
-      }
-    >
-      <Vendor params={params} />
-    </Suspense>
-  );
-}
-
-async function Vendor({
-  params,
-}: Pick<PageProps<"/vendors/[vendorId]">, "params">) {
   const { vendorId } = await params;
   const [result, organization] = await Promise.all([
     loadVendor(vendorId),
@@ -86,7 +69,13 @@ async function Vendor({
           {!isGuest && <UploadForm vendorId={vendorId} />}
           <SamplePicker vendorId={vendorId} isGuest={isGuest} />
         </div>
-        <div className="min-w-0 space-y-6">
+        <div
+          className={cn(
+            "min-w-0 space-y-6",
+            // Without any, there is only one thing to do.
+            checks.length > 0 && "max-lg:order-first",
+          )}
+        >
           {latest_result && (
             <SinceTheCheck result={latest_result} checks={checks} />
           )}
