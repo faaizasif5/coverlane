@@ -22,6 +22,8 @@ RENAMED = f'The insured is "Another Company", not "{VENDOR}".'
 BRIEF = Brief(VENDOR, BUILDER, (EXPIRED, LIMIT, RENAMED))
 
 EXPIRED_REQUEST = "Your general liability policy ended on 2027-06-30. Please send the renewal."
+# In the finished email, a date looks as it does in the app.
+EXPIRED_READABLE = "Your general liability policy ended on Jun 30, 2027. Please send the renewal."
 LIMIT_REQUEST = "Please raise your general liability limit from $500,000 to at least $1,000,000."
 NO_WORKERS_COMP = "No workers' compensation policy is listed."
 RENAMED_REQUEST = f"The certificate names Another Company. Please have it name {VENDOR}."
@@ -61,7 +63,7 @@ def test_a_correct_draft_becomes_an_email() -> None:
     assert email.body == (
         "Hello,\n\n"
         "We reviewed your certificate and need a few changes.\n\n"
-        f"- {EXPIRED_REQUEST}\n"
+        f"- {EXPIRED_READABLE}\n"
         f"- {LIMIT_REQUEST}\n"
         f"- {RENAMED_REQUEST}\n\n"
         "Please send an updated certificate when you can.\n\n"
@@ -69,13 +71,48 @@ def test_a_correct_draft_becomes_an_email() -> None:
     )
 
 
-def test_the_fixed_wording_lists_the_issues_as_the_rules_wrote_them() -> None:
+def test_the_fixed_wording_lists_the_issues_with_readable_dates() -> None:
     assert standard_email(BRIEF).body == (
         "Hello,\n\n"
         "We checked your insurance certificate and found the following:\n\n"
-        f"- {EXPIRED}\n- {LIMIT}\n- {RENAMED}\n\n"
+        f"- General liability expired on Jun 30, 2027.\n- {LIMIT}\n- {RENAMED}\n\n"
         "Please send us an updated certificate.\n"
     )
+
+
+@pytest.mark.parametrize(
+    ("day", "readable"),
+    [("2026-02-08", "Feb 8, 2026"), ("2026-05-31", "May 31, 2026"), ("2026-09-10", "Sep 10, 2026")],
+)
+def test_dates_look_as_they_do_in_the_app(day: str, readable: str) -> None:
+    issue = f"General liability does not start until {day}."
+    request = f"General liability only starts on {day}, and {day} is too late."
+    brief = Brief(VENDOR, BUILDER, (issue,))
+
+    email = write_email(FakeLlm(reply([(1, request)])), brief)
+
+    line = f"- General liability only starts on {readable}, and {readable} is too late."
+    assert line in email.body
+    assert f"- General liability does not start until {readable}." in standard_email(brief).body
+
+
+@pytest.mark.parametrize("day", ["Jun 30, 2027", "2027-06-29", "2027-06-3"])
+def test_a_draft_must_copy_a_date_exactly(day: str) -> None:
+    request = f"Your general liability policy ended on {day}."
+    text = reply([(1, request), (2, LIMIT_REQUEST), (3, RENAMED_REQUEST)])
+
+    assert problem_with(text) == DraftProblem.MISSING_FACT
+
+
+def test_a_date_inside_a_name_stays_as_it_is() -> None:
+    name = "Since 2001-01-01 Example LLC"
+    issue = f'The insured is "{name}", not "{VENDOR}".'
+    brief = Brief(VENDOR, BUILDER, (issue,))
+
+    email = write_email(FakeLlm(reply([(1, f"Change {name} to {VENDOR}.")])), brief)
+
+    assert f"- Change {name} to {VENDOR}." in email.body
+    assert f"- {issue}" in standard_email(brief).body
 
 
 def test_requests_follow_the_order_of_the_rules() -> None:
@@ -202,7 +239,8 @@ def test_a_request_names_exactly_the_policies_of_its_issue(issue: str, text: str
 def test_a_policy_can_be_named_in_other_words(issue: str, text: str) -> None:
     brief = Brief(VENDOR, BUILDER, (issue,))
 
-    assert text in write_email(FakeLlm(reply([(1, text)])), brief).body
+    written = text.replace("2027-06-30", "Jun 30, 2027")
+    assert written in write_email(FakeLlm(reply([(1, text)])), brief).body
 
 
 def test_the_rest_of_the_email_names_no_policy_without_an_issue() -> None:

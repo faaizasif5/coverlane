@@ -61,7 +61,7 @@ def test_an_expired_sample_leads_to_a_saved_email(
     assert check["as_of"] == "2026-12-01"
     email = check["email"]
     assert email["written_by"] == "saved"
-    assert "2026-02-28" in email["body"]
+    assert "expired on Feb 28, 2026." in email["body"]
 
     approve(client, check["id"])
     assert worker.run_next_job()
@@ -115,7 +115,7 @@ def test_a_changed_value_leads_to_the_fixed_wording(
     )
 
     assert check["email"]["written_by"] == "standard"
-    assert "2026-03-31" in check["email"]["body"]
+    assert "expired on Mar 31, 2026." in check["email"]["body"]
 
 
 def test_the_certificate_of_a_sample_can_be_shown(client: TestClient, vendor_id: str) -> None:
