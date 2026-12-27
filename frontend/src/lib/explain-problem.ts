@@ -44,4 +44,8 @@ export function explain(problem: ApiProblem, invalidRequest?: string): string {
 export const BOT_CHECK_FAILED =
   "We could not check that you are not a bot. Please try again, or turn off anything that blocks challenges.cloudflare.com.";
 
-export const NAME_NEEDED = "Enter a company name of up to 200 characters.";
+export const NAME_NEEDED =
+  "Enter a company name of up to 200 characters, without tabs.";
+
+export const EMAIL_NEEDED =
+  "Enter one email address, such as office@example.com.";

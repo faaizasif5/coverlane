@@ -14,6 +14,7 @@ import {
 import type { ApiProblem } from "@/lib/api/client";
 import {
   type ActionResult,
+  EMAIL_NEEDED,
   explain,
   isInvalid,
   NAME_NEEDED,
@@ -85,11 +86,11 @@ function readDetails(form: FormData): VendorDetails {
 /** The API does not say which one it refused. A browser already asks for both. */
 function refused(details: VendorDetails, problem: ApiProblem): VendorFormState {
   if (!isInvalid(problem)) return { details, error: explain(problem) };
-  const hasName = /[\p{L}\p{N}]/u.test(details.name);
+  // Other control characters are refused too, but only a tab can be pasted by accident.
+  const isName =
+    /[\p{L}\p{N}_]/u.test(details.name) && !/\p{Cc}/u.test(details.name.trim());
   return {
     details,
-    wrong: hasName ? { contact_email: EMAIL_NEEDED } : { name: NAME_NEEDED },
+    wrong: isName ? { contact_email: EMAIL_NEEDED } : { name: NAME_NEEDED },
   };
 }
-
-const EMAIL_NEEDED = "Enter one email address, such as office@example.com.";
