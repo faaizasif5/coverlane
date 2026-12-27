@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 
-import { Loading } from "@/components/notice";
 import { Page } from "@/components/page";
 import { SampleNote } from "@/components/sample-note";
 import { getRun } from "@/lib/api/checks";
@@ -10,29 +8,14 @@ import { formatDate } from "@/lib/dates";
 
 import { CheckProblem } from "../check-problem";
 import { BreakIt } from "./break-it";
+import { ForgetSent } from "../forget-sent";
 import { LiveRun } from "./live-run";
 
 export const metadata: Metadata = { title: `Steps | ${brand.name}` };
 
-export default function RunPage({
+export default async function RunPage({
   params,
 }: PageProps<"/checks/[checkId]/run">) {
-  return (
-    <Suspense
-      fallback={
-        <Page>
-          <Loading />
-        </Page>
-      }
-    >
-      <Run params={params} />
-    </Suspense>
-  );
-}
-
-async function Run({
-  params,
-}: Pick<PageProps<"/checks/[checkId]/run">, "params">) {
   const { checkId } = await params;
   const result = await getRun(checkId);
   if (result.status !== "ok") {
@@ -64,6 +47,8 @@ async function Run({
         </>
       }
     >
+      {/* A check that was broken on purpose opens this page after each decision. */}
+      <ForgetSent checkId={run.id} status={run.status} />
       {/* Breaking a check opens another run on this same page. */}
       <LiveRun key={run.id} loaded={run}>
         {run.can_break && <BreakIt vendorId={run.vendor.id} />}

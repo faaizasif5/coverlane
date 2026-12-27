@@ -3,11 +3,11 @@
 import { Search } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
 import { cn } from "cn";
 
 import { CheckProgress } from "@/components/check-progress";
 import { Initials } from "@/components/initials";
+import { useKept } from "@/components/keep-typed";
 import { SampleNote } from "@/components/sample-note";
 import {
   StandingBadge,
@@ -27,6 +27,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { ListedVendor } from "@/lib/api/vendors";
+import { withReadableDates } from "@/lib/dates";
+
+import { SEARCH } from "./all-vendors-link";
 
 const FILTERS: { id: StandingId | null; title: string }[] = [
   { id: null, title: "All" },
@@ -38,7 +41,9 @@ export function VendorTable({ vendors }: { vendors: ListedVendor[] }) {
   const wanted = useSearchParams().get("status");
   const status = STANDINGS.find(({ id }) => id === wanted)?.id ?? null;
   // Not in the address, because names would then end up in the logs of servers.
-  const [query, setQuery] = useState("");
+  const { value: query, change: setQuery } = useKept(SEARCH, () => "", {
+    isWork: false,
+  });
 
   const text = query.trim().toLowerCase();
   const found = vendors.filter(({ name, contact_email }) =>
@@ -148,7 +153,9 @@ function Row({ vendor }: { vendor: ListedVendor }) {
   const { id, name, contact_email, latest_result, latest_check } = vendor;
   const [first, ...others] = latest_result?.reasons ?? [];
   const issue =
-    first && others.length > 0 ? `${first} And ${others.length} more.` : first;
+    first &&
+    withReadableDates(first) +
+      (others.length > 0 ? ` And ${others.length} more.` : "");
   const isDone =
     latest_check?.status === "completed" &&
     latest_check.id === latest_result?.check_id;

@@ -24,6 +24,11 @@ const EXPLANATIONS: Record<string, string> = {
     "Some values are not valid or not compared yet. Check that names have at most 200 characters, and tick each “Please check” value you compared.",
 };
 
+/** Whether the API refused what was typed, and nothing else went wrong. */
+export function isInvalid(problem: ApiProblem): boolean {
+  return problem.status === "refused" && problem.code === "invalid_request";
+}
+
 /** Explains why the API could not do something. What was invalid depends on the form. */
 export function explain(problem: ApiProblem, invalidRequest?: string): string {
   if (problem.status === "refused") {
@@ -39,4 +44,8 @@ export function explain(problem: ApiProblem, invalidRequest?: string): string {
 export const BOT_CHECK_FAILED =
   "We could not check that you are not a bot. Please try again, or turn off anything that blocks challenges.cloudflare.com.";
 
-export const NAME_NEEDED = "Enter a company name of up to 200 characters.";
+export const NAME_NEEDED =
+  "Enter a company name of up to 200 characters, without tabs.";
+
+export const EMAIL_NEEDED =
+  "Enter one email address, such as office@example.com.";

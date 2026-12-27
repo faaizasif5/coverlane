@@ -130,7 +130,7 @@ export function readTyped(
 export function quoteIfDifferent(field: ReviewedField): string | null {
   if (!field.evidence || field.value === null) return null;
   const { quote } = field.evidence;
-  const shown = displayValue(field.name, field.value);
+  const shown = displayValue(field.name, field.value).replace(/\s/g, " ");
   return [field.value, shown].includes(quote) ? null : quote;
 }
 

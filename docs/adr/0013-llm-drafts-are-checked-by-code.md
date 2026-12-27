@@ -23,5 +23,6 @@ An LLM can explain an issue better than a list of rule results. It can also chan
 ## Consequences
 
 - A correct draft is refused if it writes a date or an amount in another form.
+- Code then writes the dates as the app shows them, such as "Feb 28, 2026". It does this only after the checks, which compare the exact form.
 - After a crash the LLM may be called again, but only the first saved draft counts.
 - Emails share the free daily limit with extraction.

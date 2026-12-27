@@ -6,6 +6,14 @@ import { cn } from "cn";
 
 import { type Part, useHighlight } from "./evidence";
 
+const WORK_ID = "work";
+
+/** Keeps the keyboard's place once a form is done, because the result replaces it. */
+export function focusWork() {
+  const work = document.getElementById(WORK_ID);
+  if (work?.contains(document.activeElement)) work.focus();
+}
+
 /**
  * The document next to the work on it. A small screen shows one of them and only hides the other,
  * so nothing that was typed or drawn is lost.
@@ -88,7 +96,14 @@ export function Workspace({
         >
           {certificate}
         </div>
-        <div className={cn("min-w-0", part !== "work" && "max-lg:hidden")}>
+        <div
+          id={WORK_ID}
+          tabIndex={-1}
+          className={cn(
+            "min-w-0 outline-none",
+            part !== "work" && "max-lg:hidden",
+          )}
+        >
           {children}
         </div>
       </div>

@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 
 import { FormError } from "@/components/form-error";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/submit-button";
 import {
   Card,
   CardDescription,
@@ -11,7 +11,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import type { Sample } from "@/lib/api/vendors";
+import { formatDate } from "@/lib/dates";
 import type { ActionResult } from "@/lib/explain-problem";
+import { SAMPLE_DAY } from "@/lib/sample-policies";
 
 import { checkSample } from "../actions";
 
@@ -52,8 +54,8 @@ export function SamplePicker({
         <CardHeader>
           <CardTitle id="samples">Check a sample</CardTitle>
           <CardDescription>
-            Made-up certificates, checked for 1 December 2026. The AI’s replies
-            were saved earlier.
+            Made-up certificates, checked for {formatDate(SAMPLE_DAY)}. The AI’s
+            replies were saved earlier.
             {!isGuest &&
               " They name other companies, so you also see issues about the names."}
           </CardDescription>
@@ -68,17 +70,16 @@ export function SamplePicker({
                   </h3>
                   <p className="text-sm text-muted-foreground">{description}</p>
                 </div>
-                <Button
-                  type="submit"
+                <SubmitButton
                   name="sample"
                   value={sample}
                   variant="outline"
                   size="sm"
-                  disabled={pending}
+                  pending={pending}
                   aria-describedby={`sample-${sample}`}
                 >
                   Check this one
-                </Button>
+                </SubmitButton>
               </li>
             ))}
           </ul>

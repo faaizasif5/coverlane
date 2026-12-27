@@ -8,6 +8,7 @@ import re
 import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
 from enum import StrEnum
 from typing import Any
 
@@ -43,7 +44,8 @@ Rules:
 _MAX_SUBJECT = 150
 _MAX_TEXT = 600
 # As the rules write them.
-_AMOUNT_OR_DATE = re.compile(r"\$\d[\d,]*\d|\$\d|\d{4}-\d{2}-\d{2}")
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_AMOUNT_OR_DATE = re.compile(rf"\$\d[\d,]*\d|\$\d|{_DATE.pattern}")
 # Also amounts and deadlines in words. "One", "second" and "may" have other meanings.
 _NUMBER = re.compile(
     r"\d|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen"
@@ -156,7 +158,7 @@ def _standard_line(issue: str) -> str:
     if len(names) == 2 and (_CONTACT_OR_LINK.search(names[0]) or _has_hidden_character(names[0])):
         subject = issue.partition(' is "')[0]
         return _one_line(f'{subject} is not "{names[1]}".')
-    return _one_line(issue)
+    return _with_readable_dates(_one_line(issue), issue)
 
 
 def _body(opening: str, lines: Sequence[str], closing: str) -> str:
@@ -197,7 +199,22 @@ def _checked_request(text: str, issue: str, names: tuple[str, ...]) -> str:
     rest = _checked(text, allowed, _MAX_TEXT)
     if policies_named(rest) != policies_named(_without(issue, allowed)):
         raise DraftError(DraftProblem.WRONG_POLICY)
-    return text
+    return _with_readable_dates(text, issue)
+
+
+def _with_readable_dates(line: str, issue: str) -> str:
+    """Write the issue's dates as the app shows them.
+
+    Only once the line has passed its checks, because they compare the form that the rules use.
+    """
+    # An issue about a name has no date of its own, and a name stays as it is.
+    for day in [] if _names_in(issue) else _DATE.findall(issue):
+        line = _whole(day).sub(_readable(date.fromisoformat(day)), line)
+    return line
+
+
+def _readable(day: date) -> str:
+    return f"{day:%b} {day.day}, {day.year}"
 
 
 def _checked_frame(text: str, brief: Brief, max_length: int) -> str:

@@ -3,11 +3,9 @@ import path from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
 
-import { tryDemo } from "./demo";
+import { breakCheck, openDemo, tryDemo, VENDOR } from "./demo";
 
 const CERTIFICATES = path.join(import.meta.dirname, "../../backend/evals/data");
-// The recorded LLM replies are about this vendor.
-const VENDOR = "Northwind Example Roofing LLC";
 const COMPANY = "Sample General Contractors Inc.";
 const EMAIL = process.env.E2E_EMAIL ?? "";
 // General liability expired before this day on the first certificate, but not on the second.
@@ -65,7 +63,9 @@ test("a new user has a certificate with an issue corrected", async ({
     page.getByRole("heading", { name: "1 issue found" }),
   ).toBeVisible();
   await expect(
-    page.getByText("General liability expired on 2026-02-28.", { exact: true }),
+    page.getByText("General liability expired on Feb 28, 2026.", {
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(now).toHaveText("A person decides on the email");
 
@@ -155,9 +155,7 @@ test("a new user has a certificate with an issue corrected", async ({
 });
 
 test("a guest corrects a sample without an account", async ({ page }) => {
-  await page.goto("/");
-  await tryDemo(page);
-  await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
+  await openDemo(page);
   await expect(page.getByText("Deleted after 24 hours.")).toBeVisible();
   await expect(page.getByLabel("PDF file")).toHaveCount(0);
   const vendorUrl = page.url();
@@ -166,6 +164,9 @@ test("a guest corrects a sample without an account", async ({ page }) => {
   await insurerOf(page, "Auto liability").fill("Placeholder Casualty Group");
   await confirmFields(page);
   await expect(page.getByText("we saved it")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Text" })).toHaveValue(
+    /expired on Feb 28, 2026/,
+  );
   await page.getByRole("button", { name: "Approve and send" }).click();
   await expect(
     page.getByRole("heading", { name: "Email sent to the test inbox" }),
@@ -428,16 +429,6 @@ async function checkSample(page: Page, name: string) {
     .click();
   await page.waitForURL("**/checks/*");
   await expect(page.getByText("Sample. The AI’s replies")).toBeVisible();
-}
-
-async function breakCheck(page: Page, fault: string) {
-  const previous = page.url();
-  await page
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { name: fault }) })
-    .getByRole("button")
-    .click();
-  await expect(page).not.toHaveURL(previous);
 }
 
 async function confirmFields(page: Page) {

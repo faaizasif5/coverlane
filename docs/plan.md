@@ -136,4 +136,4 @@ An audit of the live app found that the landing and sign-in pages looked plain a
 | Status | Branch | Delivers |
 |---|---|---|
 | Done | `feat/public-pages` | A landing page that starts with the gap, new sign-in, welcome and demo-ended pages, a short privacy page, a picture for shared links, and "Open the app" for people who are signed in (ADR 33) |
-| Next | `fix/ui-bugs` | Typed values stay while a person moves around, "Reject" asks first, own pages for a wrong address and a crash, a loading view, the keyboard focus after saving, one style for dates, and the phone view of the demo |
+| Done | `fix/ui-bugs` | Typed values stay while a person moves around (ADR 34), "Reject" asks first, own pages for a wrong address and a crash, a loading view, the keyboard focus after saving, one style for dates, also in emails, and the phone view of the demo |

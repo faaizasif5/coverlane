@@ -9,7 +9,7 @@ import { SampleNote } from "@/components/sample-note";
 import { StandingBadge } from "@/components/standing";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import type { CheckInHistory } from "@/lib/api/vendors";
-import { formatDate } from "@/lib/dates";
+import { formatDate, withReadableDates } from "@/lib/dates";
 import { explainFailure } from "@/lib/failure-reasons";
 import { listRules } from "@/lib/rules";
 
@@ -106,7 +106,7 @@ function Issues({ issues }: { issues: NonNullable<CheckInHistory["issues"]> }) {
             key={rule}
             className="border-l-2 border-destructive/40 pl-3 break-words"
           >
-            {reason}
+            {withReadableDates(reason)}
           </li>
         ))}
       </ul>
