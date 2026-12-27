@@ -1,4 +1,4 @@
-import type { BrowserContext } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 
 /** The browser's session, as Supabase's library stores it: in one cookie or in several parts. */
 async function storedSession(context: BrowserContext) {
@@ -15,7 +15,10 @@ export async function accessToken(context: BrowserContext): Promise<string> {
 }
 
 /** Lets the session run out, so that whoever needs it next has to renew it. */
-export async function expireSession(context: BrowserContext) {
+export async function expireSession(page: Page) {
+  // An open page loads its links ahead of time, which would renew the session at once.
+  await page.goto("about:blank");
+  const context = page.context();
   const { parts, session } = await storedSession(context);
   const json = JSON.stringify({ ...session, expires_at: 1 });
   let rest = `base64-${Buffer.from(json).toString("base64url")}`;

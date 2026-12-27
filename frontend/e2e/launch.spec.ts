@@ -267,7 +267,7 @@ test("a public page renews a session and keeps it", async ({
   await tryDemo(page);
   await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
   const before = await accessToken(context);
-  await expireSession(context);
+  await expireSession(page);
 
   // A page cannot store the renewed session itself. Losing it would sign the person out.
   await page.goto("/privacy");
@@ -283,7 +283,7 @@ test("the public pages work while signing in does not", async ({
   await page.goto("/");
   await tryDemo(page);
   await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
-  await expireSession(context);
+  await expireSession(page);
   const before = await accessToken(context);
 
   const silent = createServer(() => {}).listen(8198, "127.0.0.1");
