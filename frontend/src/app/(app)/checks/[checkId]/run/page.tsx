@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 
-import { Loading } from "@/components/notice";
 import { Page } from "@/components/page";
 import { SampleNote } from "@/components/sample-note";
 import { getRun } from "@/lib/api/checks";
@@ -14,25 +12,9 @@ import { LiveRun } from "./live-run";
 
 export const metadata: Metadata = { title: `Steps | ${brand.name}` };
 
-export default function RunPage({
+export default async function RunPage({
   params,
 }: PageProps<"/checks/[checkId]/run">) {
-  return (
-    <Suspense
-      fallback={
-        <Page>
-          <Loading />
-        </Page>
-      }
-    >
-      <Run params={params} />
-    </Suspense>
-  );
-}
-
-async function Run({
-  params,
-}: Pick<PageProps<"/checks/[checkId]/run">, "params">) {
   const { checkId } = await params;
   const result = await getRun(checkId);
   if (result.status !== "ok") {

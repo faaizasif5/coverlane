@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { brand } from "@/lib/brand";
 
+import { inter } from "./font";
 import "./globals.css";
-
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 const title = `${brand.name} | Checks subcontractors’ insurance certificates`;
 const description = `${brand.tagline} ${brand.name} reads each certificate, compares it with what you require, and drafts the follow-up email.`;
