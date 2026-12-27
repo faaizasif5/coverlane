@@ -128,3 +128,12 @@ On 13 of our 60 real certificates, the page asks this question. A person now giv
 | Status | Branch | Delivers |
 |---|---|---|
 | Done | `feat/remark-question` | The review page shows the remarks and asks once whether they change a policy |
+
+## Phase 9: Public pages and UI bugs
+
+An audit of the live app found that the landing and sign-in pages looked plain and did not show what the app finds, and nine bugs. The worst one loses what a person typed on the review page. **Done when** the pages show the gap first, the nine bugs are fixed, and each fix that a person can notice has a test.
+
+| Status | Branch | Delivers |
+|---|---|---|
+| Done | `feat/public-pages` | A landing page that starts with the gap, new sign-in, welcome and demo-ended pages, a short privacy page, a picture for shared links, and "Open the app" for people who are signed in (ADR 33) |
+| Next | `fix/ui-bugs` | Typed values stay while a person moves around, "Reject" asks first, own pages for a wrong address and a crash, a loading view, the keyboard focus after saving, one style for dates, and the phone view of the demo |

@@ -8,10 +8,18 @@ import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
+const title = `${brand.name} | Checks subcontractors’ insurance certificates`;
+const description = `${brand.tagline} ${brand.name} reads each certificate, compares it with what you require, and drafts the follow-up email.`;
+
+// The picture for shared links is opengraph-image.png, beside this file. Other sites load it
+// from this address. Next.js would guess it, or use localhost.
 export const metadata: Metadata = {
-  title: brand.name,
-  description: brand.tagline,
-  icons: { icon: brand.logo },
+  metadataBase: process.env.SITE_URL ? new URL(process.env.SITE_URL) : null,
+  title,
+  description,
+  icons: { icon: brand.logo, apple: "/apple-icon.png" },
+  openGraph: { title, description, siteName: brand.name, type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

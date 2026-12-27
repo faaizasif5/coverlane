@@ -1,7 +1,9 @@
 import "server-only";
 
 import { redirect } from "next/navigation";
+import { cache } from "react";
 
+import { AuthUnavailableError } from "./supabase/client";
 import { createServerAuthClient } from "./supabase/server";
 
 /**
@@ -18,3 +20,16 @@ export async function requireAccessToken(): Promise<string> {
   if (!stored.session) redirect("/sign-in");
   return stored.session.access_token;
 }
+
+/** Whether someone with an account is signed in, for pages that anyone can open. A guest has none. */
+export const hasAccount = cache(async (): Promise<boolean> => {
+  const { auth, withinTimeLimit } = await createServerAuthClient();
+  try {
+    const { data } = await withinTimeLimit(auth.getClaims());
+    return data !== null && !data.claims.is_anonymous;
+  } catch (error) {
+    // These pages work without the answer.
+    if (error instanceof AuthUnavailableError) return false;
+    throw error;
+  }
+});

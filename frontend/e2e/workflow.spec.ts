@@ -3,6 +3,8 @@ import path from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
 
+import { tryDemo } from "./demo";
+
 const CERTIFICATES = path.join(import.meta.dirname, "../../backend/evals/data");
 // The recorded LLM replies are about this vendor.
 const VENDOR = "Northwind Example Roofing LLC";
@@ -138,20 +140,23 @@ test("a new user has a certificate with an issue corrected", async ({
   await page.getByRole("link", { name: /^See each step/ }).click();
   await expect(page.getByText("Remarks set aside")).toBeVisible();
 
+  await expectWayBackToTheApp(page);
+
   // The same way in leads a returning user to their own vendors.
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await openEmailedLink(page, firstLink);
   await expect(page.getByRole("link", { name: VENDOR })).toBeVisible();
 
   // A link works once.
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto("/sign-in");
+  await signOut(page);
   await page.goto(firstLink);
   await expect(page.getByText("expired or was already used")).toBeVisible();
 });
 
 test("a guest corrects a sample without an account", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
   await expect(page.getByText("Deleted after 24 hours.")).toBeVisible();
   await expect(page.getByLabel("PDF file")).toHaveCount(0);
@@ -191,13 +196,13 @@ test("a guest corrects a sample without an account", async ({ page }) => {
 
   // Coming back leads to the same demo.
   await page.goto("/");
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await expect(page.getByRole("link", { name: VENDOR })).toBeVisible();
 });
 
 test("a guest breaks two checks and watches them recover", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await checkSample(page, "Expired policy");
   await page.getByRole("link", { name: "See each step, or break it" }).click();
 
@@ -238,6 +243,44 @@ test("a forged return link signs nobody in and leads nowhere else", async ({
     await expect(page).toHaveURL(/\/sign-in$/);
   }
 });
+
+/** Someone with an account is never asked to sign in again, or sent to a demo that is not one. */
+async function expectWayBackToTheApp(page: Page) {
+  for (const path of [
+    "/",
+    "/demo-ended",
+    "/privacy",
+    "/sign-in",
+    "/sign-in?reason=old_link",
+  ]) {
+    await page.goto(path);
+    const wayBack = page.getByRole("link", { name: "Open the app" }).first();
+    await expect(wayBack, path).toHaveAttribute("href", "/dashboard");
+    await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: /demo|Email me a link/ }),
+    ).toHaveCount(0);
+  }
+
+  // The API can refuse a session that looks fine to the page. The demo would use the same one.
+  await page.goto("/sign-in?reason=refused");
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /demo/ })).toHaveCount(0);
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "Open the app" }).first().click();
+  await expect(page.getByRole("link", { name: VENDOR })).toBeVisible();
+}
+
+/** The public pages know at once that nobody is signed in any more. */
+async function signOut(page: Page) {
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await page.getByRole("link", { name: "Coverlane" }).click();
+  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open the app" })).toHaveCount(0);
+}
 
 /** Leaves them as they were, because the recorded replies depend on them. */
 async function changeRequirements(page: Page) {

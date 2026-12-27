@@ -6,6 +6,7 @@ import { cn } from "cn";
 import { BrandLink } from "@/components/brand-link";
 import { Button } from "@/components/ui/button";
 import { brand } from "@/lib/brand";
+import { hasAccount } from "@/lib/session";
 
 const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"] });
 
@@ -15,13 +16,11 @@ export const HEADING = `${archivo.className} [font-stretch:112%] font-semibold t
 /** As wide as the content of a public page can get. */
 export const WIDTH = "mx-auto w-full max-w-6xl px-5 sm:px-8";
 
-/** The frame of every page that people see before they are in the app. */
-export function PublicPage({
-  hasSignIn = false,
+/** The frame of the pages that people read before they are in the app. */
+export async function PublicPage({
   className,
   children,
 }: {
-  hasSignIn?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -32,30 +31,39 @@ export function PublicPage({
           className={cn(WIDTH, "flex h-16 items-center justify-between gap-4")}
         >
           <BrandLink href="/" isOnDark />
-          {hasSignIn && (
-            <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline" className="bg-transparent">
+            {(await hasAccount()) ? (
+              <Link href="/dashboard">Open the app</Link>
+            ) : (
               <Link href="/sign-in">Sign in</Link>
-            </Button>
-          )}
+            )}
+          </Button>
         </div>
       </header>
       <main className={cn("flex-1 text-pretty", className)}>{children}</main>
-      <footer className="border-t bg-card">
-        <div
-          className={cn(
-            WIDTH,
-            "flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-6 text-sm text-muted-foreground",
-          )}
-        >
-          <p>{brand.name} is a demonstration, not insurance or legal advice.</p>
-          <Link
-            href="/privacy"
-            className="rounded-sm font-medium text-link underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Privacy
-          </Link>
-        </div>
-      </footer>
+      <Footer className={WIDTH} />
     </div>
+  );
+}
+
+/** Every page outside the app has it, because it says what this site is not. */
+export function Footer({ className }: { className?: string }) {
+  return (
+    <footer className="border-t bg-card">
+      <div
+        className={cn(
+          "flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-6 text-sm text-muted-foreground",
+          className,
+        )}
+      >
+        <p>{brand.name} is a demonstration, not insurance or legal advice.</p>
+        <Link
+          href="/privacy"
+          className="rounded-sm font-medium text-link underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Privacy
+        </Link>
+      </div>
+    </footer>
   );
 }

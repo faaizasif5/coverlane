@@ -38,8 +38,7 @@ export function EmailLinkForm() {
           required
         />
         <p id="email-hint" className="text-sm text-muted-foreground">
-          We send you a link that signs you in. It also creates your account if
-          you are new.
+          We send you a link that signs you in.
         </p>
       </div>
       <FormError>{pending ? null : state.error}</FormError>

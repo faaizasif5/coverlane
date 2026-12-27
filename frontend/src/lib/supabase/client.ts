@@ -14,6 +14,11 @@ const cookieOptions: CookieOptions = {
   secure: process.env.NODE_ENV === "production",
 };
 
+/** Supabase's library names its cookies like this. */
+export function isSessionCookie({ name }: { name: string }) {
+  return name.startsWith("sb-");
+}
+
 /** Supabase Auth did not answer in time or is failing. Says nothing about the user. */
 export class AuthUnavailableError extends Error {}
 

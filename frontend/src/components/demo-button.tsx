@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { type ComponentProps, useActionState, useRef, useState } from "react";
 
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
@@ -14,11 +14,13 @@ const SLOW_CHECK_MS = 3_000;
 /** Opens the demo after the API has woken up and, if our server asks for it, after the bot check. */
 export function DemoButton({
   open,
+  variant,
+  size = "xl",
   children,
 }: {
   open: (botCheckToken: string | null) => Promise<DemoResult>;
   children: string;
-}) {
+} & Pick<ComponentProps<typeof Button>, "variant" | "size">) {
   const botCheck = useRef<HTMLDivElement>(null);
   const [isCheckSlow, setIsCheckSlow] = useState(false);
   const status = useApiStatus();
@@ -39,7 +41,13 @@ export function DemoButton({
 
   return (
     <form action={action} className="space-y-3">
-      <Button type="submit" size="lg" disabled={pending}>
+      <Button
+        type="submit"
+        variant={variant}
+        size={size}
+        className="max-sm:w-full"
+        disabled={pending}
+      >
         {pending
           ? status === "waking"
             ? "Waking up…"

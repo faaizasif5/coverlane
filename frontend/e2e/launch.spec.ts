@@ -2,10 +2,14 @@ import { createServer } from "node:http";
 
 import { expect, type Page, test } from "@playwright/test";
 
+import { tryDemo } from "./demo";
+import { accessToken, expireSession } from "./session";
+
 const VENDOR = "Northwind Example Roofing LLC";
 // The same web app with other settings. See playwright.config.ts.
 const WITH_BOT_CHECK = "http://localhost:3101";
 const WITHOUT_API = "http://localhost:3102";
+const WITHOUT_AUTH = "http://localhost:3103";
 
 test("the demo opens once the app has woken up", async ({ page }) => {
   await answerStatus(page, [false, false, true]);
@@ -14,7 +18,7 @@ test("the demo opens once the app has woken up", async ({ page }) => {
     page.getByText("Waking up. This can take a minute"),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await expect(page.getByRole("button", { name: "Waking up…" })).toBeDisabled();
   await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
 });
@@ -40,7 +44,7 @@ test("a page without its data waits for the app, then reloads once", async ({
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
 
   await answerStatus(page, [false, true]);
@@ -64,13 +68,13 @@ test("the demo opens after the bot check", async ({ page }) => {
   // Cloudflare learns nothing about people who only read the page.
   expect(scripts.loaded).toBe(0);
 
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
   expect(scripts.loaded).toBe(1);
 
   // Coming back needs no new account, so also no check.
   await page.goto(`${WITH_BOT_CHECK}/`);
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await expect(page.getByRole("link", { name: VENDOR })).toBeVisible();
   expect(scripts.loaded).toBe(1);
 });
@@ -78,7 +82,7 @@ test("the demo opens after the bot check", async ({ page }) => {
 test("the demo stays closed without the bot check", async ({ page }) => {
   await replaceBotCheck(page, "options['error-callback']('110200')");
   await page.goto(`${WITH_BOT_CHECK}/`);
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await expect(
     page.getByText("We could not check that you are not a bot"),
   ).toBeVisible();
@@ -87,7 +91,7 @@ test("the demo stays closed without the bot check", async ({ page }) => {
   // Our server refuses too, whatever the page sends.
   await replaceBotCheck(page, "options.callback('')");
   await page.reload();
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await expect(
     page.getByText("We could not check that you are not a bot"),
   ).toBeVisible();
@@ -100,7 +104,7 @@ test("the demo says so if the bot check never loads", async ({ page }) => {
   });
   await page.goto(`${WITH_BOT_CHECK}/`);
   const asked = page.waitForRequest("https://challenges.cloudflare.com/**");
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await asked;
   await page.clock.fastForward("00:20");
   await expect(
@@ -135,7 +139,7 @@ test("the demo says why a slow bot check takes long", async ({ page }) => {
 
   async function startCheck() {
     await page.evaluate("delete window.botCheck");
-    await page.getByRole("button", { name: "Try the demo" }).click();
+    await tryDemo(page);
     await page.waitForFunction("window.botCheck");
   }
 
@@ -147,15 +151,76 @@ test("the demo says why a slow bot check takes long", async ({ page }) => {
   }
 });
 
-test("anyone can read the privacy page", async ({ page }) => {
+test("the privacy page says who gets the data, not how the app is built", async ({
+  page,
+}) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Privacy" }).click();
   await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
+  const text = page.getByRole("main");
+  for (const fact of [
+    "outside AI service",
+    "it can miss some",
+    "after 24 hours",
+    "until you ask us to delete it",
+    "see your IP address",
+    "that keep you signed in",
+  ]) {
+    await expect(text).toContainText(fact);
+  }
+  await expect(text).not.toContainText(
+    /groq|supabase|vercel|render\b|cloudflare/i,
+  );
+});
+
+test("the sign-in page explains itself and what went wrong", async ({
+  page,
+}) => {
+  await page.goto("/sign-in");
+  await expect(page.getByText("If you are new")).toBeVisible();
+  // Next.js has an alert of its own, which is empty.
+  const problem = page.getByRole("main").getByRole("alert");
+  await expect(problem.filter({ hasText: /./ })).toHaveCount(0);
+
+  await page.goto("/sign-in?reason=not_finished");
+  await expect(problem.filter({ hasText: /./ })).toHaveText(
+    "Signing in was not finished. Please try again.",
+  );
+  // Whoever does not want an account finds the demo here too.
+  await tryDemo(page);
+  await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
+});
+
+test("a shared link has a title and a picture", async ({ page, request }) => {
+  await page.goto("/");
+  await expect(page).toHaveTitle(/^Coverlane \| ./);
+  const content = (name: string) =>
+    page.locator(`meta[property="${name}"], meta[name="${name}"]`);
+  await expect(content("og:title")).toHaveAttribute("content", /Coverlane/);
+  await expect(content("og:image:alt")).toHaveAttribute("content", /expired/);
+  await expect(content("twitter:card")).toHaveAttribute(
+    "content",
+    "summary_large_image",
+  );
+  for (const picture of [
+    await content("og:image").getAttribute("content"),
+    await page.locator("link[rel='apple-touch-icon']").getAttribute("href"),
+  ]) {
+    const response = await request.get(picture ?? "");
+    expect(response.headers()["content-type"]).toBe("image/png");
+  }
+
+  // Other sites can only load it from the address in the settings, whichever server answered.
+  await page.goto(`${WITH_BOT_CHECK}/`);
+  await expect(content("og:image")).toHaveAttribute(
+    "content",
+    /^http:\/\/localhost:3100\//,
+  );
 });
 
 test("every public page has the same frame", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try the demo" }).click();
+  await tryDemo(page);
   await page.waitForURL("**/vendors/*");
   for (const path of ["/", "/privacy", "/sign-in", "/demo-ended", "/welcome"]) {
     await page.goto(path);
@@ -171,10 +236,11 @@ test("every public page has the same frame", async ({ page }) => {
   }
 });
 
-test("the landing page shows the demo and the app at once", async ({
+test("the landing page shows the demo and the gap at once, then the app", async ({
   page,
 }) => {
   const demo = page.getByRole("button", { name: "Try the demo" });
+  const gap = page.getByText("expired Feb 28, 2026", { exact: true });
   const screen = page.getByRole("img", { name: /^The review screen/ });
   // A phone gets a picture of the phone view, because the wide one would be too small to read.
   for (const { width, height, file } of [
@@ -183,10 +249,54 @@ test("the landing page shows the demo and the app at once", async ({
   ]) {
     await page.setViewportSize({ width, height });
     await page.goto("/");
-    await expect(demo).toBeInViewport({ ratio: 1 });
+    await expect(demo.first()).toBeInViewport({ ratio: 1 });
+    await expect(gap).toBeInViewport({ ratio: 1 });
     await expect(screen).toHaveCount(1);
-    await expect(screen).toBeInViewport();
+    await screen.scrollIntoViewIfNeeded();
     expect(await screen.evaluate(shownFile)).toMatch(file);
+    // Whoever read everything does not have to go back up.
+    await expect(demo).toHaveCount(2);
+  }
+});
+
+test("a public page renews a session and keeps it", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await tryDemo(page);
+  await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
+  const before = await accessToken(context);
+  await expireSession(page);
+
+  // A page cannot store the renewed session itself. Losing it would sign the person out.
+  await page.goto("/privacy");
+  expect(await accessToken(context)).not.toBe(before);
+  await page.goto("/dashboard");
+  await expect(page.getByRole("link", { name: VENDOR })).toBeVisible();
+});
+
+test("the public pages work while signing in does not", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await tryDemo(page);
+  await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
+  await expireSession(page);
+  const before = await accessToken(context);
+
+  const silent = createServer(() => {}).listen(8198, "127.0.0.1");
+  try {
+    const start = Date.now();
+    await page.goto(`${WITHOUT_AUTH}/`);
+    // One time limit is 5 seconds, so it was asked only once.
+    expect(Date.now() - start).toBeLessThan(9_000);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(await accessToken(context)).toBe(before);
+  } finally {
+    silent.closeAllConnections();
+    silent.close();
   }
 });
 

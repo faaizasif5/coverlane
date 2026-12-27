@@ -50,6 +50,26 @@
   --color-sidebar-muted: var(--sidebar-muted);
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-border: var(--sidebar-border);
+  --color-lane: var(--lane);
+  --color-lane-now: var(--lane-now);
+  --color-lane-past: var(--lane-past);
+  --color-gap: var(--gap);
+  --color-gap-text: var(--gap-text);
+
+  /* The one movement of the public pages: the day is drawn, then the gap opens up to it. */
+  --animate-draw-day: draw-day 500ms ease-out both;
+  --animate-open-gap: open-gap 600ms 450ms ease-out both;
+
+  @keyframes draw-day {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  @keyframes open-gap {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+  }
 }
 
 /*
@@ -96,6 +116,13 @@
   --sidebar-muted: #b5cdc7;
   --sidebar-accent: #245a52;
   --sidebar-border: #2c554f;
+
+  /* The policies as bars on forest. The red of an expired policy would be too dark there. */
+  --lane: #1d4a44;
+  --lane-now: #e7f2ef;
+  --lane-past: #4d756d;
+  --gap: #ff8f7e;
+  --gap-text: #ffc2b8;
 }
 
 /* The same parts on a dark background, such as the top of the landing page. */
