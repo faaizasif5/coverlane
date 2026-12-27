@@ -63,7 +63,7 @@ Login comes first, because every screen needs to know the user's organization. E
 
 ## Phase 4: Accounts and demo
 
-**Done when** a stranger can run, break and recover a sample in under two minutes.
+**Done when** a stranger can run, break and recover a sample in under two minutes. Only a script has done that so far.
 
 | Status | Branch | Delivers |
 |---|---|---|
