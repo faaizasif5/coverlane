@@ -1,6 +1,13 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { openDemo, openEmail, openFromMenu, openSample, tryDemo } from "./demo";
+import {
+  breakCheck,
+  openDemo,
+  openEmail,
+  openFromMenu,
+  openSample,
+  tryDemo,
+} from "./demo";
 
 test("typed values wait while the person looks at another page", async ({
   page,
@@ -67,11 +74,78 @@ test("the browser asks before typed values are lost, but not after sending them"
   await expect(insurer).toHaveValue("Another Example Insurer");
 
   await page.getByRole("button", { name: "Confirm fields" }).click();
-  await expect(
-    page.getByRole("button", { name: "Approve and send" }),
-  ).toBeEnabled();
+  const approve = page.getByRole("button", { name: "Approve and send" });
+  await expect(approve).toBeEnabled();
+  // The form is gone, and the next Tab goes to what took its place.
+  await expect(page.locator("#work")).toBeFocused();
   await page.reload();
   expect(questions).toEqual(["beforeunload"]);
+
+  await expect(approve).toBeEnabled();
+  await page.getByRole("textbox", { name: "Subject" }).fill("Changed");
+  await approve.click();
+  await expect(
+    page.getByRole("heading", { name: "Email sent to the test inbox" }),
+  ).toBeVisible();
+  await page.reload();
+  expect(questions).toEqual(["beforeunload"]);
+});
+
+test("the browser asks nothing once somebody else has confirmed the fields", async ({
+  page,
+}) => {
+  await openSample(page);
+  let questions = 0;
+  page.on("dialog", async (dialog) => {
+    questions += 1;
+    await dialog.dismiss();
+  });
+  await page.getByLabel("Insured", { exact: true }).fill("Typed by a person");
+
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await other.getByRole("button", { name: "Confirm fields" }).click();
+  const approve = { name: "Approve and send" };
+  await expect(other.getByRole("button", approve)).toBeEnabled();
+
+  await page.getByRole("button", { name: "Confirm fields" }).click();
+  await expect(page.getByRole("button", approve)).toBeEnabled();
+  await page.reload();
+  expect(questions).toBe(0);
+});
+
+test("what the API refused still waits, also in a check that was broken on purpose", async ({
+  page,
+}) => {
+  await openSample(page);
+  await page.getByRole("link", { name: "See each step, or break it" }).click();
+  await breakCheck(page, "The email is sent, but the answer is lost");
+  await page.getByRole("link", { name: "Confirm the fields" }).click();
+  const expiry = page
+    .getByRole("group", { name: "Auto liability" })
+    .getByLabel("Expiry date", { exact: true });
+  const confirm = page.getByRole("button", { name: "Confirm fields" });
+  await expect(confirm).toBeEnabled();
+  const before = await expiry.inputValue();
+  // A browser accepts this year, but the API does not.
+  await expiry.fill("20270-01-01");
+  await confirm.click();
+  await expect(page.getByText("Some values are not valid")).toBeVisible();
+  await openFromMenu(page, "Vendors");
+  await page.goBack();
+  await expect(expiry).toHaveValue("20270-01-01");
+
+  await expiry.fill(before);
+  await confirm.click();
+  await page.getByRole("link", { name: "Decide on the email" }).click();
+  const recipient = page.getByRole("textbox", { name: "To", exact: true });
+  await recipient.fill("office@example");
+  await page.getByRole("button", { name: "Approve and send" }).click();
+  await expect(recipient).toHaveAccessibleDescription(/^Enter one email/);
+  await expect(recipient).toBeFocused();
+  await openFromMenu(page, "Vendors");
+  await page.goBack();
+  await expect(recipient).toHaveValue("office@example");
 });
 
 test("nothing typed is left after signing out", async ({ page }) => {
@@ -181,9 +255,16 @@ test("a form leads to the field that is wrong", async ({ page }) => {
   await expect(email).toBeFocused();
   await expect(email).toHaveAccessibleDescription(/such as office@example.com/);
   await expect(page.locator("[aria-invalid=true]")).toHaveCount(1);
-  await expect(page.getByLabel("Company name")).toHaveValue(
-    "Harbor Example Plumbing",
-  );
+  const name = page.getByLabel("Company name");
+  await expect(name).toHaveValue("Harbor Example Plumbing");
+
+  // As if copied from two cells of a table.
+  await name.fill("Harbor Example\tPlumbing");
+  await email.fill("office@example.com");
+  await page.getByRole("button", { name: "Add vendor" }).click();
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAccessibleDescription(/without tabs/);
+  await expect(page.locator("[aria-invalid=true]")).toHaveCount(1);
 });
 
 /** Unlike `page.reload()`, this does not wait for a page that never comes. */

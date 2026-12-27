@@ -22,6 +22,7 @@ import { EmailForm } from "./email-form";
 import { HighlightProvider } from "./evidence";
 import { FieldsForm } from "./fields-form";
 import { Findings } from "./findings";
+import { ForgetSent } from "./forget-sent";
 import { PolicyDates } from "./policy-dates";
 import { Workspace } from "./workspace";
 
@@ -73,6 +74,7 @@ export default async function CheckPage({
         </>
       }
     >
+      <ForgetSent checkId={review.id} status={review.status} />
       <HighlightProvider
         fields={review.fields}
         // An API from before ADR 32 has no such list.

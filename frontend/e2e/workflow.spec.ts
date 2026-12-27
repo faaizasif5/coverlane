@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
 
-import { openDemo, tryDemo, VENDOR } from "./demo";
+import { breakCheck, openDemo, tryDemo, VENDOR } from "./demo";
 
 const CERTIFICATES = path.join(import.meta.dirname, "../../backend/evals/data");
 const COMPANY = "Sample General Contractors Inc.";
@@ -429,16 +429,6 @@ async function checkSample(page: Page, name: string) {
     .click();
   await page.waitForURL("**/checks/*");
   await expect(page.getByText("Sample. The AI’s replies")).toBeVisible();
-}
-
-async function breakCheck(page: Page, fault: string) {
-  const previous = page.url();
-  await page
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { name: fault }) })
-    .getByRole("button")
-    .click();
-  await expect(page).not.toHaveURL(previous);
 }
 
 async function confirmFields(page: Page) {

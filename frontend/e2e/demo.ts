@@ -48,3 +48,16 @@ export async function openFromMenu(page: Page, name: string) {
     .click();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 }
+
+/** Starts another check in which something fails on purpose, from the steps of an earlier one. */
+export async function breakCheck(page: Page, fault: string) {
+  const start = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: fault }) })
+    .getByRole("button");
+  // The address is the earlier check's only once its steps are open.
+  await expect(start).toBeVisible();
+  const previous = page.url();
+  await start.click();
+  await expect(page).not.toHaveURL(previous);
+}

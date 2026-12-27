@@ -47,6 +47,7 @@ import { useHydrated } from "@/lib/use-hydrated";
 
 import { confirm } from "../actions";
 import { ShowEvidenceButton, useHighlight } from "./evidence";
+import { typedFields } from "./forget-sent";
 import { RemarksQuestion } from "./remarks-question";
 import { focusWork } from "./workspace";
 
@@ -78,7 +79,7 @@ export function FieldsForm({
   const hydrated = useHydrated();
   const formRef = useRef<HTMLFormElement>(null);
   const work = useKept<Work>(
-    `fields/${checkId}`,
+    typedFields(checkId),
     () => ({
       texts: Object.fromEntries(
         fields.map(({ name, value }) => [name, editable(name, value)]),
@@ -96,13 +97,8 @@ export function FieldsForm({
       _previous: ActionResult,
       confirmation: Parameters<typeof confirm>[1],
     ) => {
-      // Its steps open next, so nothing after that runs here.
-      if (isBroken) work.forget();
       const outcome = await confirm(checkId, confirmation, isBroken);
-      if (!outcome.error) {
-        work.forget();
-        focusWork();
-      }
+      if (!outcome.error) focusWork();
       return outcome;
     },
     {},

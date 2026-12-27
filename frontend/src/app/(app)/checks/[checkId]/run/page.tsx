@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/dates";
 
 import { CheckProblem } from "../check-problem";
 import { BreakIt } from "./break-it";
+import { ForgetSent } from "../forget-sent";
 import { LiveRun } from "./live-run";
 
 export const metadata: Metadata = { title: `Steps | ${brand.name}` };
@@ -46,6 +47,8 @@ export default async function RunPage({
         </>
       }
     >
+      {/* A check that was broken on purpose opens this page after each decision. */}
+      <ForgetSent checkId={run.id} status={run.status} />
       {/* Breaking a check opens another run on this same page. */}
       <LiveRun key={run.id} loaded={run}>
         {run.can_break && <BreakIt vendorId={run.vendor.id} />}

@@ -29,12 +29,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { Email } from "@/lib/api/checks";
-import type { ActionResult } from "@/lib/explain-problem";
+import { type ActionResult, EMAIL_NEEDED } from "@/lib/explain-problem";
 import { ignoreEnter } from "@/lib/ignore-enter";
 import { useHydrated } from "@/lib/use-hydrated";
+import { useWrongField } from "@/lib/use-wrong-field";
 
 import { decide } from "../actions";
+import { typedEmails } from "./forget-sent";
 import { focusWork } from "./workspace";
+
+interface Answer extends ActionResult {
+  recipientError?: string;
+}
 
 const DRAFTED_BY: Record<Email["written_by"], string> = {
   llm: "An AI drafted this from the issues above. Read it and change anything you like.",
@@ -57,7 +63,7 @@ export function EmailForm({
   isBroken: boolean;
 }) {
   const work = useKept(
-    `email/${email.id}`,
+    typedEmails(checkId) + email.id,
     () => ({
       recipient: email.recipient,
       subject: email.subject,
@@ -71,9 +77,7 @@ export function EmailForm({
   // Before that, a browser would submit the form by itself and reload the page.
   const hydrated = useHydrated();
   const [result, submit, pending] = useActionState(
-    async (_previous: ActionResult, decision: Choice) => {
-      // Its steps open next, so nothing after that runs here.
-      if (isBroken) work.forget();
+    async (_previous: Answer, decision: Choice): Promise<Answer> => {
       const outcome = await decide(
         checkId,
         decision === "approved"
@@ -81,14 +85,17 @@ export function EmailForm({
           : { decision, email_draft_id: email.id },
         isBroken,
       );
-      if (!outcome.error) {
-        work.forget();
-        focusWork();
-      }
-      return outcome;
+      if (!outcome.error) focusWork();
+      // The API does not say what it refused, and a browser accepts more addresses than it does.
+      return outcome.error && decision === "approved" && !isAddress(recipient)
+        ? { recipientError: EMAIL_NEEDED }
+        : outcome;
     },
     {},
   );
+
+  const form = useWrongField(result);
+  const recipientError = pending ? undefined : result.recipientError;
 
   function change(typed: Partial<typeof work.value>) {
     work.change({ ...work.value, ...typed });
@@ -101,6 +108,7 @@ export function EmailForm({
 
   return (
     <form
+      ref={form}
       onSubmit={(event) => {
         event.preventDefault();
         send("approved");
@@ -116,12 +124,14 @@ export function EmailForm({
             inbox and not to the vendor.
           </CardDescription>
         </CardHeader>
-        <Line id="recipient" label="To">
+        <Line id="recipient" label="To" error={recipientError}>
           <Input
             id="recipient"
             type="email"
             value={recipient}
             onChange={(event) => change({ recipient: event.target.value })}
+            aria-invalid={Boolean(recipientError)}
+            aria-describedby={recipientError && "recipient-error"}
             maxLength={254}
             autoComplete="off"
             required
@@ -196,18 +206,32 @@ export function EmailForm({
 function Line({
   id,
   label,
+  error,
   children,
 }: {
   id: string;
   label: string;
+  error?: string | undefined;
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-4 border-b px-5 py-2.5">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-5 py-2.5">
       <Label htmlFor={id} className="w-14 shrink-0 text-muted-foreground">
         {label}
       </Label>
-      {children}
+      <div className="min-w-0 flex-1">{children}</div>
+      {error && (
+        <p
+          id={`${id}-error`}
+          className="w-full text-sm font-medium text-destructive-text"
+        >
+          {error}
+        </p>
+      )}
     </div>
   );
+}
+
+function isAddress(text: string) {
+  return /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>.]+$/.test(text.trim());
 }

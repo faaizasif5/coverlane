@@ -38,7 +38,8 @@ export function KeepTyped({ children }: { children: ReactNode }) {
 
 /**
  * Like `useState`, but the value is still there when the person comes back to this page.
- * If it is work, the browser also asks before it is lost. Forget it once it has been sent.
+ * If it is work, the browser also asks before it is lost, until something deletes it from
+ * `useKeptValues()`.
  */
 export function useKept<T>(
   key: string,
@@ -54,9 +55,6 @@ export function useKept<T>(
     change(next: T) {
       setValue(next);
       kept.set(key, { value: next, isWork });
-    },
-    forget() {
-      kept.delete(key);
     },
   };
 }
