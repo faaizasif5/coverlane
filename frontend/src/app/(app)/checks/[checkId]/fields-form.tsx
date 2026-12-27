@@ -22,6 +22,8 @@ import {
 import { cn } from "cn";
 
 import { FormError } from "@/components/form-error";
+import { useKept } from "@/components/keep-typed";
+import { SubmitButton } from "@/components/submit-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,9 +48,19 @@ import { useHydrated } from "@/lib/use-hydrated";
 import { confirm } from "../actions";
 import { ShowEvidenceButton, useHighlight } from "./evidence";
 import { RemarksQuestion } from "./remarks-question";
+import { focusWork } from "./workspace";
 
 type Texts = Record<string, string>;
 type Errors = Partial<Record<string, string>>;
+
+/** What the person has entered so far. */
+interface Work {
+  texts: Texts;
+  absent: ReadonlySet<string>;
+  compared: ReadonlySet<string>;
+  /** Their answer about the remarks. */
+  changeNothing: boolean | null;
+}
 
 /** A person checks every field here before any rule runs (ADR 9). */
 export function FieldsForm({
@@ -65,18 +77,34 @@ export function FieldsForm({
   // Before that, a browser would submit the form by itself and reload the page.
   const hydrated = useHydrated();
   const formRef = useRef<HTMLFormElement>(null);
-  const [texts, setTexts] = useState<Texts>(() =>
-    Object.fromEntries(
-      fields.map(({ name, value }) => [name, editable(name, value)]),
-    ),
+  const work = useKept<Work>(
+    `fields/${checkId}`,
+    () => ({
+      texts: Object.fromEntries(
+        fields.map(({ name, value }) => [name, editable(name, value)]),
+      ),
+      absent: new Set(),
+      compared: new Set(),
+      changeNothing: null,
+    }),
+    { isWork: true },
   );
-  const [absent, setAbsent] = useState<ReadonlySet<string>>(new Set());
-  const [compared, setCompared] = useState<ReadonlySet<string>>(new Set());
-  const [changeNothing, setChangeNothing] = useState<boolean | null>(null);
+  const { texts, absent, compared, changeNothing } = work.value;
   const [errors, setErrors] = useState<Errors>({});
   const [result, submit, pending] = useActionState(
-    (_previous: ActionResult, confirmation: Parameters<typeof confirm>[1]) =>
-      confirm(checkId, confirmation, isBroken),
+    async (
+      _previous: ActionResult,
+      confirmation: Parameters<typeof confirm>[1],
+    ) => {
+      // Its steps open next, so nothing after that runs here.
+      if (isBroken) work.forget();
+      const outcome = await confirm(checkId, confirmation, isBroken);
+      if (!outcome.error) {
+        work.forget();
+        focusWork();
+      }
+      return outcome;
+    },
     {},
   );
   const answer = remarks && { fields: remarks.fields, changeNothing };
@@ -91,22 +119,25 @@ export function FieldsForm({
   const lastOpened = useRef(-1);
 
   function change(name: FieldName, text: string) {
-    setTexts((current) => ({ ...current, [name]: text }));
+    work.change({ ...work.value, texts: { ...texts, [name]: text } });
     setErrors((current) => ({ ...current, [name]: undefined }));
   }
 
   function tick(key: string, isAbsent: boolean) {
-    setAbsent((current) => withTick(current, key, isAbsent));
+    work.change({ ...work.value, absent: withTick(absent, key, isAbsent) });
     setErrors((current) => ({ ...current, [key]: undefined }));
   }
 
   function tickCompared(name: FieldName, isCompared: boolean) {
-    setCompared((current) => withTick(current, name, isCompared));
+    work.change({
+      ...work.value,
+      compared: withTick(compared, name, isCompared),
+    });
     setErrors((current) => ({ ...current, [name]: undefined }));
   }
 
   function answerRemarks(isNo: boolean) {
-    setChangeNothing(isNo);
+    work.change({ ...work.value, changeNothing: isNo });
     // What the other fields need can be different now.
     setErrors({});
   }
@@ -230,9 +261,9 @@ export function FieldsForm({
                 Go to the next one
               </Button>
             )}
-            <Button type="submit" disabled={pending || !hydrated}>
+            <SubmitButton pending={pending} disabled={!hydrated}>
               {pending ? "Confirming…" : "Confirm fields"}
-            </Button>
+            </SubmitButton>
           </div>
         </div>
       </section>
