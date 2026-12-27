@@ -81,25 +81,26 @@ These choices matter most:
 
 ## Measured results
 
-**The app is built to know when it is unsure.** We tested it on 30 real, public certificates that it had never read, in three tests of ten. It read 81% to 88% of the fields correctly. Our code confirmed most of these against the document. The others are filled in and marked "Please check".
+**The app is built to know when it is unsure.** We tested it on 40 real, public certificates that it had never read, in four tests of ten. It read 81% to 88% of the fields correctly. Our code confirmed most of these against the document. The others are filled in and marked "Please check", because they can be wrong: between 12% and 37% of the marked values were. A few fields stay empty.
 
 | Test (240 fields each) | Confirmed by code | Filled in to check, and right | Correct together | Wrong, but looked certain |
 |---|---|---|---|---|
 | Mostly clean PDFs, one scan | 80% | 8% | 88% | 0 |
 | Six scans, four clean PDFs | 59% | 27% | 85% | 1 |
-| Only scans | 57% | 25% | 81% | 2 |
+| Only scans, first test | 50% | 38% | 88% | 0 |
+| Only scans, second test | 58% | 24% | 81% | 3 |
 
-Percentages are rounded, and each test used the newest version at that time. Three of 720 fields looked certain and were wrong. We fixed the cause of each afterwards, which no new test covers yet. This is why a person confirms every certificate before the rules run. On our own synthetic certificates, which have simple layouts, code confirmed 92% of the fields and accepted no wrong value.
+Percentages are rounded, and each test used the newest version at that time. Four of 960 fields looked certain and were wrong. We fixed the cause of each afterwards, which no new test covers yet. This is why a person confirms every certificate before the rules run. On our own synthetic certificates, which have simple layouts, code confirmed 92% of the fields and accepted no wrong value.
 
-Reading a certificate took about 5 seconds on the live hosts, measured once. [How we test, what fails and why](docs/evals.md)
+Reading a synthetic certificate from its text took about 5 seconds on the live hosts, measured once. Reading a picture was not timed there. [How we test, what fails and why](docs/evals.md)
 
 **Tests:** more than 1,500 backend tests and 47 browser tests run on every pull request. Some of them kill the real worker in the middle of a run.
 
-## Scope and next steps
+## Scope
 
 - **A person stays in the loop.** We would only change that at 90% confirmed fields and no wrong value, on real certificates.
-- **It reads PDFs of up to five pages that contain text.** Longer files, scans without a text layer and filled-in PDF forms are refused with a message. Longer files are the next step that we would take.
-- **It is a demo.** Emails go to a test inbox, and it runs on free plans without backups or monitoring.
+- **It reads PDFs of up to five pages that contain text.** Longer files, scans without a text layer and filled-in PDF forms are refused with a message.
+- **It is a demo.** Emails go to a test inbox, and it runs on free plans without backups or monitoring. When the shared free AI limit is used up, scans are read from their text only, with worse results.
 
 ## Run it locally
 
