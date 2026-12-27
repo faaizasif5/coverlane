@@ -4,7 +4,7 @@ import { Wrench } from "lucide-react";
 import { useActionState } from "react";
 
 import { FormError } from "@/components/form-error";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/submit-button";
 import type { ActionResult } from "@/lib/explain-problem";
 
 import { breakSample } from "../../actions";
@@ -44,17 +44,16 @@ export function BreakIt({ vendorId }: { vendorId: string }) {
                 </h3>
                 <p className="text-sm text-muted-foreground">{promise}</p>
               </div>
-              <Button
-                type="submit"
+              <SubmitButton
                 name="fault"
                 value={fault}
                 variant="outline"
                 size="sm"
-                disabled={pending}
+                pending={pending}
                 aria-describedby={`fault-${fault}`}
               >
                 Break a check
-              </Button>
+              </SubmitButton>
             </li>
           ))}
         </ul>

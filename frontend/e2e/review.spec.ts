@@ -1,6 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { openEmail, openSample } from "./demo";
+
 import type { ReviewedField } from "../src/lib/api/checks";
+import { formatDate, withReadableDates } from "../src/lib/dates";
 import { FIELD_GROUPS, progressOf, readAnswers } from "../src/lib/fields";
 
 const PHONE = { width: 375, height: 812 };
@@ -300,15 +303,26 @@ test("one answer about the remarks settles what waits only for them", () => {
   expect(read(true, ["Umbrella"]).errors).toEqual({});
 });
 
+test("a date looks the same everywhere and never breaks across lines", () => {
+  // The spaces do not break.
+  expect(formatDate("2026-02-28")).toBe("Feb\u00a028,\u00a02026");
+  expect(
+    withReadableDates(
+      "Auto liability expired on 2026-02-28. Auto liability is $500,000, below the $1,000,000 minimum.",
+    ),
+  ).toBe(
+    "Auto liability expired on Feb\u00a028,\u00a02026. Auto liability is $500,000, below the $1,000,000 minimum.",
+  );
+  // A name stays exactly as the certificate has it.
+  const name =
+    'The insured is "Since 2001-01-01 Example LLC", not "Other LLC".';
+  expect(withReadableDates(name)).toBe(name);
+});
+
 test("a finished review compares the confirmed dates with the day", async ({
   page,
 }) => {
-  await openSample(page);
-  await page
-    .getByRole("group", { name: "Auto liability" })
-    .getByLabel("Insurer", { exact: true })
-    .fill("Placeholder Casualty Group");
-  await page.getByRole("button", { name: "Confirm fields" }).click();
+  await openEmail(page);
 
   const timeline = page.getByRole("region", { name: "Policy dates" });
   await expect(timeline).toContainText("Dec 1, 2026");
@@ -334,19 +348,6 @@ test("a finished review compares the confirmed dates with the day", async ({
   await page.getByText("Technical details").first().click();
   await expect(details).toContainText("fields_extracted");
 });
-
-async function openSample(page: Page, name = "Expired policy") {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Try the demo" }).click();
-  await page
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { name }) })
-    .getByRole("button")
-    .click();
-  await expect(
-    page.getByRole("button", { name: "Confirm fields" }),
-  ).toBeEnabled();
-}
 
 /** Shows five pages in place of the sample's one. The fields stay the same. */
 async function openLongCertificate(page: Page) {

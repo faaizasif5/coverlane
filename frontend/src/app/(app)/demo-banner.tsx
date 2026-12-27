@@ -10,9 +10,10 @@ export async function DemoBanner() {
   return (
     <aside
       aria-label="Demo"
-      className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b bg-accent px-4 py-2 text-sm sm:px-6 lg:px-8"
+      // On a phone, two lines with small text.
+      className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b bg-accent px-4 py-2 text-sm max-sm:text-xs sm:px-6 lg:px-8 max-sm:[&_p]:min-h-0 max-sm:[&_p]:text-xs"
     >
-      <div className="flex flex-wrap items-center gap-x-2">
+      <div className="flex flex-wrap items-center gap-x-2 max-sm:contents">
         <FlaskConical
           aria-hidden
           className="size-4 shrink-0 text-teal max-sm:hidden"

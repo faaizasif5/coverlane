@@ -8,17 +8,20 @@ import {
   getRequirements,
   type Requirements,
 } from "@/lib/api/requirements";
-import { explain, NAME_NEEDED } from "@/lib/explain-problem";
+import { explain, isInvalid, NAME_NEEDED } from "@/lib/explain-problem";
 
 import {
   type LimitName,
   LIMITS,
+  readDollars,
   toForm,
   type TypedRequirements,
 } from "./limits";
 
 export interface CompanyState {
   name: string;
+  /** What is wrong with the name. */
+  nameError?: string;
   error?: string;
   isSaved?: boolean;
 }
@@ -30,7 +33,9 @@ export async function saveCompany(
   const name = String(form.get("name") ?? "");
   const result = await renameOrganization(name);
   if (result.status !== "ok") {
-    return { name, error: explain(result, NAME_NEEDED) };
+    return isInvalid(result)
+      ? { name, nameError: NAME_NEEDED }
+      : { name, error: explain(result) };
   }
   // The header shows it too.
   refresh();
@@ -41,6 +46,8 @@ export interface RequirementsState {
   // Shown again after a failed attempt, so nothing must be retyped.
   typed: TypedRequirements;
   version: number;
+  /** The limits that could not be read. */
+  wrong?: LimitName[];
   error?: string;
   /** Someone else saved first. */
   hasConflict?: boolean;
@@ -60,9 +67,10 @@ export async function saveRequirements(
   const limits = Object.fromEntries(
     LIMITS.map(({ name }) => [name, readDollars(typed.limits[name])]),
   ) as Record<LimitName, number>;
-  if (Object.values(limits).some(Number.isNaN)) {
-    return { typed, version, error: LIMITS_NEEDED };
-  }
+  const wrong = LIMITS.flatMap(({ name }) =>
+    Number.isNaN(limits[name]) ? [name] : [],
+  );
+  if (wrong.length > 0) return { typed, version, wrong };
 
   const result = await changeRequirements({
     ...limits,
@@ -86,18 +94,9 @@ export async function saveRequirements(
       };
     }
   }
-  return { typed, version, error: explain(result, LIMITS_NEEDED) };
+  return { typed, version, error: explain(result) };
 }
 
 function shown(requirements: Requirements) {
   return { typed: toForm(requirements), version: requirements.version };
 }
-
-/** Accepts "$1,000,000" as well as "1000000". */
-function readDollars(text: string): number {
-  const digits = text.replace(/[$,\s]/g, "");
-  return /^\d+$/.test(digits) ? Number(digits) : NaN;
-}
-
-const LIMITS_NEEDED =
-  "Enter each limit as a whole number of dollars, up to $1,000,000,000.";

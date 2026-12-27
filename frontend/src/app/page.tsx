@@ -1,194 +1,332 @@
+import { Check, TriangleAlert } from "lucide-react";
 import { getImageProps } from "next/image";
+import Link from "next/link";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 
 import { openDemo } from "@/app/demo-ended/actions";
 import { ApiWakeUp } from "@/components/api-wake-up";
-import { CoverageTimeline } from "@/components/coverage-timeline";
 import { DemoButton } from "@/components/demo-button";
+import { PolicyLanes } from "@/components/policy-lanes";
 import { HEADING, PublicPage, WIDTH } from "@/components/public-page";
+import { Button } from "@/components/ui/button";
 import { brand } from "@/lib/brand";
+import { formatDate } from "@/lib/dates";
 import { isBreakItEnabled, isDemoEnabled } from "@/lib/demo";
+import { EXPIRED_POLICY, SAMPLE_POLICIES } from "@/lib/sample-policies";
+import { hasAccount } from "@/lib/session";
 import { isEmailLinkEnabled, isGoogleEnabled } from "@/lib/sign-in-options";
 
 import reviewScreenPhone from "./review-screen-phone.png";
 import reviewScreen from "./review-screen.png";
 
-// The dates on the sample certificate with the expired policy.
-const SAMPLE_POLICIES = [
-  { name: "General liability", from: "2025-03-01", until: "2026-02-28" },
-  { name: "Auto liability", from: "2026-09-15", until: "2027-09-14" },
-  { name: "Workers’ compensation", from: "2026-08-01", until: "2027-07-31" },
-  { name: "Umbrella", from: "2026-07-01", until: "2027-06-30" },
-];
-
-const STEPS = [
-  {
-    title: "Upload the certificate",
-    text: "It reads the policies, dates and limits from the PDF, and marks where each value stands in the document.",
-  },
-  {
-    title: "Confirm what it read",
-    text: "You fix anything it was unsure about. Fixed rules, not AI, then compare the values with your requirements.",
-  },
-  {
-    title: "Approve the email",
-    text: "If something is missing or expired, an email to the subcontractor is already drafted. It is sent only if you approve it.",
-  },
-];
+const SECTION_HEADING = `${HEADING} text-3xl sm:text-[2.75rem] sm:leading-[1.1]`;
 
 export default async function HomePage() {
   // Reads the settings for every visit, not once during the build.
   await connection();
-  const hasDemo = isDemoEnabled();
+  const showsDemo = isDemoEnabled() && !(await hasAccount());
 
   return (
-    <PublicPage hasSignIn>
-      <section data-on-forest className="bg-background text-foreground">
-        <div
-          className={`${WIDTH} grid gap-x-16 gap-y-6 pt-10 pb-44 sm:pt-16 sm:pb-64 lg:grid-cols-[7fr_5fr] lg:items-end`}
-        >
+    <PublicPage>
+      <section
+        aria-labelledby="promise"
+        data-on-forest
+        className="bg-background text-foreground"
+      >
+        <div className={`${WIDTH} pt-7 pb-3 sm:pt-14 sm:pb-6`}>
           <h1
-            className={`${HEADING} max-w-[16ch] text-4xl sm:text-6xl sm:leading-[1.05]`}
+            id="promise"
+            className={`${HEADING} max-w-[14ch] text-[min(2.5rem,10.6vw)] leading-[1.05] sm:text-6xl lg:text-[5rem] lg:leading-none`}
           >
             {brand.tagline}
           </h1>
-          <div className="space-y-6">
-            <p className="max-w-prose text-muted-foreground sm:text-lg">
-              Subcontractors send you a certificate of insurance before they
-              start. {brand.name} checks it against what you require, and drafts
-              the email that asks for what is missing.
+          <div className="mt-5 grid gap-x-16 gap-y-6 sm:mt-8 lg:grid-cols-[7fr_5fr]">
+            <p className="max-w-[42ch] text-muted-foreground sm:text-lg lg:text-xl">
+              {brand.name} reads each subcontractor’s certificate, compares it
+              with what you require, and drafts the email that asks for the
+              rest.
             </p>
             <div className="space-y-3">
-              {hasDemo && (
-                <>
-                  <DemoButton open={openDemo}>Try the demo</DemoButton>
-                  <p className="text-sm text-muted-foreground">
-                    No account needed. The certificates and companies in it are
-                    made up.
-                  </p>
-                </>
+              <Start />
+              {showsDemo && (
+                <p className="text-sm text-muted-foreground">
+                  No account needed. Every company in it is made up.
+                </p>
               )}
               <ApiWakeUp />
             </div>
           </div>
         </div>
+        <PolicyLanes />
       </section>
 
-      <div className={`${WIDTH} space-y-20 pb-20 sm:space-y-28 sm:pb-28`}>
-        <figure className="-mt-36 sm:-mt-52">
-          <ReviewScreen />
-          <figcaption className="mt-5 text-sm text-muted-foreground">
-            Checking what was read from a sample certificate. Every company in
-            it is made up.
-          </figcaption>
-        </figure>
+      <section
+        aria-labelledby="steps"
+        className={`${WIDTH} space-y-10 py-16 sm:space-y-14 sm:py-28`}
+      >
+        <h2 id="steps" className={SECTION_HEADING}>
+          One certificate, from PDF to follow-up
+        </h2>
+        {/* Safari would not call it a list without the role, because it has no markers. */}
+        <ol role="list" className="grid gap-x-8 gap-y-12 lg:grid-cols-3">
+          <Step title="It reads the PDF" picture={<CertificatePart />}>
+            Each value keeps its place in the document, so you can check it at a
+            glance.
+          </Step>
+          <Step title="You confirm, rules compare" picture={<ResultPart />}>
+            You correct what was read. Then fixed rules, never AI, compare it
+            with your requirements.
+          </Step>
+          <Step title="You approve the email" picture={<EmailPart />}>
+            If something is missing or expired, the follow-up is already
+            written. Nothing is sent until you say so.
+          </Step>
+        </ol>
+      </section>
 
-        <section
-          aria-labelledby="gap"
-          className="grid gap-x-12 gap-y-8 lg:grid-cols-[4fr_8fr] lg:items-center"
+      <section
+        aria-labelledby="trust"
+        className="overflow-x-clip border-y bg-card"
+      >
+        <div
+          className={`${WIDTH} grid gap-x-14 gap-y-10 py-16 sm:py-28 lg:grid-cols-[4fr_8fr] lg:items-center`}
         >
           <div className="space-y-4">
-            <h2 id="gap" className={`${HEADING} text-3xl`}>
-              See the gap at a glance
+            <h2 id="trust" className={SECTION_HEADING}>
+              Nothing to take on trust
             </h2>
-            <p className="max-w-prose text-muted-foreground">
-              One certificate from the demo. Three policies run past the first
-              day of work. General liability ended nine months before it.
+            <p className="max-w-[40ch] text-muted-foreground sm:text-lg">
+              The certificate and the values stand side by side. Choose a value
+              to see its place in the document. What the app is unsure about is
+              marked, and waits for you.
             </p>
           </div>
-          <div className="rounded-lg border bg-card p-5 sm:p-8">
-            <CoverageTimeline
-              policies={SAMPLE_POLICIES}
-              day="2026-12-01"
-              dayLabel="Work starts"
-            />
+          {/* Runs to the edge of a wide window, so its text stays readable. */}
+          <div className="lg:mr-[calc((min(100vw,72rem)-100vw)/2-2rem)]">
+            <ReviewScreen />
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section aria-labelledby="steps" className="space-y-10">
-          <h2 id="steps" className={`${HEADING} text-3xl`}>
-            From PDF to follow-up
-          </h2>
-          {/* Safari would not call it a list without the role, because it has no markers. */}
-          <ol role="list" className="grid gap-x-10 md:grid-cols-3">
-            {STEPS.map(({ title, text }, index) => (
-              <li
-                key={title}
-                className="group relative flex gap-4 pb-8 last:pb-0 md:block md:pb-0"
-              >
-                {/* A line to the next step, like on the steps of a check. */}
-                <span
-                  aria-hidden
-                  className="absolute top-10 bottom-0 left-4 w-px bg-input/60 group-last:hidden md:top-4 md:right-[-1.75rem] md:bottom-auto md:left-11 md:h-px md:w-auto"
-                />
-                <span
-                  aria-hidden
-                  className="grid size-8 shrink-0 place-items-center rounded-full border border-teal bg-accent text-sm font-semibold text-link tabular-nums"
-                >
-                  {index + 1}
-                </span>
-                <div className="space-y-2 pt-1 md:pt-5">
-                  <h3 className="font-semibold">{title}</h3>
-                  <p className="max-w-prose text-muted-foreground">{text}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
+      <section
+        aria-labelledby="limits"
+        className={`${WIDTH} space-y-10 py-16 sm:py-28`}
+      >
+        <h2 id="limits" className={SECTION_HEADING}>
+          Good to know
+        </h2>
+        <dl className="grid gap-x-16 gap-y-8 sm:grid-cols-2">
+          <Fact title="A person decides">
+            It can be wrong, so you confirm every certificate. “No issues found”
+            still means: please review.
+          </Fact>
+          <Fact title="No email leaves the app">
+            Approved emails go to a test inbox that you see on the page.
+          </Fact>
+          {isDemoEnabled() && (
+            <Fact title="The demo uses saved AI replies">
+              They were recorded once from the real model. Everything else runs
+              live
+              {isBreakItEnabled() &&
+                ", and you can break a check on purpose to watch it recover"}
+              .
+            </Fact>
+          )}
+          {(isGoogleEnabled() || isEmailLinkEnabled()) && (
+            <Fact title="Your own PDFs are read live">
+              Sign in to upload 5 a day, with up to 5 pages each. Please use
+              made-up certificates. A scan works only if you can select its
+              text, and leaves more for you to fill in.
+            </Fact>
+          )}
+        </dl>
+      </section>
 
-        <section
-          aria-labelledby="limits"
-          className="grid gap-x-12 gap-y-8 lg:grid-cols-[4fr_8fr]"
+      <section
+        aria-labelledby="start"
+        data-on-forest
+        className="bg-background text-foreground"
+      >
+        <div
+          className={`${WIDTH} flex flex-wrap items-center justify-between gap-x-10 gap-y-8 py-16 sm:py-24`}
         >
-          <h2 id="limits" className={`${HEADING} text-3xl`}>
-            What to expect
+          <h2 id="start" className={`${HEADING} text-4xl sm:text-5xl`}>
+            Find the gap yourself.
           </h2>
-          <dl className="divide-y border-y">
-            {hasDemo && (
-              <Fact title="The demo uses saved AI replies">
-                They were recorded once from the real model. Everything else
-                runs live.
-                {isBreakItEnabled() &&
-                  " You can also break a check on purpose and watch it recover."}
-              </Fact>
-            )}
-            <Fact title="No email leaves the app">
-              Approved emails go to a test inbox that you see on the page.
-            </Fact>
-            {(isGoogleEnabled() || isEmailLinkEnabled()) && (
-              <Fact title="PDFs that you upload are read live">
-                Sign in to upload up to 5 a day. Please use made-up
-                certificates. It leaves many fields of real ones for you to fill
-                in, and it cannot read scans well.
-              </Fact>
-            )}
-            <Fact title="A person decides">
-              It can be wrong, so you confirm every certificate. “No issues
-              found” means that you should still review it.
-            </Fact>
-          </dl>
-        </section>
-      </div>
+          <div className="max-sm:w-full">
+            <Start />
+          </div>
+        </div>
+      </section>
     </PublicPage>
   );
+}
+
+/** The one thing to do next, which depends on who is looking. */
+async function Start() {
+  if (await hasAccount()) {
+    return (
+      <Button asChild size="xl" className="max-sm:w-full">
+        <Link href="/dashboard">Open the app</Link>
+      </Button>
+    );
+  }
+  if (isDemoEnabled()) {
+    return <DemoButton open={openDemo}>Try the demo</DemoButton>;
+  }
+  return (
+    <Button asChild size="xl" className="max-sm:w-full">
+      <Link href="/sign-in">Sign in</Link>
+    </Button>
+  );
+}
+
+function Step({
+  title,
+  picture,
+  children,
+}: {
+  title: string;
+  picture: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <li className="grid gap-x-8 gap-y-6 sm:max-lg:grid-cols-2 sm:max-lg:items-center lg:content-start">
+      {picture}
+      <div className="space-y-1.5">
+        <h3 className="text-lg font-semibold">{title}</h3>
+        <p className="max-w-prose text-muted-foreground">{children}</p>
+      </div>
+    </li>
+  );
+}
+
+/** A part of a real screen or document, drawn as text so that it stays sharp. It reads as one picture. */
+function Part({
+  label,
+  className = "",
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      role="img"
+      aria-label={label}
+      className={`h-64 overflow-hidden rounded-lg border bg-card text-sm select-none ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+function CertificatePart() {
+  return (
+    <Part
+      label="Part of the sample certificate. The expiry date of general liability is marked."
+      className="p-3.5 font-[Arial,sans-serif] text-xs xl:p-5"
+    >
+      <p>SYNTHETIC SAMPLE - NOT A REAL CERTIFICATE</p>
+      <p>Northwind Example Roofing LLC</p>
+      <div className="mt-5 grid grid-cols-[1fr_auto_auto] gap-x-2 gap-y-3 xl:gap-x-4">
+        <span>COVERAGE</span>
+        <span>EFFECTIVE</span>
+        <span>EXPIRES</span>
+        {SAMPLE_POLICIES.map(({ name, onTheForm, from, until }) => (
+          <div key={name} className="col-span-3 grid grid-cols-subgrid">
+            <span className="truncate">{onTheForm ?? name}</span>
+            <span>{asOnTheForm(from)}</span>
+            <span
+              className={
+                name === EXPIRED_POLICY.name
+                  ? "-mx-1 -my-0.5 rounded-xs bg-teal/15 px-1 py-0.5 ring-2 ring-teal"
+                  : undefined
+              }
+            >
+              {asOnTheForm(until)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </Part>
+  );
+}
+
+function ResultPart() {
+  return (
+    <Part label="Part of the result: general liability has expired, and its two limits are met.">
+      <p className="px-5 py-3.5 text-base font-semibold">1 issue found</p>
+      <p className="flex gap-3 border-t bg-destructive-tint px-5 py-3.5 font-medium">
+        <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
+        <span>
+          {EXPIRED_POLICY.name} expired on <Day date={EXPIRED_POLICY.until} />.
+        </span>
+      </p>
+      {[
+        "General liability per occurrence meets the $1,000,000 minimum.",
+        "General liability aggregate meets the $2,000,000 minimum.",
+      ].map((reason) => (
+        <p key={reason} className="flex gap-3 border-t px-5 py-2.5">
+          <Check className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          {reason}
+        </p>
+      ))}
+    </Part>
+  );
+}
+
+function EmailPart() {
+  return (
+    <Part
+      label="Part of the drafted email, which asks for a current certificate."
+      className="flex flex-col"
+    >
+      <p className="border-b px-5 py-2.5">
+        <span className="text-muted-foreground">To</span> office@example.com
+      </p>
+      <p className="truncate border-b px-5 py-2.5">
+        <span className="text-muted-foreground">Subject</span> Insurance
+        Certificate Update Needed
+      </p>
+      <p className="flex-1 px-5 py-3 leading-relaxed">
+        The General liability policy expired on{" "}
+        <Day date={EXPIRED_POLICY.until} />. Please provide a current
+        certificate showing an active General liability coverage.
+      </p>
+      <p className="border-t bg-muted/60 px-5 py-3 text-muted-foreground">
+        Waiting for your approval
+      </p>
+    </Part>
+  );
+}
+
+/** Never breaks across two lines. */
+function Day({ date }: { date: string }) {
+  return <span className="whitespace-nowrap">{formatDate(date)}</span>;
+}
+
+/** American forms write 02/28/2026. */
+function asOnTheForm(date: string): string {
+  const [year, month, day] = date.split("-");
+  return `${month}/${day}/${year}`;
 }
 
 /** A phone gets a picture of the phone view, because the wide one would be too small to read. */
 function ReviewScreen() {
   const alt =
-    "The review screen, with values that were read from a sample certificate. One of them needs a person.";
+    "The review screen, with a sample certificate and the values that were read from it. A person compares them before confirming.";
   const wide = getImageProps({
     src: reviewScreen,
     alt,
-    sizes: "(min-width: 72rem) 68rem, 100vw",
+    sizes: "(min-width: 64rem) 66vw, 100vw",
   });
   const phone = getImageProps({
     src: reviewScreenPhone,
     alt,
     sizes: "100vw",
-    loading: "eager",
-    fetchPriority: "high",
   });
   return (
     <picture>
@@ -202,7 +340,7 @@ function ReviewScreen() {
       <img
         {...phone.props}
         alt={alt}
-        className="block h-auto w-full rounded-lg border shadow-xl shadow-primary/15"
+        className="block h-auto w-full rounded-lg border shadow-xl shadow-primary/15 lg:rounded-r-none lg:border-r-0"
       />
     </picture>
   );
@@ -210,9 +348,9 @@ function ReviewScreen() {
 
 function Fact({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="space-y-1 gap-x-8 py-5 sm:grid sm:grid-cols-[2fr_3fr] sm:space-y-0">
+    <div className="space-y-1">
       <dt className="font-semibold">{title}</dt>
-      <dd className="max-w-prose text-muted-foreground">{children}</dd>
+      <dd className="max-w-[52ch] text-muted-foreground">{children}</dd>
     </div>
   );
 }

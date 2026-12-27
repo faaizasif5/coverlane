@@ -15,6 +15,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { isChecking, type ListedVendor, listVendors } from "@/lib/api/vendors";
 import { brand } from "@/lib/brand";
+import { withReadableDates } from "@/lib/dates";
+
+import { AllVendorsLink } from "../vendors/all-vendors-link";
 
 export const metadata: Metadata = { title: `Overview | ${brand.name}` };
 
@@ -72,34 +75,32 @@ type Group = (typeof STANDINGS)[number] & { vendors: ListedVendor[] };
 function Summary({ total, groups }: { total: number; groups: Group[] }) {
   const numbers = [
     { href: "/vendors", label: "Vendors", count: total, icon: Users },
-    ...groups
-      .filter(({ id }) => id !== "no_issues_found")
-      .map(({ id, title, vendors, icon }) => ({
-        href: `/vendors?status=${id}`,
-        label: title,
-        count: vendors.length,
-        icon,
-      })),
+    ...groups.map(({ id, title, vendors, icon }) => ({
+      href: `/vendors?status=${id}`,
+      label: title,
+      count: vendors.length,
+      icon,
+    })),
   ];
   return (
     <section aria-label="Summary">
       <Card className="overflow-hidden">
         {/* The gaps show the color behind them as lines, however many fit in a row. */}
-        <ul className="grid grid-cols-2 gap-px bg-border lg:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-px bg-border lg:grid-cols-5">
           {numbers.map(({ href, label, count, icon: Icon }) => (
-            <li key={href} className="bg-card">
-              <Link
+            <li key={href} className="bg-card max-lg:first:col-span-2">
+              <AllVendorsLink
                 href={href}
                 className="block h-full px-5 py-4 transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
               >
                 <span className="block text-2xl font-semibold tracking-tight tabular-nums">
                   {count}
                 </span>{" "}
-                <span className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-                  <Icon aria-hidden className="size-4 shrink-0" />
+                <span className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
+                  <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
                   {label}
                 </span>
-              </Link>
+              </AllVendorsLink>
             </li>
           ))}
         </ul>
@@ -163,7 +164,7 @@ function Reasons({ reasons: [first, ...others] }: { reasons: string[] }) {
   if (!first) return null;
   return (
     <p className="text-sm break-words text-muted-foreground">
-      {first}
+      {withReadableDates(first)}
       {others.length > 0 && ` And ${others.length} more.`}
     </p>
   );

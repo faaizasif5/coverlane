@@ -1,5 +1,8 @@
 import { cn } from "cn";
 
+import { scaleFor } from "@/lib/coverage";
+import { formatDate } from "@/lib/dates";
+
 export interface PolicyDates {
   name: string;
   /** Dates such as 2027-06-30, or null if the certificate does not state them. */
@@ -17,7 +20,12 @@ export function CoverageTimeline({
   day: string;
   dayLabel: string;
 }) {
-  const position = scaleFor(policies, day);
+  const position = scaleFor([
+    day,
+    ...policies.flatMap(({ from, until }) =>
+      from && until && from <= until ? [from, until] : [],
+    ),
+  ]);
   const line = position(day);
   return (
     <div className="@container">
@@ -57,7 +65,7 @@ export function CoverageTimeline({
                 line < 50 ? "left-2" : "right-2",
               )}
             >
-              {dayLabel} {formatDay(day)}
+              {dayLabel} {formatDate(day)}
             </p>
           </div>
         </div>
@@ -78,9 +86,9 @@ function Summary({
   }
   const problem =
     until && until < day
-      ? `expired ${formatDay(until)}`
+      ? `expired ${formatDate(until)}`
       : from && from > day
-        ? `starts ${formatDay(from)}`
+        ? `starts ${formatDate(from)}`
         : null;
   if (problem) {
     return <span className="font-medium text-destructive-text">{problem}</span>;
@@ -88,7 +96,7 @@ function Summary({
   return (
     <span className="text-muted-foreground">
       {until
-        ? `until ${formatDay(until)}${from ? "" : ", no effective date on the certificate"}`
+        ? `until ${formatDate(until)}${from ? "" : ", no effective date on the certificate"}`
         : "no expiry date on the certificate"}
     </span>
   );
@@ -121,26 +129,4 @@ function Bar({
       )}
     </>
   );
-}
-
-/** Returns where a day lies, in percent, with some room on both sides. */
-function scaleFor(policies: PolicyDates[], day: string) {
-  const days = policies
-    .flatMap(({ from, until }) =>
-      from && until && from <= until ? [from, until] : [],
-    )
-    .concat(day)
-    .map((each) => Date.parse(each));
-  const first = Math.min(...days);
-  const length = Math.max(...days) - first || 1;
-  return (each: string) => 3 + ((Date.parse(each) - first) / length) * 94;
-}
-
-function formatDay(day: string): string {
-  return new Date(day).toLocaleDateString("en-US", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
 }

@@ -3,6 +3,7 @@ import { type ReactNode, Suspense } from "react";
 
 import { signOut } from "@/app/sign-in/actions";
 import { Initials } from "@/components/initials";
+import { KeepTyped } from "@/components/keep-typed";
 import { getOrganization } from "@/lib/api/organization";
 
 import { PhoneMenu, Sidebar } from "./app-nav";
@@ -10,7 +11,7 @@ import { DemoBanner } from "./demo-banner";
 
 export default function SignedInLayout({ children }: { children: ReactNode }) {
   return (
-    <>
+    <KeepTyped>
       <a
         href="#content"
         className="sr-only z-50 rounded-md bg-card px-4 py-2 text-sm font-medium shadow-md outline-none focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:ring-2 focus:ring-ring"
@@ -29,7 +30,7 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
           </main>
         </div>
       </div>
-    </>
+    </KeepTyped>
   );
 }
 

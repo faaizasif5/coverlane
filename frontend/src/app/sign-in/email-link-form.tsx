@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 
 import { FormError } from "@/components/form-error";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/submit-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -38,14 +38,13 @@ export function EmailLinkForm() {
           required
         />
         <p id="email-hint" className="text-sm text-muted-foreground">
-          We send you a link that signs you in. It also creates your account if
-          you are new.
+          We send you a link that signs you in.
         </p>
       </div>
       <FormError>{pending ? null : state.error}</FormError>
-      <Button type="submit" size="lg" className="w-full" disabled={pending}>
+      <SubmitButton size="lg" className="w-full" pending={pending}>
         {pending ? "Sending…" : "Email me a link"}
-      </Button>
+      </SubmitButton>
     </form>
   );
 }

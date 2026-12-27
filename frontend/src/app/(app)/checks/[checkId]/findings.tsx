@@ -8,6 +8,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import type { Finding } from "@/lib/api/checks";
+import { withReadableDates } from "@/lib/dates";
 
 import { ShowEvidenceButton } from "./evidence";
 
@@ -63,6 +64,7 @@ export function Findings({ findings }: { findings: Finding[] }) {
 }
 
 function Explanation({ finding }: { finding: Finding }) {
+  const reason = withReadableDates(finding.reason);
   return (
     <div className="min-w-0 flex-1">
       <p
@@ -72,9 +74,9 @@ function Explanation({ finding }: { finding: Finding }) {
             : "wrap-anywhere"
         }
       >
-        {finding.reason}
+        {reason}
       </p>
-      <ShowEvidenceButton names={finding.fields} about={finding.reason} />
+      <ShowEvidenceButton names={finding.fields} about={reason} />
     </div>
   );
 }

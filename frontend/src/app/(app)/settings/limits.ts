@@ -19,6 +19,20 @@ export interface TypedRequirements {
   additionalInsured: boolean;
 }
 
+// The API has the same limit.
+const MAX_DOLLARS = 1_000_000_000;
+
+export const LIMIT_NEEDED =
+  "Enter a whole number of dollars, up to $1,000,000,000.";
+
+/** Accepts "$1,000,000" as well as "1000000". Anything else is `NaN`. */
+export function readDollars(text: string): number {
+  const digits = text.replace(/[$,\s]/g, "");
+  return /^\d+$/.test(digits) && Number(digits) <= MAX_DOLLARS
+    ? Number(digits)
+    : NaN;
+}
+
 /** The requirements as a person reads and types them. */
 export function toForm(requirements: Requirements): TypedRequirements {
   return {

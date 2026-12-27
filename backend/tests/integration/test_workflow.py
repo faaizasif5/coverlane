@@ -521,7 +521,7 @@ def test_the_llm_writes_the_email_a_person_approves(
 
     ((written_by, recipient, body),) = saved_drafts(admin, run_id)
     assert (written_by, recipient) == ("llm", "office@example.com")
-    assert "2027-06-30" in body
+    assert "Jun 30, 2027" in body
     assert body.endswith("Sample General Contractors Inc.\n")
 
 
@@ -559,7 +559,7 @@ def test_without_a_usable_draft_the_email_has_fixed_wording(
     assert events(admin, run_id) == UNTIL_PAUSED
     ((written_by, recipient, body),) = saved_drafts(admin, run_id)
     assert (written_by, recipient) == ("standard", "office@example.com")
-    assert "- General liability expired on 2027-06-30." in body
+    assert "- General liability expired on Jun 30, 2027." in body
     logs = capsys.readouterr().out
     assert f'"reason": "{reason}"' in logs
     for text in ("Acme", "2027-06-29"):

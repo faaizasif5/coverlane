@@ -2,13 +2,13 @@ import "server-only";
 
 import { cookies } from "next/headers";
 
-import { createAuthClient } from "./client";
+import { createAuthClient, isSessionCookie } from "./client";
 
 /** Makes this browser forget its session, even if Supabase cannot be told. */
 export async function forgetSession() {
   const cookieStore = await cookies();
-  for (const { name } of cookieStore.getAll()) {
-    if (name.startsWith("sb-")) cookieStore.delete(name);
+  for (const cookie of cookieStore.getAll()) {
+    if (isSessionCookie(cookie)) cookieStore.delete(cookie.name);
   }
 }
 

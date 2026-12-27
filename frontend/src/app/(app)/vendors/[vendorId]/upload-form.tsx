@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useRef, useState } from "react";
 
 import { FormError } from "@/components/form-error";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/submit-button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -86,9 +86,9 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
             </p>
           </div>
           <FormError>{pending ? null : result.error}</FormError>
-          <Button type="submit" disabled={pending}>
+          <SubmitButton pending={pending}>
             {pending ? "Uploading…" : "Upload and check"}
-          </Button>
+          </SubmitButton>
         </div>
       </Card>
     </form>

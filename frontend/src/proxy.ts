@@ -1,21 +1,21 @@
 import { type NextRequest, NextResponse } from "next/server";
 
-import { AuthUnavailableError, createAuthClient } from "@/lib/supabase/client";
+import {
+  AuthUnavailableError,
+  createAuthClient,
+  isSessionCookie,
+} from "@/lib/supabase/client";
 
 // Every other page needs a signed-in user.
-const PUBLIC_PATHS = [
-  "/",
-  "/api/keep-awake",
-  "/api-status",
-  "/auth/callback",
-  "/demo-ended",
-  "/privacy",
-  "/sign-in",
-];
+const PUBLIC_PAGES = ["/", "/demo-ended", "/privacy", "/sign-in"];
+const PUBLIC_ROUTES = ["/api/keep-awake", "/api-status", "/auth/callback"];
 
 /** Refreshes the session, which pages cannot do themselves, and keeps signed-out visitors out. */
 export async function proxy(request: NextRequest) {
-  if (PUBLIC_PATHS.includes(request.nextUrl.pathname)) {
+  const { pathname } = request.nextUrl;
+  const isPublic = PUBLIC_PAGES.includes(pathname);
+  // What a public page does, such as opening the demo, can refresh the session itself.
+  if (PUBLIC_ROUTES.includes(pathname) || (isPublic && isAction(request))) {
     return NextResponse.next();
   }
 
@@ -39,18 +39,34 @@ export async function proxy(request: NextRequest) {
 
   try {
     const { data } = await withinTimeLimit(auth.getClaims());
-    if (data) return response;
+    // A public page offers people with an account the way back into the app.
+    if (data || isPublic) return response;
   } catch (error) {
+    if (!(error instanceof AuthUnavailableError)) throw error;
     // The page says that something is wrong, instead of asking the user to sign in again.
-    if (error instanceof AuthUnavailableError) return response;
-    throw error;
+    if (!isPublic) return response;
+    // It would only wait a second time, or renew a session that it cannot store.
+    for (const cookie of request.cookies.getAll()) {
+      if (isSessionCookie(cookie)) request.cookies.delete(cookie.name);
+    }
+    return withCookiesOf(response, NextResponse.next({ request }));
   }
 
-  const signIn = NextResponse.redirect(new URL("/sign-in", request.url));
-  // Carries over the removal of a session that no longer works.
-  for (const cookie of response.cookies.getAll()) signIn.cookies.set(cookie);
-  signIn.headers.set("Cache-Control", "private, no-store");
-  return signIn;
+  return withCookiesOf(
+    response,
+    NextResponse.redirect(new URL("/sign-in", request.url)),
+  );
+}
+
+/** Carries over a renewed session, or the removal of one that no longer works. */
+function withCookiesOf(earlier: NextResponse, response: NextResponse) {
+  for (const cookie of earlier.cookies.getAll()) response.cookies.set(cookie);
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
+}
+
+function isAction({ method }: NextRequest) {
+  return method !== "GET" && method !== "HEAD";
 }
 
 export const config = {

@@ -51,5 +51,15 @@ export default defineConfig({
       // Nothing listens there, as while the API sleeps.
       env: { API_URL: "http://127.0.0.1:8199", E2E_STORAGE_KEY: "" },
     },
+    {
+      command: "pnpm exec next start --port 3103",
+      url: "http://localhost:3103/sign-in",
+      // A test listens there and never answers.
+      env: {
+        API_URL,
+        E2E_STORAGE_KEY: "",
+        SUPABASE_URL: "http://127.0.0.1:8198",
+      },
+    },
   ],
 });

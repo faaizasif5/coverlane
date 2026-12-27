@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
 
 import { CheckStatus } from "@/components/check-status";
 import { LocalTime } from "@/components/local-time";
-import { Loading, Notice } from "@/components/notice";
+import { Notice } from "@/components/notice";
 import { Page } from "@/components/page";
 import { RefreshWhileChecking } from "@/components/refresh-while-checking";
 import { RetryButton } from "@/components/retry-button";
@@ -23,28 +22,15 @@ import { EmailForm } from "./email-form";
 import { HighlightProvider } from "./evidence";
 import { FieldsForm } from "./fields-form";
 import { Findings } from "./findings";
+import { ForgetSent } from "./forget-sent";
 import { PolicyDates } from "./policy-dates";
 import { Workspace } from "./workspace";
 
 export const metadata: Metadata = { title: `Check | ${brand.name}` };
 
-export default function CheckPage({ params }: PageProps<"/checks/[checkId]">) {
-  return (
-    <Suspense
-      fallback={
-        <Page isWide>
-          <Loading />
-        </Page>
-      }
-    >
-      <Check params={params} />
-    </Suspense>
-  );
-}
-
-async function Check({
+export default async function CheckPage({
   params,
-}: Pick<PageProps<"/checks/[checkId]">, "params">) {
+}: PageProps<"/checks/[checkId]">) {
   const { checkId } = await params;
   const result = await getCheck(checkId);
   if (result.status !== "ok") {
@@ -88,6 +74,7 @@ async function Check({
         </>
       }
     >
+      <ForgetSent checkId={review.id} status={review.status} />
       <HighlightProvider
         fields={review.fields}
         // An API from before ADR 32 has no such list.

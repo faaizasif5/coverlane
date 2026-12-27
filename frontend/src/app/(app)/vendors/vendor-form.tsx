@@ -5,9 +5,10 @@ import { useActionState } from "react";
 
 import { FormError } from "@/components/form-error";
 import { FormSection } from "@/components/form-section";
+import { SubmitButton } from "@/components/submit-button";
+import { TextField } from "@/components/text-field";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { useWrongField } from "@/lib/use-wrong-field";
 
 import type { VendorFormState } from "./actions";
 
@@ -23,54 +24,44 @@ export function VendorForm({
   cancelHref: string;
 }) {
   const [state, action, pending] = useActionState(save, { details });
+  const form = useWrongField(state);
 
   return (
-    <form action={action}>
+    <form ref={form} action={action}>
       <FormSection
         id="details"
         title="Details"
         description="We compare the name with each certificate. Emails that you approve only go to a test inbox in this demo."
         footer={
           <>
-            <Button type="submit" disabled={pending}>
+            <SubmitButton pending={pending}>
               {pending ? "Saving…" : submitLabel}
-            </Button>
+            </SubmitButton>
             <Button variant="ghost" asChild>
               <Link href={cancelHref}>Cancel</Link>
             </Button>
           </>
         }
       >
-        <div className="space-y-2">
-          <Label htmlFor="name">Company name</Label>
-          <Input
-            id="name"
-            name="name"
-            defaultValue={state.details.name}
-            aria-describedby="name-hint"
-            maxLength={200}
-            required
-          />
-          <p id="name-hint" className="text-sm text-muted-foreground">
-            As it should appear on the certificate. A different name counts as
-            an issue.
-          </p>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="contact_email">Contact email</Label>
-          <Input
-            id="contact_email"
-            name="contact_email"
-            type="email"
-            defaultValue={state.details.contact_email}
-            aria-describedby="email-hint"
-            maxLength={254}
-            required
-          />
-          <p id="email-hint" className="text-sm text-muted-foreground">
-            Emails asking for corrections go here.
-          </p>
-        </div>
+        <TextField
+          name="name"
+          label="Company name"
+          hint="As it should appear on the certificate. A different name counts as an issue."
+          error={state.wrong?.name}
+          defaultValue={state.details.name}
+          maxLength={200}
+          required
+        />
+        <TextField
+          name="contact_email"
+          label="Contact email"
+          hint="Emails asking for corrections go here."
+          error={state.wrong?.contact_email}
+          type="email"
+          defaultValue={state.details.contact_email}
+          maxLength={254}
+          required
+        />
         <FormError>{pending ? null : state.error}</FormError>
       </FormSection>
     </form>
