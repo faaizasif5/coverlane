@@ -227,7 +227,9 @@ test("a visitor finds the way to check their own certificate", async ({
   await page.goto("/");
   await expect(page.getByText("No account needed for the demo.")).toBeVisible();
   await expect(page.getByText("You send the email")).toBeVisible();
-  await expect(page.getByText("In the demo, it goes to a test")).toBeVisible();
+  await expect(
+    page.getByText("In the demo, you approve it, and it goes to a test"),
+  ).toBeVisible();
   await page
     .getByRole("link", { name: "Check your own certificate" })
     .first()

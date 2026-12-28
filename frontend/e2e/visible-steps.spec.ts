@@ -51,6 +51,7 @@ test("the stages of a check say what was done and what is left", async ({
   await expect(current).toContainText("1 issue found");
   await expect(current).toContainText("Decide on the email");
   await expect(stages).toContainText("1 value corrected");
+  await expect(stages).toContainText("Compared with your requirements");
 
   await page.getByRole("button", { name: "Approve and send" }).click();
   await expect(page.getByText("Finished", { exact: true })).toBeVisible();

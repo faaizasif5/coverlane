@@ -2,9 +2,16 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { expect, type Page, test } from "@playwright/test";
+import { type Dialog, expect, type Page, test } from "@playwright/test";
 
-import { breakCheck, openDemo, tryDemo, VENDOR } from "./demo";
+import {
+  askToReload,
+  breakCheck,
+  openDemo,
+  openFromMenu,
+  tryDemo,
+  VENDOR,
+} from "./demo";
 
 const CERTIFICATES = path.join(import.meta.dirname, "../../backend/evals/data");
 const COMPANY = "Sample General Contractors Inc.";
@@ -39,7 +46,16 @@ test("a new user has a certificate with an issue corrected", async ({
   await expect(hint).toHaveAccessibleDescription(/that you may share/);
   await expect(hint).toHaveAccessibleDescription(/outside AI service/);
   await expect(hint).not.toHaveAccessibleDescription(/real|made-up|demo/);
-  await upload(page, "expired.pdf");
+  // Without live steps, nothing but the upload itself can have updated the page before.
+  await page.route("**/run/events", (route) => route.fulfill({ status: 503 }));
+  await startUpload(page, "expired.pdf");
+  await page.goBack();
+  await expect(page.getByRole("link", { name: /^Coverage on/ })).toBeVisible();
+  await page.goForward();
+  await expect(
+    page.getByRole("button", { name: "Confirm fields" }),
+  ).toBeVisible();
+  await page.unroute("**/run/events");
   const stages = page.getByRole("list", { name: "Stages of this check" });
   await expect(stages.locator("[aria-current=step]")).toContainText(
     "You confirm",
@@ -101,12 +117,28 @@ test("a new user has a certificate with an issue corrected", async ({
     "href",
     /^mailto:renewals@example\.com\?subject=Please%20renew%20your%20certificate&body=.*Feb%2028%2C%202026.*Added%20by%20hand\.$/,
   );
+  await openFromMenu(page, "Vendors");
+  await page.goBack();
+  const subject = page.getByRole("textbox", { name: "Subject" });
+  await expect(subject).toHaveValue("Please renew your certificate");
+  const questions: string[] = [];
+  const stay = async (dialog: Dialog) => {
+    questions.push(dialog.type());
+    await dialog.dismiss();
+  };
+  page.on("dialog", stay);
+  await askToReload(page);
+  await expect.poll(() => questions).toEqual(["beforeunload"]);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.getByRole("button", { name: "Copy text" }).click();
   await expect(page.getByText("Copied.")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
     /expired on Feb 28, 2026[^]*Added by hand\.$/,
   );
+  // The changes are elsewhere now, so nothing is lost.
+  await page.reload();
+  expect(questions).toEqual(["beforeunload"]);
+  page.off("dialog", stay);
   for (const step of ["Email written", "Check finished"]) {
     await expect(steps.getByText(step, { exact: true })).toBeVisible();
   }
@@ -561,6 +593,14 @@ async function newestLink(page: Page, previous?: string): Promise<string> {
 }
 
 async function upload(page: Page, certificate: string, comment = "") {
+  await startUpload(page, certificate, comment);
+  // The form opens by itself once the certificate was read.
+  await expect(
+    page.getByRole("button", { name: "Confirm fields" }),
+  ).toBeVisible();
+}
+
+async function startUpload(page: Page, certificate: string, comment = "") {
   const file = readFileSync(`${CERTIFICATES}/${certificate}`);
   await page.getByLabel("PDF file").setInputFiles({
     name: certificate,
@@ -569,11 +609,7 @@ async function upload(page: Page, certificate: string, comment = "") {
   });
   await page.getByLabel("Check coverage on").fill(COVERAGE_DATE);
   await page.getByRole("button", { name: "Upload and check" }).click();
-  // The check opens by itself, and so does the form once the certificate was read.
   await page.waitForURL("**/checks/*");
-  await expect(
-    page.getByRole("button", { name: "Confirm fields" }),
-  ).toBeVisible();
 }
 
 /** A value that nothing confirms needs a tick or a correction, also on a phone. */

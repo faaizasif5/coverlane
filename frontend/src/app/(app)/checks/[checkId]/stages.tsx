@@ -118,9 +118,7 @@ function stagesOf({ status, fields, confirmed_at, findings }: Review): Stage[] {
     {
       name: "Compare",
       isDone: isCompared,
-      note: isCompared
-        ? `Checked against ${findings.length} requirements`
-        : undefined,
+      note: isCompared ? "Compared with your requirements" : undefined,
     },
     {
       name: "Result",

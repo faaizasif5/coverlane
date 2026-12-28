@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
 import {
@@ -68,6 +69,8 @@ export async function upload(
   if (result.status !== "ok") {
     return { error: explain(result, "Enter a valid date.") };
   }
+  // Going back must show the new check.
+  refresh();
   redirect(`/checks/${result.data.id}`);
 }
 

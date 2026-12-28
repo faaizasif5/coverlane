@@ -19,6 +19,7 @@ from crashes import (
     CrashError,
     interrupted_after,
 )
+from langgraph.runtime import Runtime
 from processes import REAL_WORKER, TEST_WORKER, kill_worker_after, process, wait_until
 from psycopg_pool import ConnectionPool
 from recorded import llm, reader, run_check
@@ -187,10 +188,24 @@ def test_with_an_account_a_check_that_already_waits_can_still_be_decided(
     api_url: str,
     tenant: Tenant,
     run_id: UUID,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """It paused before accounts' checks ended with their result."""
+    """The version before ADR 39 always paused here, and saved nothing about whether to."""
     worker = Worker(worker_pool, run_check)
-    worker.run_next_job()
+    draft = graph._draft_email  # pyright: ignore[reportPrivateUsage]
+
+    def draft_as_before(state: graph.CheckState, runtime: Runtime[StepContext]) -> graph.CheckState:
+        draft(state, runtime)
+        return {}
+
+    def always_wait(_: graph.CheckState) -> str:
+        return "await_decision"
+
+    with monkeypatch.context() as earlier:
+        earlier.setattr(graph, "_draft_email", draft_as_before)
+        earlier.setattr(graph, "_after_draft", always_wait)
+        worker.run_next_job()
+    assert run_status(admin, run_id) == "awaiting_approval"
     admin.execute(
         "UPDATE app.organizations SET ends_at = NULL WHERE id = %s", [tenant.organization_id]
     )

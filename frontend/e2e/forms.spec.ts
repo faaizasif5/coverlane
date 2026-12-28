@@ -1,6 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import {
+  askToReload,
   breakCheck,
   openDemo,
   openEmail,
@@ -266,8 +267,3 @@ test("a form leads to the field that is wrong", async ({ page }) => {
   await expect(name).toHaveAccessibleDescription(/without tabs/);
   await expect(page.locator("[aria-invalid=true]")).toHaveCount(1);
 });
-
-/** Unlike `page.reload()`, this does not wait for a page that never comes. */
-async function askToReload(page: Page) {
-  await page.evaluate(() => setTimeout(() => window.location.reload()));
-}
