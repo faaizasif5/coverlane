@@ -8,7 +8,12 @@ import {
 
 // Every other page needs a signed-in user.
 const PUBLIC_PAGES = ["/", "/demo-ended", "/privacy", "/sign-in", "/terms"];
-const PUBLIC_ROUTES = ["/api/keep-awake", "/api-status", "/auth/callback"];
+const PUBLIC_ROUTES = [
+  "/api/keep-awake",
+  "/api-status",
+  "/auth/callback",
+  "/auth/google",
+];
 
 /** Refreshes the session, which pages cannot do themselves, and keeps signed-out visitors out. */
 export async function proxy(request: NextRequest) {

@@ -2,10 +2,13 @@
 
 import { redirect } from "next/navigation";
 
+import { keepStarted } from "@/app/auth/google/started";
+import { startSignIn } from "@/lib/google";
 import {
   callbackUrl,
+  googleClient,
+  googleReturnUrl,
   isEmailLinkEnabled,
-  isGoogleEnabled,
   isPasswordEnabled,
 } from "@/lib/sign-in-options";
 import { AuthUnavailableError } from "@/lib/supabase/client";
@@ -110,19 +113,12 @@ const UNAVAILABLE =
   "Signing in is not possible right now. Please try again in a moment.";
 
 export async function signInWithGoogle() {
-  if (!isGoogleEnabled()) redirect("/sign-in");
+  const client = googleClient();
+  if (!client) redirect("/sign-in");
 
-  const { auth } = await createServerAuthClient();
-  // Only makes an address and a cookie. The browser visits Supabase, which sends it to Google.
-  const { data, error } = await auth.signInWithOAuth({
-    provider: "google",
-    options: { redirectTo: callbackUrl() },
-  });
-  if (error) {
-    console.warn("Google sign-in failed", error.code ?? "no error code");
-    redirect("/sign-in?reason=not_finished");
-  }
-  redirect(data.url);
+  const { url, started } = startSignIn(client.id, googleReturnUrl());
+  await keepStarted(started);
+  redirect(url);
 }
 
 export async function signOut() {

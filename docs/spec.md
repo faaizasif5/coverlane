@@ -189,7 +189,7 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 | Settings | The company's name and its requirements. Changes to requirements apply to new checks. People with an account can delete everything, including the account (ADR 35). |
 | Wrong address, crash | Says what happened and offers a way on. Every page of the app shows a loading view at once after a click. |
 
-**Accounts.** The browser talks only to the Next.js server, which calls the API with the user's access token (ADR 14). Google sign-in and guest mode at launch. Sign-in by emailed link is built but switched off until SMTP is configured, because Supabase's built-in email reaches only the project team. There are no passwords, except for the local sample account. A new user names their company once, which creates their organization with sample requirements (ADR 18).
+**Accounts.** The browser talks only to the Next.js server, which calls the API with the user's access token (ADR 14). Google sign-in and guest mode at launch. Google sends people back to our own server, which hands the result to Supabase (ADR 37). Sign-in by emailed link is built but switched off until SMTP is configured, because Supabase's built-in email reaches only the project team. There are no passwords, except for the local sample account. A new user names their company once, which creates their organization with sample requirements (ADR 18).
 
 **Guest mode.** "Try the demo" opens an isolated temporary workspace with sample data and no signup. It ends after 24 hours and is then deleted. Guests use samples only. Signed-in users upload their own certificates, up to five a day (ADR 19). The form asks for ones that they may share, and says that an outside AI service reads them (ADR 36).
 
