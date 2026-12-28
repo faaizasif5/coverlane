@@ -53,10 +53,8 @@ export function OpenCheck({ check, about }: { check: Check; about: string }) {
       asChild
     >
       <Link href={`/checks/${check.id}`}>
-        <span>
-          {isWaiting ? "Review" : "View"}
-          <span className="sr-only">: {about}</span>
-        </span>
+        {isWaiting ? "Review" : "View"}
+        <span className="sr-only">{about}</span>
       </Link>
     </Button>
   );

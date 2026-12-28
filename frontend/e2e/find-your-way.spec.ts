@@ -19,7 +19,7 @@ test("a list has a button for what waits for a person", async ({ page }) => {
     const review = page
       .getByRole("main")
       .getByRole("link", { name: /^Review/ });
-    await expect(review).toHaveAccessibleName(`Review: ${VENDOR}`);
+    await expect(review).toHaveAccessibleName(`Review ${VENDOR}`);
     await review.click();
     await expect(page).toHaveURL(check);
   }
@@ -32,6 +32,8 @@ test("a finished check can be viewed, and leads to the next one", async ({
   await page.getByRole("button", { name: "Approve and send" }).click();
   await expect(page.getByText("Finished", { exact: true })).toBeVisible();
   const next = page.getByRole("link", { name: /^Review the next one/ });
+  // The link arrives after the rest of the page.
+  await page.waitForLoadState("networkidle");
   await expect(next).toHaveCount(0);
   const finished = new URL(page.url()).pathname;
 
@@ -62,6 +64,34 @@ test("a finished check can be viewed, and leads to the next one", async ({
   );
   await next.click();
   await expect(page).toHaveURL(waiting);
+});
+
+test("an older check of the same vendor is not forgotten", async ({ page }) => {
+  await openEmail(page);
+  const older = new URL(page.url()).pathname;
+  const vendor = await backLink(page).getAttribute("href");
+  await openSampleOf(page, `${vendor}`);
+
+  // Both notes, because both checks are open.
+  await page.goto(`${vendor}/edit`);
+  await expect(page.getByText("A check is in progress")).toBeVisible();
+  const waiting = page.getByText("An email waits for your decision");
+  await expect(waiting).toBeVisible();
+  await expect(page.getByText(/from when it was written/)).toBeVisible();
+  await page.goBack();
+
+  await page
+    .getByRole("group", { name: "Auto liability" })
+    .getByLabel("Insurer", { exact: true })
+    .fill("Placeholder Casualty Group");
+  await page.getByRole("button", { name: "Confirm fields" }).click();
+  await page.getByRole("button", { name: "Approve and send" }).click();
+  await page.getByRole("link", { name: /^Review the next one/ }).click();
+  await expect(page).toHaveURL(older);
+
+  await page.goto(`${vendor}/edit`);
+  await expect(waiting).toBeVisible();
+  await expect(page.getByText("A check is in progress")).toHaveCount(0);
 });
 
 test("every page below another has a button that leads back", async ({

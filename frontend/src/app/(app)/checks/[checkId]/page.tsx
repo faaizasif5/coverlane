@@ -171,7 +171,7 @@ function Work({ review, delivery }: { review: Review; delivery: Delivery }) {
       {review.confirmed_at && <ConfirmedFields fields={fields} />}
       {status === "completed" && (
         <Suspense>
-          <NextCheck />
+          <NextCheck vendorId={review.vendor.id} />
         </Suspense>
       )}
     </>
