@@ -6,6 +6,7 @@ import { openDemo } from "@/app/demo-ended/actions";
 import { DemoButton } from "@/components/demo-button";
 import { FormError } from "@/components/form-error";
 import { SplitPage } from "@/components/split-page";
+import { TextLink } from "@/components/text-page";
 import { Button } from "@/components/ui/button";
 import { brand } from "@/lib/brand";
 import { isDemoEnabled } from "@/lib/demo";
@@ -64,6 +65,14 @@ export default async function SignInPage({
           {isGoogleEnabled() && <GoogleButton />}
           {isGoogleEnabled() && isEmailLinkEnabled() && <Or />}
           {isEmailLinkEnabled() && <EmailLinkForm />}
+          {hasOtherWays && (
+            <p className="text-sm text-muted-foreground">
+              By signing in, you agree to the{" "}
+              <TextLink href="/terms">terms</TextLink>. The{" "}
+              <TextLink href="/privacy">privacy page</TextLink> says who gets
+              your data.
+            </p>
+          )}
         </>
       )}
       {isPasswordEnabled() && hasOtherWays && (

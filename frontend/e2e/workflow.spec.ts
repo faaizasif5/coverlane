@@ -34,6 +34,10 @@ test("a new user has a certificate with an issue corrected", async ({
   await expect(page.getByRole("heading", { name: VENDOR })).toBeVisible();
   const vendorUrl = page.url();
 
+  const hint = page.getByLabel("PDF file");
+  await expect(hint).toHaveAccessibleDescription(/that you may share/);
+  await expect(hint).toHaveAccessibleDescription(/outside AI service/);
+  await expect(hint).not.toHaveAccessibleDescription(/real|made-up|demo/);
   await upload(page, "expired.pdf");
   await page.getByRole("link", { name: /^Coverage on/ }).click();
 
@@ -268,6 +272,7 @@ async function expectWayBackToTheApp(page: Page) {
     "/",
     "/demo-ended",
     "/privacy",
+    "/terms",
     "/sign-in",
     "/sign-in?reason=old_link",
   ]) {

@@ -10,6 +10,15 @@ const VENDOR = "Northwind Example Roofing LLC";
 const WITH_BOT_CHECK = "http://localhost:3101";
 const WITHOUT_API = "http://localhost:3102";
 const WITHOUT_AUTH = "http://localhost:3103";
+// A guest can open them all. Without a session, "/welcome" leads to signing in.
+const PUBLIC_PAGES = [
+  "/",
+  "/privacy",
+  "/terms",
+  "/sign-in",
+  "/demo-ended",
+  "/welcome",
+];
 
 test("the demo opens once the app has woken up", async ({ page }) => {
   await answerStatus(page, [false, false, true]);
@@ -155,14 +164,20 @@ test("the privacy page says who gets the data, not how the app is built", async 
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Privacy" }).click();
+  await page
+    .getByRole("contentinfo")
+    .getByRole("link", { name: "Privacy" })
+    .click();
   await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
   const text = page.getByRole("main");
   for (const fact of [
     "outside AI service",
+    "The text is sent as it is",
     "it can miss some",
     "after 24 hours",
-    "until you ask us to delete it",
+    "until you delete it",
+    "a person’s name can stay visible",
+    "no backups",
     "see your IP address",
     "that keep you signed in",
   ]) {
@@ -171,6 +186,53 @@ test("the privacy page says who gets the data, not how the app is built", async 
   await expect(text).not.toContainText(
     /groq|supabase|vercel|render\b|cloudflare/i,
   );
+});
+
+test("the terms say what this early version is", async ({ page }) => {
+  await page.goto("/sign-in");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("link", { name: "privacy page" })).toBeVisible();
+  await main.getByRole("link", { name: "terms" }).click();
+  await expect(page).toHaveURL("/terms");
+  await expect(page.getByRole("heading", { name: "Terms" })).toBeVisible();
+  for (const fact of [
+    "early version",
+    "keep your originals",
+    "It can be wrong",
+    "not insurance or legal advice",
+    "that you may share",
+  ]) {
+    await expect(main).toContainText(fact);
+  }
+});
+
+test("no public page talks like a demonstration or about money", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await tryDemo(page);
+  await page.waitForURL("**/vendors/*");
+  for (const path of PUBLIC_PAGES) {
+    await page.goto(path);
+    await expect(page).toHaveURL(path);
+    await expect(page.locator("body"), path).not.toContainText(
+      /demonstration|portfolio|(use|only) made-up|real certificates|\bfree\b|\btrial\b|\bpric(e|ing)\b/i,
+    );
+  }
+});
+
+test("a visitor finds the way to check their own certificate", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByText("No account needed for the demo.")).toBeVisible();
+  await expect(page.getByText("You send the email")).toBeVisible();
+  await expect(page.getByText("In the demo, it goes to a test")).toBeVisible();
+  await page
+    .getByRole("link", { name: "Check your own certificate" })
+    .first()
+    .click();
+  await expect(page).toHaveURL("/sign-in");
 });
 
 test("the sign-in page explains itself and what went wrong", async ({
@@ -222,7 +284,7 @@ test("every public page has the same frame", async ({ page }) => {
   await page.goto("/");
   await tryDemo(page);
   await page.waitForURL("**/vendors/*");
-  for (const path of ["/", "/privacy", "/sign-in", "/demo-ended", "/welcome"]) {
+  for (const path of PUBLIC_PAGES) {
     await page.goto(path);
     await expect(page).toHaveURL(path);
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
@@ -231,8 +293,12 @@ test("every public page has the same frame", async ({ page }) => {
       path,
     ).toHaveAttribute("href", "/");
     const footer = page.getByRole("contentinfo");
-    await expect(footer).toContainText("not insurance or legal advice");
-    await expect(footer.getByRole("link", { name: "Privacy" })).toBeVisible();
+    await expect(footer).toContainText(
+      "An early version. Not insurance or legal advice.",
+    );
+    for (const name of ["Terms", "Privacy"]) {
+      await expect(footer.getByRole("link", { name })).toBeVisible();
+    }
   }
 });
 
