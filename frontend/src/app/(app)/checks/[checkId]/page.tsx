@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { CheckStatus } from "@/components/check-status";
 import { LocalTime } from "@/components/local-time";
+import { LoadProblem } from "@/components/load-problem";
 import { Notice } from "@/components/notice";
 import { Page } from "@/components/page";
 import { RefreshWhileChecking } from "@/components/refresh-while-checking";
@@ -10,6 +11,7 @@ import { RetryButton } from "@/components/retry-button";
 import { SampleNote } from "@/components/sample-note";
 import { Button } from "@/components/ui/button";
 import { getCheck, type Review } from "@/lib/api/checks";
+import { getOrganization } from "@/lib/api/organization";
 import { brand } from "@/lib/brand";
 import { formatDate } from "@/lib/dates";
 import { explainFailure } from "@/lib/failure-reasons";
@@ -18,6 +20,7 @@ import { CheckProblem } from "./check-problem";
 import { CertificatePanel } from "./certificate-panel";
 import { ConfirmedFields } from "./confirmed-fields";
 import { DecidedEmail } from "./decided-email";
+import { type Delivery, deliveryOf } from "./delivery";
 import { EmailForm } from "./email-form";
 import { HighlightProvider } from "./evidence";
 import { FieldsForm } from "./fields-form";
@@ -32,11 +35,22 @@ export default async function CheckPage({
   params,
 }: PageProps<"/checks/[checkId]">) {
   const { checkId } = await params;
-  const result = await getCheck(checkId);
+  const [result, organization] = await Promise.all([
+    getCheck(checkId),
+    getOrganization(),
+  ]);
   if (result.status !== "ok") {
     return (
       <Page isWide>
         <CheckProblem problem={result} />
+      </Page>
+    );
+  }
+
+  if (organization.status !== "ok") {
+    return (
+      <Page isWide>
+        <LoadProblem />
       </Page>
     );
   }
@@ -87,7 +101,10 @@ export default async function CheckPage({
           }
         >
           <div className="space-y-6">
-            <Work review={review} />
+            <Work
+              review={review}
+              delivery={deliveryOf(organization.data, review)}
+            />
           </div>
         </Workspace>
       </HighlightProvider>
@@ -96,7 +113,7 @@ export default async function CheckPage({
 }
 
 /** What there is to do now, and what has been done. */
-function Work({ review }: { review: Review }) {
+function Work({ review, delivery }: { review: Review; delivery: Delivery }) {
   const { id, status, fields, remarks, findings, email } = review;
   const isBroken = review.fault !== null;
   if (status === "awaiting_confirmation") {
@@ -138,10 +155,15 @@ function Work({ review }: { review: Review }) {
             checkId={id}
             email={email}
             isBroken={isBroken}
+            delivery={delivery}
           />
         ) : (
           email.decision && (
-            <DecidedEmail email={email} hasFailed={status === "failed"} />
+            <DecidedEmail
+              email={email}
+              hasFailed={status === "failed"}
+              delivery={delivery}
+            />
           )
         ))}
       {review.confirmed_at && <ConfirmedFields fields={fields} />}

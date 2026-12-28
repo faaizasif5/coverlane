@@ -17,6 +17,8 @@ const EXPLANATIONS: Record<string, string> = {
   not_for_guests: "The demo works with samples only. Sign in to do this.",
   break_it_off: "Checks cannot be broken on purpose here.",
   demo_full: "Many people are trying the demo. Please try again later.",
+  check_running:
+    "A certificate is being read right now. Please try again in a minute.",
   cannot_retry: "This check cannot be tried again.",
   not_waiting: "Someone has already done this.",
   email_changed: "The email has changed. Please reload the page.",

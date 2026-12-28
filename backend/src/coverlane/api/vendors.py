@@ -27,6 +27,7 @@ from coverlane.application.checks import (
     latest_checks,
     start_check,
 )
+from coverlane.application.deletion import delete_vendor, delete_with_files
 from coverlane.application.faults import Fault
 from coverlane.application.limits import require_sample_left, require_upload_left
 from coverlane.application.results import CheckInHistory, latest_results, vendor_history
@@ -213,6 +214,27 @@ def put_vendor(
     with organization_transaction(pool, organization_id) as connection:
         update_vendor(connection, organization_id, vendor)
     return VendorResponse.model_validate(vendor)
+
+
+@router.delete(
+    "/{vendor_id}",
+    operation_id="deleteVendor",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=error_responses(status.HTTP_404_NOT_FOUND, status.HTTP_409_CONFLICT),
+)
+def remove_vendor(
+    organization_id: CurrentOrganization,
+    pool: Pool,
+    storage: CertificateStorage,
+    vendor_id: UUID,
+) -> None:
+    """Delete a vendor with its checks, files and emails, for good."""
+
+    def delete(deleted_files: list[str]) -> list[str]:
+        with organization_transaction(pool, organization_id) as connection:
+            return delete_vendor(connection, vendor_id, deleted_files)
+
+    delete_with_files(delete, storage)
 
 
 @router.post(

@@ -50,9 +50,11 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - **Endpoints get the organization from `CurrentOrganization`,** never from the caller (ADR 14).
 - **The browser calls only the Next.js server,** which sends the access token to the API (ADR 14).
 - **New pages need a signed-in user** unless `proxy.ts` lists them as public.
+- **Nothing is deleted while a check is running, and files go before rows** (ADR 35). The API's role never gets a grant to delete.
+- **An email about a sample is never offered for sending** (ADR 35). The vendor can be real.
 - **Only `app.create_workspace` adds organizations and memberships** (ADR 18). The API's role must never get those grants.
 - **Every way to sign in is off by default,** and both the page and its action check the setting. Never let people choose a password before their address is confirmed (ADR 18). `/auth/callback` never takes a destination from the link.
-- **`app.delete_ended_demos` deletes from every table by name** (ADR 19). A new tenant table must be added to it, and it must only ever touch organizations that have an end.
+- **`app.delete_organizations` deletes from every table by name** (ADR 35). A new tenant table must be added to it, and to `app.delete_vendor` if it holds a vendor's data. `app.delete_ended_demos` must only ever touch organizations that have an end (ADR 19).
 - **The sidebar shrinks through the `rail` variant in `globals.css`,** which only applies inside `data-sidebar`. The phone menu shows the same content outside it, so its labels stay visible.
 - **`LoadProblem` reloads a page's data once,** after the API answers (ADR 21). Reloading again would never end if something else is wrong.
 - **Turning on the bot check in Supabase also affects emailed links and passwords** (ADR 21). Their forms send no token yet.

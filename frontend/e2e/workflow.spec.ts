@@ -15,6 +15,8 @@ test("a new user has a certificate with an issue corrected", async ({
   page,
   context,
 }) => {
+  // It goes from the first sign-in to deleting the account, which is long for one test.
+  test.slow();
   const firstLink = await openEmailedLink(page);
   await page.getByLabel("Company name").fill(COMPANY);
   await page.getByRole("button", { name: "Continue" }).click();
@@ -75,16 +77,29 @@ test("a new user has a certificate with an issue corrected", async ({
   await page
     .getByRole("textbox", { name: "Subject" })
     .fill("Please renew your certificate");
-  await page.getByRole("button", { name: "Approve and send" }).click();
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Email sent to the test inbox" }),
+    page.getByRole("heading", { name: "Send it from your own email app" }),
   ).toBeVisible();
+  await expect(page.getByText("test inbox")).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Open in email app" }),
+  ).toHaveAttribute(
+    "href",
+    /^mailto:renewals@example\.com\?subject=Please%20renew%20your%20certificate&body=.*Feb%2028%2C%202026/,
+  );
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Copy text" }).click();
+  await expect(page.getByText("Copied.")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    "expired on Feb 28, 2026",
+  );
   await expect(page.getByText("renewals@example.com")).toBeVisible();
   await expect(page.getByText("Please renew your certificate")).toBeVisible();
   for (const step of [
     "Email edited",
     "Email approved",
-    "Email sent to the test inbox",
+    "Email ready to send",
     "Check finished",
   ]) {
     await expect(steps.getByText(step, { exact: true })).toBeVisible();
@@ -147,9 +162,11 @@ test("a new user has a certificate with an issue corrected", async ({
   await openEmailedLink(page, firstLink);
   await expect(page.getByRole("link", { name: VENDOR })).toBeVisible();
 
+  await expectSampleIsNotSent(page, vendorUrl);
+  await deleteVendor(page, vendorUrl);
+  await deleteEverything(page);
+
   // A link works once.
-  await page.goto("/sign-in");
-  await signOut(page);
   await page.goto(firstLink);
   await expect(page.getByText("expired or was already used")).toBeVisible();
 });
@@ -281,6 +298,63 @@ async function signOut(page: Page) {
   await page.getByRole("link", { name: "Coverlane" }).click();
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open the app" })).toHaveCount(0);
+}
+
+/** The vendor is real, so nobody should get an email about a certificate that is made up. */
+async function expectSampleIsNotSent(page: Page, vendorUrl: string) {
+  await page.goto(vendorUrl);
+  await checkSample(page, "Expired policy");
+  // Only the demo offers to break it.
+  await expect(
+    page.getByRole("link", { name: "See each step", exact: true }),
+  ).toBeVisible();
+  await insurerOf(page, "Auto liability").fill("Placeholder Casualty Group");
+  await confirmFields(page);
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Email approved, not sent because this was a sample",
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: /email app/ })).toHaveCount(0);
+}
+
+async function deleteVendor(page: Page, vendorUrl: string) {
+  const start = page.getByRole("button", { name: "Delete vendor" });
+  const dialog = page.getByRole("alertdialog");
+  await page.goto(`${vendorUrl}/edit`);
+  await start.click();
+  await expect(dialog).toContainText("cannot be undone");
+  await dialog.getByRole("button", { name: "Keep it" }).click();
+  await expect(start).toBeFocused();
+  await start.click();
+  await dialog.getByRole("button", { name: "Delete vendor" }).click();
+  await expect(page).toHaveURL(/\/vendors$/);
+  await expect(page.getByText("No vendors yet")).toBeVisible();
+
+  await page.goto(vendorUrl);
+  await expect(page.getByText("This page does not exist")).toBeVisible();
+}
+
+async function deleteEverything(page: Page) {
+  await page.goto("/settings");
+  const typed = page.getByLabel(/^Type your company name/);
+  const start = page.getByRole("button", { name: "Delete everything" });
+  const dialog = page.getByRole("alertdialog");
+  await typed.fill("Another company");
+  await start.click();
+  await expect(typed).toBeFocused();
+  await expect(page.getByText(`Type “${COMPANY}” exactly.`)).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+
+  await typed.fill(COMPANY);
+  await start.click();
+  await dialog.getByRole("button", { name: "Delete everything" }).click();
+  await expect(
+    page.getByText("Your account and data were deleted."),
+  ).toBeVisible();
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/sign-in$/);
 }
 
 /** Leaves them as they were, because the recorded replies depend on them. */

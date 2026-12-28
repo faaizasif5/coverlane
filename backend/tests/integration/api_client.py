@@ -58,7 +58,7 @@ class MemoryStorage:
 
     def delete(self, path: str) -> None:
         self._fail_if_broken("delete")
-        del self.files[path]
+        self.files.pop(path, None)
 
     def _fail_if_broken(self, operation: str) -> None:
         if operation in self.broken:

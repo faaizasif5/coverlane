@@ -12,16 +12,22 @@ const AlertDialogTrigger = Primitive.Trigger;
 function AlertDialogContent({
   title,
   description,
+  onCloseAutoFocus,
   children,
 }: {
   title: string;
   description: string;
+  /** Needed without a trigger. Otherwise the keyboard would lose its place. */
+  onCloseAutoFocus?: (event: Event) => void;
   children: React.ReactNode;
 }) {
   return (
     <Primitive.Portal>
       <Primitive.Overlay className="fixed inset-0 z-50 bg-foreground/40 transition-opacity duration-200 motion-reduce:transition-none starting:opacity-0" />
-      <Primitive.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-1/2 rounded-lg border bg-card p-6 text-card-foreground shadow-lg outline-none">
+      <Primitive.Content
+        onCloseAutoFocus={onCloseAutoFocus}
+        className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-1/2 rounded-lg border bg-card p-6 text-card-foreground shadow-lg outline-none"
+      >
         <Primitive.Title className="text-lg font-semibold">
           {title}
         </Primitive.Title>

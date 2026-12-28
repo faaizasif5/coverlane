@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CircleCheck } from "lucide-react";
 import Link from "next/link";
 
 import { openDemo } from "@/app/demo-ended/actions";
@@ -47,6 +48,15 @@ export default async function SignInPage({
       }
     >
       <FormError>{problem}</FormError>
+      {reason === "deleted" && (
+        <p
+          role="status"
+          className="flex items-start gap-2 rounded-md bg-success-tint px-3 py-2 text-sm font-medium text-success-text"
+        >
+          <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
+          Your account and data were deleted.
+        </p>
+      )}
       {showsPassword ? (
         <PasswordForm />
       ) : (
