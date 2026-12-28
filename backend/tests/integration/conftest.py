@@ -57,6 +57,19 @@ def tenant(admin: psycopg.Connection) -> Tenant:
 
 
 @pytest.fixture
+def guest_accounts(admin: psycopg.Connection) -> Iterator[None]:
+    """The part of Supabase Auth's table that deletion uses. Test databases have none."""
+    admin.execute("CREATE SCHEMA auth")
+    admin.execute(
+        """
+        CREATE TABLE auth.users (id uuid PRIMARY KEY, is_anonymous boolean, created_at timestamptz)
+        """
+    )
+    yield
+    admin.execute("DROP SCHEMA auth CASCADE")
+
+
+@pytest.fixture
 def auth() -> Iterator[AuthServer]:
     with auth_server() as server:
         yield server
