@@ -8,7 +8,7 @@ This is the agreed scope. Change it through a pull request. Decisions and their 
 
 General contractors must confirm that each subcontractor has valid insurance before work starts. Many do this by reading PDF certificates and chasing corrections by email. Coverlane extracts the certificate, checks it against the organization's requirements, and drafts the follow-up email for a person to approve.
 
-It is a portfolio project showing production-grade agent engineering. Constraints:
+It is an early version that clients try with their own certificates (ADR 36). Constraints:
 
 - The budget is $0: free tiers and open-source tools only. The one exception was a trial of paid models, capped at $1 and not finished (ADR 11).
 - The code should be easy to follow, well tested and free of unnecessary cleverness.
@@ -22,7 +22,7 @@ It is a portfolio project showing production-grade agent engineering. Constraint
 4. Check the confirmed fields against the organization's requirements in deterministic code. The LLM never decides whether a rule passes.
 5. If there are issues, an LLM drafts an email asking the vendor for a fix. Code checks its facts, and fixed wording is used if there is no usable draft (ADR 13).
 6. Pause for a person to approve, edit or reject the draft.
-7. On approval, send it to a fake in-app inbox.
+7. On approval, send it to a fake in-app inbox. People with an account then send it themselves from their own email app (ADR 35).
 8. When a corrected certificate arrives, start a new check linked to the vendor's newest check that has a result.
 9. After a crash at any point, resume without repeating a completed side effect.
 
@@ -177,7 +177,8 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 |---|---|
 | Landing page | One sample's policies as bars against the day when work starts, with the gap marked (ADR 33). "Try the demo" at the top and at the end, the three steps with parts of that sample, a picture of the review screen, and what to expect. People with an account see "Open the app" instead. |
 | Sign-in | Google, what a new person gets, what went wrong if signing in failed, and the demo. Shares its frame with welcome and demo ended. |
-| Privacy | What is stored, for how long, and who else gets it and why. It names no company that we use to run the app, except Google for signing in. |
+| Privacy | What is stored, for how long, how to delete it, and who else gets it and why. It says that the text is sent as it is, what can stay visible in a picture, and that there are no backups. It names no company that we use to run the app, except Google for signing in. |
+| Terms | That this is an early version, that it can be wrong, that it is not insurance or legal advice, and what may be uploaded (ADR 36) |
 | Overview | How many vendors there are, have issues, expire soon, have no issues or were not checked. Vendors grouped by their newest result: issues found, expiring within 30 days, or no issues found. A newer certificate that has no result yet is shown as a note, so known issues stay visible. |
 | Vendors | All vendors with status, first issue and latest check. Search by name or email, and filter by status. The search is still there after going back. |
 | Vendor page | Policies that have expired since the newest result or will within 30 days. Each check with its issues, and what a corrected certificate fixed, left open or added. It says if the requirements changed in between. |
@@ -190,7 +191,7 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 
 **Accounts.** The browser talks only to the Next.js server, which calls the API with the user's access token (ADR 14). Google sign-in and guest mode at launch. Sign-in by emailed link is built but switched off until SMTP is configured, because Supabase's built-in email reaches only the project team. There are no passwords, except for the local sample account. A new user names their company once, which creates their organization with sample requirements (ADR 18).
 
-**Guest mode.** "Try the demo" opens an isolated temporary workspace with sample data and no signup. It ends after 24 hours and is then deleted. Guests use samples only. Signed-in users can also upload, with a notice not to upload real certificates and a limit of five a day (ADR 19).
+**Guest mode.** "Try the demo" opens an isolated temporary workspace with sample data and no signup. It ends after 24 hours and is then deleted. Guests use samples only. Signed-in users upload their own certificates, up to five a day (ADR 19). The form asks for ones that they may share, and says that an outside AI service reads them (ADR 36).
 
 **LLM quota.** Samples use saved LLM replies, are clearly labeled, and never call the LLM. When the quota runs out, uploads show a "try again later" state (ADR 19).
 

@@ -7,7 +7,7 @@ const FILE_GONE =
 const NEEDS_ANOTHER_FILE: Record<string, string> = {
   too_large: "The file is too large. Please upload a smaller one.",
   too_long:
-    "The document is too long to be a certificate. Please upload a different file.",
+    "The document has too many pages or too much text. Please upload only the certificate, without attachments.",
   encrypted:
     "The file is protected with a password. Please upload one without a password.",
   scanned:
@@ -28,7 +28,7 @@ const CAN_PASS: Record<string, string> = {
   rate_limited: BUSY,
   unavailable: BUSY,
   quota_used_up:
-    "Today’s free limit for reading certificates is used up. Please try again later.",
+    "Today’s limit for reading certificates is used up. Please try again later.",
 };
 
 /** Explains the API's fixed code for why a check failed, and what to do if a retry is not possible. */
