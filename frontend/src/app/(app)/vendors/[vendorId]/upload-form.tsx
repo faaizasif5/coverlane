@@ -9,11 +9,13 @@ import {
   useState,
 } from "react";
 
+import { DateInput } from "@/components/date-input";
 import { FormError } from "@/components/form-error";
 import { SubmitButton } from "@/components/submit-button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { readUsDate, writeUsDate } from "@/lib/dates";
 import type { ActionResult } from "@/lib/explain-problem";
 import { useHydrated } from "@/lib/use-hydrated";
 
@@ -43,9 +45,13 @@ interface Choice {
 
 export function UploadForm({ vendorId }: { vendorId: string }) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const dateRef = useRef<HTMLInputElement>(null);
   // Kept, so that a page left open past midnight does not replace the chosen date.
   const [today] = useState(() => localDate(new Date()));
-  const defaultDate = useHydrated() ? today : "";
+  const defaultDate = useHydrated() ? writeUsDate(today) : "";
+  const [typedDate, setTypedDate] = useState<string>();
+  const [isWrongDate, setIsWrongDate] = useState(false);
+  const day = typedDate ?? defaultDate;
   const [choice, setChoice] = useState<Choice>();
   const [result, submit, pending] = useActionState(
     async (_previous: ActionResult, form: FormData): Promise<ActionResult> => {
@@ -95,7 +101,12 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
         event.preventDefault();
         // It would only use up one of the day's uploads.
         if (choice?.problem) return fileRef.current?.focus();
+        const date = readUsDate(day);
+        const isWrong = !date || date < "2000" || date >= "2100";
+        setIsWrongDate(isWrong);
+        if (isWrong) return dateRef.current?.focus();
         const form = new FormData(event.currentTarget);
+        form.set("as_of", date);
         startTransition(() => submit(form));
       }}
       aria-labelledby="upload"
@@ -140,18 +151,25 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
           </div>
           <div className="space-y-2">
             <Label htmlFor="as_of">Check coverage on</Label>
-            <Input
-              // Only a new input takes a new default value.
-              key={defaultDate}
+            <DateInput
+              ref={dateRef}
               id="as_of"
-              name="as_of"
-              type="date"
-              defaultValue={defaultDate}
-              min="2000-01-01"
-              max="2099-12-31"
-              aria-describedby="as-of-hint"
+              value={day}
+              onValue={(text) => {
+                setTypedDate(text);
+                setIsWrongDate(false);
+              }}
+              aria-describedby="as-of-hint as-of-problem"
+              aria-invalid={isWrongDate}
               required
             />
+            <div id="as-of-problem">
+              <FormError>
+                {isWrongDate
+                  ? "Enter a date between 2000 and 2099 as MM/DD/YYYY, such as 07/31/2027."
+                  : null}
+              </FormError>
+            </div>
             <p id="as-of-hint" className="text-sm text-muted-foreground">
               Usually the day work starts.
             </p>

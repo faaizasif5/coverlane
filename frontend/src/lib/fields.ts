@@ -1,5 +1,5 @@
 import type { FieldName, ReviewedField } from "@/lib/api/checks";
-import { formatDate } from "@/lib/dates";
+import { formatDate, readUsDate, writeUsDate } from "@/lib/dates";
 
 type Kind = "text" | "date" | "dollars" | "answer";
 
@@ -118,8 +118,11 @@ export function readTyped(
       ? { value: digits }
       : { error: "Enter whole dollars, such as 1,000,000." };
   }
-  if (kindOf(name) === "date" && text < "1900") {
-    return { error: "Enter a date after 1900." };
+  if (kindOf(name) === "date") {
+    const date = readUsDate(text);
+    return date && date >= "1900"
+      ? { value: date }
+      : { error: "Enter the date as MM/DD/YYYY, such as 07/31/2027." };
   }
   return text.length > 200
     ? { error: "Enter at most 200 characters." }
@@ -149,6 +152,7 @@ export function sourceOf(field: ReviewedField): string | null {
 /** The text of a field's input before a person changes it. */
 export function editable(name: FieldName, value: string | null): string {
   if (value === null) return "";
+  if (kindOf(name) === "date") return writeUsDate(value);
   return kindOf(name) === "dollars" ? groupDigits(value) : value;
 }
 

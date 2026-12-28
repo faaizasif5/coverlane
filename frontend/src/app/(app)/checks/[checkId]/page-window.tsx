@@ -86,8 +86,9 @@ export default function PageWindow({
       top: top * scale - Math.max(space, 16),
       ...(isBeside && { left: left * scale - 16 }),
     });
-    // "part" runs this again once a small screen shows it.
-  }, [left, top, right, bottom, width, size, usualTop, part]);
+    // "part" runs this again once a small screen shows it, and "shown" once a field is chosen,
+    // because a person can have scrolled it away.
+  }, [left, top, right, bottom, width, size, usualTop, part, shown]);
 
   if (hasFailed) {
     return (

@@ -12,7 +12,6 @@ import {
   Sparkles,
 } from "lucide-react";
 import {
-  type ChangeEvent,
   type ComponentProps,
   type ReactNode,
   startTransition,
@@ -23,6 +22,7 @@ import {
 import { cn } from "cn";
 
 import { FormError } from "@/components/form-error";
+import { DateInput } from "@/components/date-input";
 import { useKept } from "@/components/keep-typed";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge } from "@/components/ui/badge";
@@ -53,7 +53,8 @@ import { CertificatePart } from "./certificate-part";
 import { ShowEvidenceButton, useHighlight } from "./evidence";
 import { typedFields } from "./forget-sent";
 import { RemarksQuestion } from "./remarks-question";
-import { focusWork } from "./workspace";
+import { useReachedSection } from "./use-reached-section";
+import { startAtTop } from "./workspace";
 
 // Where the usual form has the names and the policies, as parts of the page's height.
 const USUAL_NAMES = 0.2;
@@ -106,7 +107,7 @@ export function FieldsForm({
       confirmation: Parameters<typeof confirm>[1],
     ) => {
       const outcome = await confirm(checkId, confirmation, isBroken);
-      if (!outcome.error) focusWork();
+      if (!outcome.error) startAtTop();
       return outcome;
     },
     {},
@@ -119,6 +120,18 @@ export function FieldsForm({
     absent,
     compared,
     remarks: answer,
+  });
+  const { show } = useHighlight();
+  // The document beside the fields goes along with them.
+  useReachedSection(formRef, (section) => {
+    if (section === REMARKS) return show([REMARKS]);
+    const group = FIELD_GROUPS.find(({ title }) => title === section);
+    const names = group?.fields.map(({ name }) => name) ?? [];
+    const doubtful = names.filter(
+      (name) => byName.get(name)?.status !== "found",
+    );
+    // Without a doubt, all of them are still to be compared.
+    show(doubtful.length > 0 ? doubtful : names);
   });
   const lastOpened = useRef(-1);
   const usualPage =
@@ -234,12 +247,14 @@ export function FieldsForm({
         </p>
       </div>
       {remarks && (
-        <RemarksQuestion
-          places={remarks.places}
-          changeNothing={changeNothing}
-          error={errors[REMARKS]}
-          onAnswer={answerRemarks}
-        />
+        <div data-section={REMARKS}>
+          <RemarksQuestion
+            places={remarks.places}
+            changeNothing={changeNothing}
+            error={errors[REMARKS]}
+            onAnswer={answerRemarks}
+          />
+        </div>
       )}
       {FIELD_GROUPS.map((group) => (
         <Group
@@ -261,7 +276,8 @@ export function FieldsForm({
         aria-label="Progress"
         // Tells globals.css to keep the focused field above it.
         data-bottom-bar
-        className="sticky bottom-0 z-10 -mx-4 space-y-3 border-t bg-card px-4 py-3 shadow-[0_-6px_16px_-10px_rgb(23_63_58/0.35)] sm:-mx-6 sm:px-6 lg:mx-0 lg:rounded-t-lg lg:border-x lg:px-5"
+        // Covers the space that the page leaves at its end. Otherwise the bar would end above it.
+        className="sticky bottom-0 z-10 -mx-4 -mb-6 space-y-3 border-t bg-card px-4 py-3 shadow-[0_-6px_16px_-10px_rgb(23_63_58/0.35)] sm:-mx-6 sm:px-6 lg:mx-0 lg:-mb-8 lg:rounded-t-lg lg:border-x lg:px-5"
       >
         <FormError>
           {problems > 0
@@ -334,7 +350,10 @@ function Group({
       byName.get(name)?.status === "missing" && !texts[name]?.trim(),
   );
   return (
-    <fieldset className="min-w-0 rounded-lg border bg-card">
+    <fieldset
+      data-section={group.title}
+      className="min-w-0 rounded-lg border bg-card"
+    >
       <legend className="float-left w-full border-b px-5 py-3 text-sm font-semibold">
         {group.title}
       </legend>
@@ -432,8 +451,6 @@ function Field({
     "aria-describedby": `${name}-state ${name}-about`,
     "data-open": isOpen || undefined,
     onFocus: () => show([name]),
-    onChange: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-      onChange(name, event.target.value),
   };
   return (
     // The label's row is as high as the one beside it, so that both boxes start at the same height.
@@ -451,6 +468,7 @@ function Field({
           <div className="relative">
             <select
               {...props}
+              onChange={(event) => onChange(name, event.target.value)}
               className="h-9 w-full appearance-none rounded-md border border-input bg-card pr-9 pl-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm"
             >
               <option value="">Not stated</option>
@@ -462,10 +480,17 @@ function Field({
               className="pointer-events-none absolute top-2.5 right-3 size-4 text-muted-foreground"
             />
           </div>
+        ) : kind === "date" ? (
+          <DateInput
+            {...props}
+            value={text}
+            onValue={(typed) => onChange(name, typed)}
+          />
         ) : (
           <Input
             {...props}
-            type={kind === "date" ? "date" : "text"}
+            onChange={(event) => onChange(name, event.target.value)}
+            type="text"
             inputMode={kind === "dollars" ? "numeric" : undefined}
             autoComplete="off"
           />

@@ -14,6 +14,12 @@ export function focusWork() {
   if (work?.contains(document.activeElement)) work.focus();
 }
 
+/** The same, and shows the page from its top, where the result of a long form starts. */
+export function startAtTop() {
+  focusWork();
+  window.scrollTo(0, 0);
+}
+
 /**
  * The document next to the work on it. A small screen shows one of them and only hides the other,
  * so nothing that was typed or drawn is lost.

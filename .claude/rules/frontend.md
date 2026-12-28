@@ -12,6 +12,7 @@ paths:
 - Pages outside the app use `PublicPage` or `SplitPage` (ADR 33). Pages inside the app use `Page`, and vendor states use `StandingBadge`.
 - Every view that loads data has loading, empty and error states.
 - Forms use `SubmitButton`, never a `disabled` button while they work, because the keyboard would lose its place. What takes longer to type uses `useKept` (ADR 34).
+- Dates are typed through `DateInput` (ADR 22), never `<input type="date">`.
 - Show the sentences of the rules through `withReadableDates`.
 - Status never relies on color alone. Everything works by keyboard and at 375 px wide.
 - Say "issues found" or "no issues found, please review". Never say a vendor is safe, covered or compliant.
