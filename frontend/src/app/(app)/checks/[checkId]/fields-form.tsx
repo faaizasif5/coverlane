@@ -60,6 +60,9 @@ import { startAtTop } from "./workspace";
 const USUAL_NAMES = 0.2;
 const USUAL_POLICIES = 0.35;
 
+const MAYBE_MISSED =
+  "Look at the certificate first. The app may have missed it.";
+
 type Texts = Record<string, string>;
 type Errors = Partial<Record<string, string>>;
 
@@ -77,11 +80,14 @@ export function FieldsForm({
   checkId,
   fields,
   remarks,
+  isWithoutPicture,
   isBroken,
 }: {
   checkId: string;
   fields: ReviewedField[];
   remarks: Review["remarks"];
+  /** The app may have missed values that the certificate states. */
+  isWithoutPicture: boolean;
   isBroken: boolean;
 }) {
   // Before that, a browser would submit the form by itself and reload the page.
@@ -246,6 +252,15 @@ export function FieldsForm({
           {settled.some(({ status }) => status === "unconfirmed") &&
             " It is not sure about the values marked “Please check”. Compare those, correct what is wrong, and confirm each section once."}
         </p>
+        {isWithoutPicture && (
+          <p className="mt-3 rounded-md bg-warning-tint px-3 py-2 text-sm text-warning-text">
+            <strong className="font-semibold">
+              This certificate was read without its picture, so more fields need
+              a look.
+            </strong>{" "}
+            The app may have missed values that are on it.
+          </p>
+        )}
       </div>
       {remarks && (
         <div data-section={REMARKS}>
@@ -271,6 +286,7 @@ export function FieldsForm({
           onTick={tick}
           onCompare={compareGroup}
           page={usualPage}
+          isWithoutPicture={isWithoutPicture}
         />
       ))}
       <section
@@ -324,6 +340,7 @@ function Group({
   onTick,
   onCompare,
   page,
+  isWithoutPicture,
 }: {
   group: FieldGroup;
   byName: Map<string, ReviewedField>;
@@ -338,6 +355,7 @@ function Group({
   onCompare: (title: string, names: FieldName[], isCompared: boolean) => void;
   /** Where the certificate most likely is, in a file with several pages. */
   page: number;
+  isWithoutPicture: boolean;
 }) {
   const fields = group.fields.flatMap(({ name }) => byName.get(name) ?? []);
   const toCompare = fields
@@ -382,6 +400,7 @@ function Group({
               isAbsent={absent.has(isMissing ? group.title : name)}
               isCompared={compared.has(name)}
               isOpen={Boolean(open[name])}
+              isWithoutPicture={isWithoutPicture}
               error={errors[name]}
               onChange={onChange}
               onTick={onTick}
@@ -406,6 +425,7 @@ function Group({
             checked={absent.has(group.title)}
             isOpen={Boolean(open[group.title])}
             error={errors[group.title]}
+            note={isWithoutPicture ? MAYBE_MISSED : undefined}
             onChange={(isAbsent) => onTick(group.title, isAbsent)}
           >
             {missing.length === group.fields.length
@@ -426,6 +446,7 @@ function Field({
   isAbsent,
   isCompared,
   isOpen,
+  isWithoutPicture,
   error,
   onChange,
   onTick,
@@ -437,6 +458,7 @@ function Field({
   isAbsent: boolean;
   isCompared: boolean;
   isOpen: boolean;
+  isWithoutPicture: boolean;
   error: string | undefined;
   onChange: (name: FieldName, text: string) => void;
   onTick: (key: string, isAbsent: boolean) => void;
@@ -529,6 +551,12 @@ function Field({
           <Tick
             id={`absent-${name}`}
             checked={isAbsent}
+            // Not for a value that the app read and the person removed.
+            note={
+              isWithoutPicture && field.value === null
+                ? MAYBE_MISSED
+                : undefined
+            }
             onChange={(value) => onTick(name, value)}
           >
             Not on the certificate
@@ -667,6 +695,7 @@ function Tick({
   checked,
   isOpen = false,
   error,
+  note,
   onChange,
   children,
 }: {
@@ -674,6 +703,8 @@ function Tick({
   checked: boolean;
   isOpen?: boolean;
   error?: string | undefined;
+  /** What to know before ticking it. */
+  note?: string | undefined;
   onChange: (checked: boolean) => void;
   children: ReactNode;
 }) {
@@ -685,13 +716,22 @@ function Tick({
           type="checkbox"
           checked={checked}
           aria-invalid={Boolean(error)}
-          aria-describedby={error ? `${id}-error` : undefined}
+          aria-describedby={
+            [note && `${id}-note`, error && `${id}-error`]
+              .filter(Boolean)
+              .join(" ") || undefined
+          }
           data-open={isOpen || undefined}
           onChange={(event) => onChange(event.target.checked)}
           className="mt-0.5 size-4 shrink-0 accent-primary"
         />
         <span>{children}</span>
       </label>
+      {note && (
+        <p id={`${id}-note`} className="pl-6 text-xs text-muted-foreground">
+          {note}
+        </p>
+      )}
       {error && (
         <p id={`${id}-error`} className="font-medium text-destructive-text">
           {error}

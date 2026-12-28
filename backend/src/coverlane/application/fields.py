@@ -16,7 +16,7 @@ from coverlane.application.extraction import extract_fields
 from coverlane.application.jobs import ClaimedJob, enqueue_job, require_lease
 from coverlane.application.llm import Llm
 from coverlane.application.pdf import PdfProblem, UnsupportedPdfError
-from coverlane.application.picture import PictureReader
+from coverlane.application.picture import PictureReader, needs_picture
 from coverlane.application.recognition import is_certificate
 from coverlane.application.samples import Sample, SavedReplies, sample_pdf
 from coverlane.application.storage import FileError, FileProblem, Storage
@@ -33,6 +33,9 @@ from coverlane.domain.certificate import (
     value_to_text,
 )
 from coverlane.domain.document import Box, Document
+
+# In the audit log, where the review looks for it.
+READ_WITHOUT_PICTURE = "read_without_picture"
 
 
 class NotAwaitingConfirmationError(Exception):
@@ -73,8 +76,11 @@ class CertificateReader:
             return Reading(extract_fields(self.saved_replies, document))
         if not is_certificate(document):
             raise UnsupportedPdfError(PdfProblem.NOT_A_CERTIFICATE)
-        reading = self.pictures.read(data, document) if self.pictures else None
-        return reading or Reading(extract_fields(self.llm, document))
+        if self.pictures is None:
+            return Reading(extract_fields(self.llm, document))
+        return self.pictures.read(data, document) or Reading(
+            extract_fields(self.llm, document), without_picture=needs_picture(document)
+        )
 
 
 def read_file(storage: Storage, file: CertificateFile) -> bytes:
@@ -151,6 +157,14 @@ def save_fields(connection: psycopg.Connection, job: ClaimedJob, reading: Readin
         connection.execute(
             "UPDATE app.check_runs SET remarks = %s WHERE organization_id = %s AND id = %s",
             [Jsonb(_remarks_to_json(reading.remarks)), job.organization_id, job.check_run_id],
+        )
+    if reading.without_picture:
+        record_event(
+            connection,
+            job.organization_id,
+            job.check_run_id,
+            actor=SYSTEM,
+            action=READ_WITHOUT_PICTURE,
         )
     record_event(
         connection, job.organization_id, job.check_run_id, actor=SYSTEM, action="fields_extracted"

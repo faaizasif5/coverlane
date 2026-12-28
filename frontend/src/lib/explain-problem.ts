@@ -10,8 +10,9 @@ const EXPLANATIONS: Record<string, string> = {
     "Your organization has no requirements to check a certificate against.",
   not_a_pdf: "This is not a PDF. Choose a certificate in PDF format.",
   file_too_large: "The file is larger than 4 MB.",
+  // The number is a setting of the API, and the form shows it.
   upload_limit:
-    "You have uploaded 5 certificates today. You can upload again tomorrow.",
+    "You have used all of today’s uploads. You can upload again tomorrow.",
   sample_limit:
     "You have checked 20 samples today. You can check more tomorrow.",
   not_for_guests: "The demo works with samples only. Sign in to do this.",

@@ -184,3 +184,5 @@ class Reading:
 
     fields: dict[FieldName, ExtractedField]
     remarks: Remarks | None = None
+    # Its picture would have helped, but could not be used. So more is unclear or missed.
+    without_picture: bool = False

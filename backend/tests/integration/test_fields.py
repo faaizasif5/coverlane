@@ -69,6 +69,10 @@ from tests.storage_server import SECRET_KEY, storage_server
 Values = Mapping[FieldName, FieldValue | None]
 Fields = dict[FieldName, ExtractedField]
 EXPIRY = FieldName.GENERAL_LIABILITY_EXPIRY_DATE
+WITHOUT_PICTURE = """
+    SELECT actor FROM app.audit_events
+    WHERE organization_id = %s AND action = 'read_without_picture'
+"""
 UNTIL_CONFIRMATION = ["fields_extracted", "confirmation_requested"]
 
 
@@ -717,7 +721,7 @@ def read_scan(
     folder: Path,
     admin: psycopg.Connection,
     tenant: Tenant,
-    llm: CopiedBoxes,
+    llm: CopiedBoxes | None,
     remark: str = "Work at the example site.",
 ) -> dict[FieldName, str]:
     """Let the worker read a scan whose hidden text has one wrong letter, and return the states."""
@@ -732,7 +736,7 @@ def read_scan(
         FolderStorage(folder),
         read_pdf_safely,
         text_llm,
-        pictures=PictureReader(draw_page_safely, llm),
+        pictures=PictureReader(draw_page_safely, llm) if llm else None,
     )
 
     Worker(pool, partial(handler.run_check, reader, text_llm)).run_next_job()
@@ -759,6 +763,7 @@ def test_a_scan_is_read_from_its_picture(
 
     assert states[FieldName.GENERAL_LIABILITY_POLICY_NUMBER] == "unconfirmed"
     assert states[EXPIRY] == states[FieldName.AUTO_LIABILITY_POLICY_NUMBER] == "found"
+    assert read(admin, WITHOUT_PICTURE, tenant.organization_id) == []
 
 
 def test_the_remarks_of_a_scan_are_saved_with_their_place(
@@ -791,6 +796,16 @@ def test_a_scan_is_read_from_its_text_if_the_picture_model_is_used_up(
     assert llm.requests == 1
     assert states[FieldName.INSURED_NAME] == "found"
     assert "unconfirmed" not in states.values()
+    # So that the person knows that the app may have missed values.
+    assert read(admin, WITHOUT_PICTURE, tenant.organization_id) == ["system"]
+
+
+def test_no_picture_is_missed_while_reading_pictures_is_off(
+    worker_pool: ConnectionPool, tmp_path: Path, admin: psycopg.Connection, tenant: Tenant
+) -> None:
+    read_scan(worker_pool, tmp_path, admin, tenant, None)
+
+    assert read(admin, WITHOUT_PICTURE, tenant.organization_id) == []
 
 
 def test_a_sample_never_uses_the_picture_model() -> None:

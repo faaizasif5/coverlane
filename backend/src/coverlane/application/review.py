@@ -8,7 +8,7 @@ import psycopg
 from psycopg.rows import class_row, dict_row
 
 from coverlane.application.checks import Check, get_check
-from coverlane.application.fields import remarks_from_json
+from coverlane.application.fields import READ_WITHOUT_PICTURE, remarks_from_json
 from coverlane.application.vendors import Vendor, get_vendor
 from coverlane.domain.certificate import Evidence, FieldName, FieldStatus, Remarks
 from coverlane.domain.document import Box
@@ -57,6 +57,8 @@ class Review:
     # In the order of FieldName. Empty until the certificate has been read.
     fields: list[ReviewedField]
     remarks: Remarks | None
+    # Its picture would have helped, but could not be used (ADR 27).
+    read_without_picture: bool
     confirmed_at: datetime | None
     # In the order of the rules.
     findings: list[SavedFinding]
@@ -72,6 +74,7 @@ def get_review(connection: psycopg.Connection, organization_id: UUID, check_run_
         vendor=get_vendor(connection, organization_id, check.vendor_id),
         fields=_fields(connection, organization_id, check_run_id, confirmed),
         remarks=_remarks(connection, organization_id, check_run_id),
+        read_without_picture=_read_without_picture(connection, organization_id, check_run_id),
         confirmed_at=confirmed_at,
         findings=_findings(connection, organization_id, check_run_id),
         email=_email(connection, organization_id, check_run_id),
@@ -135,6 +138,21 @@ def _remarks(
         [organization_id, check_run_id],
     ).fetchone()
     return remarks_from_json(row[0]) if row else None
+
+
+def _read_without_picture(
+    connection: psycopg.Connection, organization_id: UUID, check_run_id: UUID
+) -> bool:
+    [(found,)] = connection.execute(
+        """
+        SELECT EXISTS (
+          SELECT FROM app.audit_events
+          WHERE organization_id = %s AND check_run_id = %s AND action = %s
+        )
+        """,
+        [organization_id, check_run_id, READ_WITHOUT_PICTURE],
+    ).fetchall()
+    return found
 
 
 def _findings(

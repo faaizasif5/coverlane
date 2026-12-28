@@ -1,6 +1,6 @@
 import hashlib
 from contextlib import suppress
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID, uuid4
 
@@ -9,12 +9,14 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from coverlane.api.caller import (
+    Caller,
     CanBreak,
     CertificateStorage,
     CurrentOrganization,
     Guest,
     Pool,
     Today,
+    UploadsPerDay,
     UserWithAccount,
 )
 from coverlane.api.checks import CheckResponse
@@ -29,7 +31,7 @@ from coverlane.application.checks import (
 )
 from coverlane.application.deletion import delete_vendor, delete_with_files
 from coverlane.application.faults import Fault
-from coverlane.application.limits import require_sample_left, require_upload_left
+from coverlane.application.limits import find_uploads, require_sample_left, require_upload_left
 from coverlane.application.results import CheckInHistory, latest_results, vendor_history
 from coverlane.application.samples import SAMPLE_DATE, Sample, sample_pdf
 from coverlane.application.storage import FileError
@@ -115,10 +117,22 @@ class CheckInHistoryResponse(CheckResponse):
     changes: ChangesResponse | None
 
 
+class UploadsResponse(BaseModel):
+    """What the user can still upload today, counted for all vendors together."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    limit: int
+    left: int
+    again_at: datetime
+
+
 class VendorWithChecks(VendorResponse):
     latest_result: ResultResponse | None
     # Newest first.
     checks: list[CheckInHistoryResponse]
+    # Null for guests of the demo, who cannot upload.
+    uploads: UploadsResponse | None
 
 
 @router.get("", operation_id="listVendors")
@@ -164,18 +178,29 @@ def post_vendor(
     "/{vendor_id}", operation_id="getVendor", responses=error_responses(status.HTTP_404_NOT_FOUND)
 )
 def get_vendor_with_checks(
-    organization_id: CurrentOrganization, pool: Pool, today: Today, vendor_id: UUID
+    organization_id: CurrentOrganization,
+    caller: Caller,
+    pool: Pool,
+    today: Today,
+    uploads_per_day: UploadsPerDay,
+    vendor_id: UUID,
 ) -> VendorWithChecks:
     with organization_transaction(pool, organization_id) as connection:
         vendor = get_vendor(connection, organization_id, vendor_id)
         history = vendor_history(connection, organization_id, vendor_id)
         result = latest_results(connection, organization_id, today, vendor_id).get(vendor_id)
+        uploads = (
+            None
+            if caller.is_guest
+            else find_uploads(connection, organization_id, caller.id, uploads_per_day)
+        )
     return VendorWithChecks(
         id=vendor.id,
         name=vendor.name,
         contact_email=vendor.contact_email,
         latest_result=ResultResponse.model_validate(result) if result else None,
         checks=[_check_in_history(item) for item in history],
+        uploads=UploadsResponse.model_validate(uploads) if uploads else None,
     )
 
 
@@ -255,6 +280,7 @@ def post_certificate(
     pool: Pool,
     storage: CertificateStorage,
     today: Today,
+    uploads_per_day: UploadsPerDay,
     vendor_id: UUID,
     # The range only catches typing mistakes.
     as_of: Annotated[date, Field(ge=date(2000, 1, 1), le=date(2099, 12, 31))],
@@ -264,14 +290,14 @@ def post_certificate(
     with organization_transaction(pool, organization_id) as connection:
         get_vendor(connection, organization_id, vendor_id)
         # Checked again below. Here, a refused file is not even stored.
-        require_upload_left(connection, organization_id, user_id)
+        require_upload_left(connection, organization_id, user_id, uploads_per_day)
 
     # The storage key can reach every organization's files, so nothing here is from the caller.
     path = f"{organization_id}/{uuid4()}.pdf"
     storage.save(path, data)
     try:
         with organization_transaction(pool, organization_id) as connection:
-            require_upload_left(connection, organization_id, user_id)
+            require_upload_left(connection, organization_id, user_id, uploads_per_day)
             check_run_id = start_check(
                 connection,
                 organization_id,

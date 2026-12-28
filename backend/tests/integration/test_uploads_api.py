@@ -5,6 +5,7 @@ import hashlib
 import re
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, time, timedelta
 from uuid import UUID, uuid4
 
 import psycopg
@@ -152,7 +153,7 @@ def test_a_new_certificate_follows_the_vendors_newest_check_with_a_result(
     assert previous_run(admin, upload()) == UUID(first)
 
 
-def test_a_user_can_upload_five_certificates_a_day(
+def test_a_user_can_upload_only_so_many_certificates_a_day(
     admin: psycopg.Connection,
     client: TestClient,
     auth: AuthServer,
@@ -185,6 +186,40 @@ def test_a_user_can_upload_five_certificates_a_day(
         "UPDATE app.audit_events SET created_at = date_trunc('day', now(), 'UTC') - interval '1 s'"
     )
     assert upload() == 201, "a new day has begun"
+
+
+def test_the_vendor_page_knows_how_many_uploads_are_left(
+    api_url: str, auth: AuthServer, headers: dict[str, str], tenant: Tenant, storage: MemoryStorage
+) -> None:
+    with client_for(api_url, auth.url, storage, uploads_per_day=2) as client:
+
+        def uploads() -> dict[str, object]:
+            return client.get(f"/vendors/{tenant.vendor_id}", headers=headers).json()["uploads"]
+
+        def upload() -> int:
+            return client.post(path_for(tenant.vendor_id), content=PDF, headers=headers).status_code
+
+        before = uploads()
+        assert (before["limit"], before["left"]) == (2, 2)
+        again = datetime.fromisoformat(str(before["again_at"]))
+        assert again.astimezone(UTC).time() == time(0)
+        assert timedelta(0) < again - datetime.now(UTC) <= timedelta(days=1)
+
+        assert upload() == 201
+        assert uploads()["left"] == 1
+        assert upload() == 201
+        assert uploads()["left"] == 0
+        assert upload() == 429
+
+    # A smaller setting applies at once, also to who is already past it.
+    with client_for(api_url, auth.url, storage, uploads_per_day=1) as client:
+        assert (uploads()["limit"], uploads()["left"]) == (1, 0)
+
+
+def test_a_guest_has_no_uploads(client: TestClient, auth: AuthServer, tenant: Tenant) -> None:
+    guest = {"Authorization": f"Bearer {auth.token(tenant.user_id, is_anonymous=True)}"}
+
+    assert client.get(f"/vendors/{tenant.vendor_id}", headers=guest).json()["uploads"] is None
 
 
 def test_each_user_has_their_own_limit(
