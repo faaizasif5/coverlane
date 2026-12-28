@@ -53,7 +53,7 @@ UNSURE_FILE, REMARKED_FILE = _with_comment(b"unsure"), _with_comment(b"remarked"
 
 
 class UnsureReader(CertificateReader):
-    """Reads one file as if nothing confirmed two of its values, one of them without a place.
+    """Reads one file as if nothing confirmed three of its values, one of them without a place.
 
     Another one, as if a remark could change the auto policy's dates or be about an umbrella.
     """
@@ -79,7 +79,8 @@ class UnsureReader(CertificateReader):
             )
             unsure = FieldStatus.UNCONFIRMED
             fields[auto] = replace(fields[auto], status=unsure, evidence=None)
-            fields[umbrella] = replace(fields[umbrella], status=unsure)
+            for name in (umbrella, FieldName.UMBRELLA_LIMIT):
+                fields[name] = replace(fields[name], status=unsure)
         return reading
 
 

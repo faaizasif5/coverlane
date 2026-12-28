@@ -155,6 +155,9 @@ export function editable(name: FieldName, value: string | null): string {
 /** The key of the question about the remarks, among the errors. */
 export const REMARKS = "remarks";
 
+/** The key of a section's values that nobody has compared yet, among the errors. */
+export const comparing = (title: string) => `compare ${title}`;
+
 /** A person's answer about text with a date or an amount that nothing explains (ADR 32). */
 export interface RemarksAnswer {
   /** Fields that wait only for this answer. */
@@ -179,10 +182,13 @@ export interface Reading {
   notOnCertificate: FieldName[];
   compared: FieldName[];
   remarksChangeNothing: boolean;
-  /** What stops the confirmation, by the name of a field, the title of a group, or REMARKS. */
+  /** What stops the confirmation, by the name of a field, the title of a group, or a key above. */
   errors: Record<string, string>;
-  /** How many fields the errors are about, and the question about the remarks. */
-  open: number;
+  /** How many fields each kind of error is about. */
+  toCompare: number;
+  toFillIn: number;
+  /** How many groups have none. */
+  readyGroups: number;
 }
 
 /** The fields as they count after the answer. The API decides the same way. */
@@ -216,7 +222,7 @@ export function mustCompare(
 /**
  * Reads a person's answers. A field can only stay empty if they say that it is not on the
  * certificate: one by one, or together for the ones reported as missing. An unconfirmed value can
- * only stay as it is if they say that they compared it.
+ * only stay as it is if they say that they compared it, together with the others of its group.
  */
 export function readAnswers(
   fields: ReviewedField[],
@@ -231,22 +237,24 @@ export function readAnswers(
     compared: [],
     remarksChangeNothing: remarks?.changeNothing ?? false,
     errors: {},
-    open: 0,
+    toCompare: 0,
+    toFillIn: 0,
+    readyGroups: 0,
   };
   if (remarks?.changeNothing === null) {
     reading.errors[REMARKS] =
       "Look at the text on the certificate, then choose an answer.";
-    reading.open += 1;
   }
   for (const group of FIELD_GROUPS) {
+    const before = reading.toCompare + reading.toFillIn;
     for (const { name } of group.fields) {
       const text = texts[name] ?? "";
       const field = byName.get(name);
       if (field && mustCompare(field, text)) {
         if (!compared.has(name)) {
-          reading.errors[name] =
-            "Compare it with the certificate. Correct it, or tick this box.";
-          reading.open += 1;
+          reading.errors[comparing(group.title)] =
+            "Compare the values marked “Please check”. Correct what is wrong, then choose this button.";
+          reading.toCompare += 1;
           continue;
         }
         reading.compared.push(name);
@@ -255,7 +263,7 @@ export function readAnswers(
         const typed = readTyped(name, text);
         if ("error" in typed) {
           reading.errors[name] = typed.error;
-          reading.open += 1;
+          reading.toFillIn += 1;
         } else {
           reading.values[name] = typed.value;
         }
@@ -270,8 +278,11 @@ export function readAnswers(
         reading.errors[key] = isMissing
           ? "Look for these on the certificate. Fill them in, or tick this box."
           : "Enter a value, or tick the box.";
-        reading.open += 1;
+        reading.toFillIn += 1;
       }
+    }
+    if (reading.toCompare + reading.toFillIn === before) {
+      reading.readyGroups += 1;
     }
   }
   return reading;
@@ -282,16 +293,20 @@ export function progressOf({
   values,
   notOnCertificate,
   errors,
-  open,
+  toCompare,
+  toFillIn,
 }: Reading): string {
   const absent = notOnCertificate.length;
   const answered = Object.keys(values).length;
-  // The question is not a field.
-  const openFields = errors[REMARKS] ? open - 1 : open;
+  const open = [
+    errors[REMARKS] && "1 question to answer",
+    toCompare > 0 && `${toCompare} to compare`,
+    toFillIn > 0 && `${toFillIn} to fill in`,
+  ].filter(Boolean);
+  if (open.length > 0) return open.join(", ");
   return [
-    `${answered - absent} of ${answered + openFields} filled in`,
+    `${answered - absent} of ${answered} filled in`,
     absent > 0 && `${absent} not on the certificate`,
-    open > 0 && `${open} ${open === 1 ? "needs" : "need"} you`,
   ]
     .filter(Boolean)
     .join(", ");

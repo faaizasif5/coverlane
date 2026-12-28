@@ -20,6 +20,7 @@ import {
   useRef,
   useState,
 } from "react";
+import dynamic from "next/dynamic";
 import { cn } from "cn";
 
 import { FormError } from "@/components/form-error";
@@ -32,6 +33,7 @@ import { Label } from "@/components/ui/label";
 import type { FieldName, Review, ReviewedField } from "@/lib/api/checks";
 import type { ActionResult } from "@/lib/explain-problem";
 import {
+  comparing,
   editable,
   FIELD_GROUPS,
   type FieldGroup,
@@ -52,6 +54,16 @@ import { ShowEvidenceButton, useHighlight } from "./evidence";
 import { typedFields } from "./forget-sent";
 import { RemarksQuestion } from "./remarks-question";
 import { focusWork } from "./workspace";
+
+// Only a browser can draw it, and only checks with doubts need it.
+const CertificatePart = dynamic(
+  () => import("./certificate-part").catch(() => ({ default: () => null })),
+  { ssr: false, loading: () => <div className="h-60 border-b bg-muted" /> },
+);
+
+// Where the usual form has the names and the policies, as parts of the page's height.
+const USUAL_NAMES = 0.2;
+const USUAL_POLICIES = 0.35;
 
 type Texts = Record<string, string>;
 type Errors = Partial<Record<string, string>>;
@@ -115,6 +127,9 @@ export function FieldsForm({
     remarks: answer,
   });
   const lastOpened = useRef(-1);
+  const usualPage =
+    fields.find(({ evidence }) => evidence)?.evidence?.page ?? 1;
+  const isDone = Object.keys(reading.errors).length === 0;
 
   function change(name: FieldName, text: string) {
     work.change({ ...work.value, texts: { ...texts, [name]: text } });
@@ -126,12 +141,17 @@ export function FieldsForm({
     setErrors((current) => ({ ...current, [key]: undefined }));
   }
 
-  function tickCompared(name: FieldName, isCompared: boolean) {
-    work.change({
-      ...work.value,
-      compared: withTick(compared, name, isCompared),
-    });
-    setErrors((current) => ({ ...current, [name]: undefined }));
+  function compareGroup(
+    title: string,
+    names: FieldName[],
+    isCompared: boolean,
+  ) {
+    const next = names.reduce(
+      (ticks, name) => withTick(ticks, name, isCompared),
+      compared,
+    );
+    work.change({ ...work.value, compared: next });
+    setErrors((current) => ({ ...current, [comparing(title)]: undefined }));
   }
 
   function answerRemarks(isNo: boolean) {
@@ -170,8 +190,9 @@ export function FieldsForm({
       ...(formRef.current?.querySelectorAll<HTMLElement>("[data-open]") ?? []),
     ];
     const all = [
-      ...(formRef.current?.querySelectorAll<HTMLElement>("input, select") ??
-        []),
+      ...(formRef.current?.querySelectorAll<HTMLElement>(
+        "input, select, [data-compare]",
+      ) ?? []),
     ];
     const next =
       open.find((control) => all.indexOf(control) > lastOpened.current) ??
@@ -205,7 +226,7 @@ export function FieldsForm({
           correct it if needed. The AI can miss things, so look for “Missing”
           fields yourself.
           {settled.some(({ status }) => status === "unconfirmed") &&
-            " The app is not sure about the values marked “Please check”."}
+            " It is not sure about the values marked “Please check”. Compare those, correct what is wrong, and confirm each section once."}
         </p>
       </div>
       {remarks && (
@@ -228,7 +249,8 @@ export function FieldsForm({
           open={reading.errors}
           onChange={change}
           onTick={tick}
-          onCompare={tickCompared}
+          onCompare={compareGroup}
+          page={usualPage}
         />
       ))}
       <section
@@ -247,14 +269,14 @@ export function FieldsForm({
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
           <div className="min-w-0 text-sm">
             <p className="font-medium tabular-nums">{progressOf(reading)}</p>
-            {reading.open === 0 && (
-              <p className="text-muted-foreground">
-                Compare them with the document before you confirm.
-              </p>
-            )}
+            <p className="text-muted-foreground tabular-nums">
+              {isDone
+                ? "Compare them with the document before you confirm."
+                : `${reading.readyGroups} of ${FIELD_GROUPS.length} sections ready`}
+            </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {reading.open > 0 && (
+            {!isDone && (
               <Button type="button" variant="outline" onClick={openNext}>
                 Go to the next one
               </Button>
@@ -280,6 +302,7 @@ function Group({
   onChange,
   onTick,
   onCompare,
+  page,
 }: {
   group: FieldGroup;
   byName: Map<string, ReviewedField>;
@@ -291,18 +314,37 @@ function Group({
   open: Errors;
   onChange: (name: FieldName, text: string) => void;
   onTick: (key: string, isAbsent: boolean) => void;
-  onCompare: (name: FieldName, isCompared: boolean) => void;
+  onCompare: (title: string, names: FieldName[], isCompared: boolean) => void;
+  /** Where the certificate most likely is, in a file with several pages. */
+  page: number;
 }) {
+  const fields = group.fields.flatMap(({ name }) => byName.get(name) ?? []);
+  const toCompare = fields
+    .filter((field) => mustCompare(field, texts[field.name] ?? ""))
+    .map(({ name }) => name);
+  const hasDoubts = fields.some(
+    ({ status }) => status === "unconfirmed" || status === "unclear",
+  );
   const missing = group.fields.filter(
     ({ name }) =>
       byName.get(name)?.status === "missing" && !texts[name]?.trim(),
   );
   return (
-    <fieldset className="rounded-lg border bg-card">
+    <fieldset className="min-w-0 rounded-lg border bg-card">
       <legend className="float-left w-full border-b px-5 py-3 text-sm font-semibold">
         {group.title}
       </legend>
-      <div className="clear-both grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+      <div className="clear-both">
+        {hasDoubts && (
+          <CertificatePart
+            title={group.title}
+            fields={fields}
+            page={page}
+            usualTop={group.title === "Names" ? USUAL_NAMES : USUAL_POLICIES}
+          />
+        )}
+      </div>
+      <div className="grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
         {group.fields.map(({ name, label }) => {
           const field = byName.get(name);
           const isMissing = field?.status === "missing";
@@ -318,11 +360,20 @@ function Group({
               error={errors[name]}
               onChange={onChange}
               onTick={onTick}
-              onCompare={onCompare}
             />
           ) : null;
         })}
       </div>
+      {toCompare.length > 0 && (
+        <CompareButton
+          title={group.title}
+          names={toCompare}
+          isCompared={toCompare.every((name) => compared.has(name))}
+          isOpen={Boolean(open[comparing(group.title)])}
+          error={errors[comparing(group.title)]}
+          onCompare={onCompare}
+        />
+      )}
       {missing.length > 0 && (
         <div className="rounded-b-lg border-t bg-muted/60 px-5 py-3">
           <Tick
@@ -352,7 +403,6 @@ function Field({
   error,
   onChange,
   onTick,
-  onCompare,
 }: {
   field: ReviewedField;
   label: string;
@@ -363,7 +413,6 @@ function Field({
   error: string | undefined;
   onChange: (name: FieldName, text: string) => void;
   onTick: (key: string, isAbsent: boolean) => void;
-  onCompare: (name: FieldName, isCompared: boolean) => void;
 }) {
   const { show } = useHighlight();
   const { name, status, evidence } = field;
@@ -372,15 +421,12 @@ function Field({
   const isEmpty = !text.trim();
   // Fields reported as missing share one box for their group.
   const needsTick = isEmpty && status !== "missing";
-  // Its own box then has the error, and "Go to the next one" leads there.
-  const isUnconfirmed = mustCompare(field, text);
-  const ownError = isUnconfirmed ? undefined : error;
   const props = {
     id: name,
     value: text,
-    "aria-invalid": Boolean(ownError),
+    "aria-invalid": Boolean(error),
     "aria-describedby": `${name}-state ${name}-about`,
-    "data-open": (isOpen && !isUnconfirmed) || undefined,
+    "data-open": isOpen || undefined,
     onFocus: () => show([name]),
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
       onChange(name, event.target.value),
@@ -424,7 +470,7 @@ function Field({
           id={`${name}-about`}
           className={cn(
             "space-y-1 text-sm empty:hidden",
-            !quote && !ownError && "max-lg:hidden",
+            !quote && !error && "max-lg:hidden",
           )}
         >
           {evidence && (
@@ -438,26 +484,13 @@ function Field({
               {sourceOf(field)}
             </p>
           )}
-          {ownError && (
-            <p className="font-medium text-destructive-text">{ownError}</p>
+          {error && (
+            <p className="font-medium text-destructive-text">{error}</p>
           )}
         </div>
         <div className="lg:hidden">
           <ShowEvidenceButton names={[name]} about={label} />
         </div>
-        {isUnconfirmed && (
-          <Tick
-            id={`compared-${name}`}
-            checked={isCompared}
-            isOpen={isOpen}
-            error={error}
-            onFocus={() => show([name])}
-            onChange={(value) => onCompare(name, value)}
-          >
-            I compared it with the certificate
-            <span className="sr-only">: {label}</span>
-          </Tick>
-        )}
         {needsTick && (
           <Tick
             id={`absent-${name}`}
@@ -469,6 +502,63 @@ function Field({
           </Tick>
         )}
       </div>
+    </div>
+  );
+}
+
+/** One answer for all values of a section that nothing on the certificate confirms (ADR 26). */
+function CompareButton({
+  title,
+  names,
+  isCompared,
+  isOpen,
+  error,
+  onCompare,
+}: {
+  title: string;
+  names: FieldName[];
+  isCompared: boolean;
+  isOpen: boolean;
+  error: string | undefined;
+  onCompare: (title: string, names: FieldName[], isCompared: boolean) => void;
+}) {
+  const { show } = useHighlight();
+  const aboutId = `about-${names[0]}`;
+  return (
+    <div className="space-y-2 border-t bg-muted/60 px-5 py-3 text-sm last:rounded-b-lg">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <Button
+          type="button"
+          variant="outline"
+          aria-pressed={isCompared}
+          aria-describedby={error ? `${aboutId}-error ${aboutId}` : aboutId}
+          data-compare
+          data-open={isOpen || undefined}
+          data-invalid={Boolean(error) || undefined}
+          onFocus={() => show(names)}
+          onClick={() => onCompare(title, names, !isCompared)}
+          className="aria-pressed:border-teal aria-pressed:bg-accent"
+        >
+          {isCompared && <Check aria-hidden />}
+          These match the certificate
+          <span className="sr-only">: {title}</span>
+        </Button>
+        <p id={aboutId} className="text-muted-foreground">
+          {isCompared
+            ? "Choose it again to undo."
+            : names.length === 1
+              ? "For the value marked “Please check”"
+              : `For the ${names.length} values marked “Please check”`}
+        </p>
+      </div>
+      {error && (
+        <p
+          id={`${aboutId}-error`}
+          className="font-medium text-destructive-text"
+        >
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -543,7 +633,6 @@ function Tick({
   checked,
   isOpen = false,
   error,
-  onFocus,
   onChange,
   children,
 }: {
@@ -551,7 +640,6 @@ function Tick({
   checked: boolean;
   isOpen?: boolean;
   error?: string | undefined;
-  onFocus?: () => void;
   onChange: (checked: boolean) => void;
   children: ReactNode;
 }) {
@@ -565,7 +653,6 @@ function Tick({
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : undefined}
           data-open={isOpen || undefined}
-          onFocus={onFocus}
           onChange={(event) => onChange(event.target.checked)}
           className="mt-0.5 size-4 shrink-0 accent-primary"
         />
