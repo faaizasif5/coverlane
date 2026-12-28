@@ -145,4 +145,4 @@ The app called itself a demonstration and asked for made-up certificates, althou
 | Status | Branch | Delivers |
 |---|---|---|
 | Done | `feat/client-data` | Deleting a vendor or the whole account, approved emails to copy or open in one's own email app, and "Break it" only in the demo (ADR 35) |
-| Planned | `feat/early-version-texts` | Texts for clients on every page, a longer privacy page, and terms |
+| Done | `feat/early-version-texts` | Texts for clients on every page, a longer privacy page, and terms (ADR 36) |

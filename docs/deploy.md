@@ -66,7 +66,7 @@ The worker's address starts with `coverlane_worker.PROJECT`. The app refuses to 
    - The current service was made by hand with "New Web Service", from the values in `render.yaml`. **A change to that file does not reach it.** Make the same change in Render's settings. The form there preselects a paid plan, so choose Free. Set Auto-Deploy to "After CI Checks Pass", or a new API can start before its migrations.
 8. **Vercel.** Import the repository with `frontend` as its root directory, and allow files outside it. Set `API_URL`, `SITE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `CRON_SECRET`, `TURNSTILE_SITE_KEY`, `DEMO_ENABLED=true`, `BREAK_IT_ENABLED=true` and `GOOGLE_SIGN_IN_ENABLED=true`. **Choose only the Production environment for each.** If previews are ever turned on, an unreviewed branch must not reach the live data. A changed setting works only after a new deployment. Once CI has run on `main`, add all its jobs under Settings, Build and Deployment, Deployment Checks: choose GitHub, and turn on "Show All Checks". Without them, a new web app can go live before its database is ready, or although a check failed.
 9. **Sign-in.** In Supabase, set the site URL, and allow only `SITE_URL/auth/callback` to send people back. Turn off email. For Google, make a project in Google Cloud:
-   - On its branding page, enter the address of the site and of its privacy page, and add the site's domain.
+   - On its branding page, enter the address of the site, of its privacy page and of its terms (`/terms`), and add the site's domain.
    - Publish the app on the audience page. Otherwise only listed test users can sign in.
    - Create a client of the type "Web application". Its only redirect address is `https://PROJECT.supabase.co/auth/v1/callback`.
    - Turn on Google in Supabase with the client's ID and secret.
@@ -98,4 +98,7 @@ Never run `supabase config push`. `supabase/config.jsonc` has the settings for t
 | Checks stay on "Checking" | Look for `worker_crashed` or `job_failed` in Render's log. |
 | The daily call failed in Vercel | Read its answer. 401 means that `CRON_SECRET` changed without a new deployment, and 503 that the API did not wake up. |
 
-Free Supabase projects have no backups. Everything here is demo data.
+## Limits of the free plans
+
+- **No backups.** Free Supabase projects have none, and clients upload real certificates. The privacy page and the terms say so. A deleted or broken row is gone.
+- **Vercel's Hobby plan is only for personal or non-commercial use** ([terms](https://vercel.com/legal/terms)), and Vercel can remove a site from it.

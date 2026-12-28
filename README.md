@@ -8,7 +8,7 @@ General contractors must confirm that each subcontractor is insured before work 
 
 ![The review screen: a certificate with a highlighted value on the left, and the fields to confirm on the right](frontend/src/app/review-screen.png)
 
-It is a portfolio project. Every company, certificate and policy in it is invented, and its emails only reach a test inbox inside the app.
+This is an early version. You can try it with made-up samples, or sign in and check your own certificates.
 
 ## Try it
 
@@ -17,7 +17,9 @@ It is a portfolio project. Every company, certificate and policy in it is invent
 3. Choose **See each step, or break it**, and start **The worker crashes**. The crash is simulated, but the recovery is real: the run continues where it stopped.
 4. Check **Corrected certificate** to see what it fixed, or **Hidden instructions**, which tries to talk the AI into a wrong result.
 
-Samples use AI replies that we saved earlier from the real model, so they never use up the AI quota. Everything else runs live. The demo is deleted after 24 hours. With a Google account, you can also upload your own synthetic PDFs, which the AI reads live. Please never upload a real certificate.
+Samples use AI replies that we saved earlier from the real model, so they never use up the AI quota. Everything else runs live. The demo is deleted after 24 hours.
+
+To check your own certificates, sign in with Google. The AI then reads each PDF live, and you send the approved email from your own email app. You can delete a vendor, or everything with your account. Every company and certificate in the demo is invented.
 
 ![The overview: one vendor with issues found, one with no issues found, and one not checked yet](docs/images/overview.png)
 
@@ -94,13 +96,13 @@ Percentages are rounded, and each test used the newest version at that time. Fou
 
 Reading a synthetic certificate from its text took about 5 seconds on the live hosts, measured once. Reading a picture was not timed there. [How we test, what fails and why](docs/evals.md)
 
-**Tests:** more than 1,500 backend tests and 47 browser tests run on every pull request. Some of them kill the real worker in the middle of a run.
+**Tests:** more than 1,500 backend tests and 50 browser tests run on every pull request. Some of them kill the real worker in the middle of a run.
 
 ## Scope
 
 - **A person stays in the loop.** We would only change that at 90% confirmed fields and no wrong value, on real certificates.
-- **It reads PDFs of up to five pages that contain text.** Longer files, scans without a text layer and filled-in PDF forms are refused with a message.
-- **It is a demo.** Emails go to a test inbox, and it runs on free plans without backups or monitoring. When the shared free AI limit is used up, scans are read from their text only, with worse results.
+- **It reads PDFs of up to five pages that contain text.** Longer files, files with very much text, scans without a text layer and filled-in PDF forms are refused with a message.
+- **It is an early version.** It runs on free plans without backups or monitoring, so keep your originals. It does not send emails itself: the demo has a test inbox, and people with an account send them from their own email app. When the shared free AI limit is used up, scans are read from their text only, with worse results.
 
 ## Run it locally
 
