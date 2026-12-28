@@ -125,6 +125,8 @@ class ReviewResponse(CheckResponse):
     # Every field, or none until the certificate has been read.
     fields: list[FieldResponse]
     remarks: RemarksResponse | None
+    # Its picture would have helped, but could not be used. So the app may have missed values.
+    read_without_picture: bool
     confirmed_at: datetime | None
     findings: list[FindingResponse]
     email: EmailResponse | None
@@ -191,6 +193,7 @@ def get_check_review(
         vendor=CheckedVendor.model_validate(review.vendor),
         fields=[FieldResponse.model_validate(field) for field in review.fields],
         remarks=RemarksResponse.model_validate(review.remarks) if review.remarks else None,
+        read_without_picture=review.read_without_picture,
         confirmed_at=review.confirmed_at,
         findings=[FindingResponse.model_validate(finding) for finding in review.findings],
         email=EmailResponse.model_validate(review.email) if review.email else None,

@@ -30,7 +30,7 @@ A visitor should see the whole workflow within two minutes, without an account. 
 
 **Limits**
 
-- A user can upload 5 certificates per UTC day. Samples do not count.
+- A user can upload 10 certificates per UTC day, or as many as `UPLOADS_PER_DAY` says. It was fixed at 5 at first. Samples do not count, and deleting a vendor gives nothing back. The form shows how many are left, and when the next day begins if none is. Groq's free limit is for all users together (ADR 27), so a higher number for each does not make more certificates possible in total.
 - A user can check 20 samples per UTC day. They do not use Groq, but everyone shares one worker and one small database.
 - A failed check can be tried again 3 times. Otherwise retries would get around the limit on uploads.
 - There can be 200 demos at once.

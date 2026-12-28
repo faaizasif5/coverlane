@@ -2,6 +2,37 @@
 
 Notable changes to Coverlane, one entry per release.
 
+## v0.11.1 - 2026-12-29
+
+Fixes from a second round of testing. The certificate shows only once next to the fields, the result is at the top after confirming, and the upload form says how many uploads are left today.
+
+### Added
+
+- The upload form shows how many uploads are left today, and from when more are possible if none is left ([ADR 19](docs/adr/0019-guest-demo-and-limits.md))
+- A check says so if its certificate was read without its picture, for example because the AI's free limit was used up. It then reminds people to look before they say that a value is not on the certificate ([ADR 27](docs/adr/0027-reading-pictures.md))
+
+### Changed
+
+- Each user can upload 10 certificates a day, 5 before. The new setting `UPLOADS_PER_DAY` of the API changes that without a release
+- On a computer, the certificate beside the fields moves to the section that a person is in. Its small copy above the fields is only on phones ([ADR 26](docs/adr/0026-please-check.md))
+- Dates are typed and shown as MM/DD/YYYY in every browser ([ADR 22](docs/adr/0022-design-system.md))
+- "Technical details" shows local times instead of UTC
+
+### Fixed
+
+- After "Confirm fields", the page starts at the top, where the result is
+- The bar below the fields has no gap under it
+
+### Migration
+
+None. `UPLOADS_PER_DAY` is optional.
+
+### Known gaps
+
+- The AI's free limit is for all users together, an estimated 40 to 50 certificates a day. Ten uploads for each user do not make more possible in total.
+- Checks that were read before this version do not say whether the picture was used.
+- The gaps of v0.11.0 remain.
+
 ## v0.11.0 - 2026-12-28
 
 The app is easier to follow. A day of testing with real public certificates showed that it did the work, but not what it was doing, what it needed or where to go next. Now an upload opens its check and shows each step live, a person confirms sections instead of single values, and a file that is not a certificate is refused.

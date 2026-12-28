@@ -77,24 +77,29 @@ export default function CertificatePages({ url }: { url: string }) {
 
   useEffect(() => {
     const container = containerRef.current;
-    const mark = container?.querySelector("[data-evidence]");
+    const marks = [
+      ...(container?.querySelectorAll("[data-evidence]") ?? []),
+    ].map((mark) => mark.getBoundingClientRect());
     // Nothing can scroll while it is hidden. "part" runs this again once it is not.
-    if (!container || !mark || container.clientWidth === 0) return;
+    const first = marks[0];
+    if (!container || !first || container.clientWidth === 0) return;
     // Scrolls only the document, so the field being edited stays where it is.
-    const marked = mark.getBoundingClientRect();
     const view = container.getBoundingClientRect();
-    const isBeside = marked.left < view.left || marked.right > view.right;
+    const isBeside = first.left < view.left || first.right > view.right;
+    const top = Math.min(...marks.map((mark) => mark.top));
+    const height = Math.max(...marks.map((mark) => mark.bottom)) - top;
+    // All of them in the middle if they fit. Otherwise the first one, with what is around it.
+    const space = (container.clientHeight - height) / 2;
     const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches
       ? "auto"
       : "smooth";
     container.scrollTo({
       top:
         container.scrollTop +
-        marked.top -
-        view.top -
-        container.clientHeight / 3,
+        (space > 0 ? top - space : first.top - container.clientHeight / 3) -
+        view.top,
       left: isBeside
-        ? container.scrollLeft + marked.left - view.left - 24
+        ? container.scrollLeft + first.left - view.left - 24
         : container.scrollLeft,
       behavior,
     });
@@ -208,6 +213,8 @@ export default function CertificatePages({ url }: { url: string }) {
         // Lets a keyboard scroll it.
         tabIndex={0}
         onScroll={findCurrent}
+        // Tells use-reached-section.ts that the person reads here.
+        data-document
         className="max-h-[calc(100dvh-12rem)] [scrollbar-gutter:stable_both-edges] overflow-auto bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset lg:max-h-[calc(100dvh-8.5rem)]"
       >
         <Document

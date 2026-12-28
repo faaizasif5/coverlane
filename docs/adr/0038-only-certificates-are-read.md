@@ -39,4 +39,4 @@ The real certificates had at least 5 of the 8 labels. None of them has an insure
 
 - A certificate in a layout of its own, without the title or the labels, is refused. The plain layouts of our evals are like that. They still measure the reading, which the evals call directly.
 - A scanned page of another kind can still pass if it is short or has few of the ordinary words, like one council paper above. It then shows empty fields as before.
-- A refused file counts toward the day's five uploads.
+- A refused file counts toward the day's uploads (ADR 19).

@@ -66,3 +66,16 @@ export async function breakCheck(page: Page, fault: string) {
 export async function askToReload(page: Page) {
   await page.evaluate(() => setTimeout(() => window.location.reload()));
 }
+
+/** Waits until everything that follows a scroll or a new focus has been drawn. */
+export async function settled(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        let frames = 0;
+        const next = () =>
+          (frames += 1) > 10 ? resolve(null) : requestAnimationFrame(next);
+        next();
+      }),
+  );
+}

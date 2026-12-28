@@ -11,6 +11,7 @@ export type Result = Schemas["ResultResponse"];
 export type Rule = Schemas["Rule"];
 export type Sample = Schemas["Sample"];
 export type Fault = Schemas["Fault"];
+export type Uploads = Schemas["UploadsResponse"];
 export type VendorDetails = Schemas["VendorDetails"];
 
 // The API waits up to 15 seconds each to reach Storage, send the file and get an answer. Giving up

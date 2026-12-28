@@ -40,7 +40,7 @@ export default async function VendorPage({
   // Guests of the demo cannot upload.
   const isGuest = organization.data.demo_ends_at !== null;
 
-  const { name, contact_email, checks, latest_result } = result.data;
+  const { name, contact_email, checks, latest_result, uploads } = result.data;
   return (
     <Page
       crumbs={CRUMBS}
@@ -82,7 +82,8 @@ export default async function VendorPage({
           {isGuest ? (
             <SamplePicker vendorId={vendorId} />
           ) : (
-            <UploadForm vendorId={vendorId} />
+            // An API from before v0.11.1 does not count them.
+            <UploadForm vendorId={vendorId} uploads={uploads ?? null} />
           )}
         </div>
       </div>

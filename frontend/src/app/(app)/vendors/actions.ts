@@ -67,6 +67,10 @@ export async function upload(
   const asOf = String(form.get("as_of") ?? "");
   const result = await uploadCertificate(vendorId, asOf, file);
   if (result.status !== "ok") {
+    // The page may have been open while the last one was used elsewhere.
+    if (result.status === "refused" && result.code === "upload_limit") {
+      refresh();
+    }
     return { error: explain(result, "Enter a valid date.") };
   }
   // Going back must show the new check.

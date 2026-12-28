@@ -9,6 +9,7 @@ import {
   breakCheck,
   openDemo,
   openFromMenu,
+  settled,
   tryDemo,
   VENDOR,
 } from "./demo";
@@ -16,8 +17,9 @@ import {
 const CERTIFICATES = path.join(import.meta.dirname, "../../backend/evals/data");
 const COMPANY = "Sample General Contractors Inc.";
 const EMAIL = process.env.E2E_EMAIL ?? "";
+const PHONE = { width: 375, height: 812 };
 // General liability expired before this day on the first certificate, but not on the second.
-const COVERAGE_DATE = "2027-01-15";
+const COVERAGE_DATE = "01/15/2027";
 
 test("a new user has a certificate with an issue corrected", async ({
   page,
@@ -48,9 +50,11 @@ test("a new user has a certificate with an issue corrected", async ({
   await expect(hint).not.toHaveAccessibleDescription(/real|made-up|demo/);
   // Without live steps, nothing but the upload itself can have updated the page before.
   await page.route("**/run/events", (route) => route.fulfill({ status: 503 }));
+  await expect(page.getByText("10 of 10 uploads left today")).toBeVisible();
   await startUpload(page, "expired.pdf");
   await page.goBack();
   await expect(page.getByRole("link", { name: /^Coverage on/ })).toBeVisible();
+  await expect(page.getByText("9 of 10 uploads left today")).toBeVisible();
   await page.goForward();
   await expect(
     page.getByRole("button", { name: "Confirm fields" }),
@@ -160,6 +164,7 @@ test("a new user has a certificate with an issue corrected", async ({
   );
 
   await page.goto(secondCheck);
+  await expect(page.getByText("read without its picture")).toHaveCount(0);
   await fillInsurers(page);
   await insurerOf(page, "Umbrella").fill("Placeholder Casualty Group");
   await settleUnsureValues(page);
@@ -178,7 +183,14 @@ test("a new user has a certificate with an issue corrected", async ({
 
   await page.goto(vendorUrl);
   // With this comment, a remark could change two dates or be about an umbrella.
+  // The worker also says that it could not use the picture.
   await upload(page, "complete_table.pdf", "\n%remarked\n");
+  await expect(
+    page.getByText("This certificate was read without its picture"),
+  ).toBeVisible();
+  await expect(
+    page.getByLabel("Not on the certificate: Policy number"),
+  ).toHaveAccessibleDescription(/may have missed it/);
   await fillInsurers(page);
   await answerForRemarks(page);
   await confirmFields(page);
@@ -198,6 +210,7 @@ test("a new user has a certificate with an issue corrected", async ({
   await expectOnlyCertificatesAreTaken(page, vendorUrl);
   await expectOldSampleIsNotSent(page, firstCheck);
   await expectOldCheckCanBeDecided(page, vendorUrl);
+  await expectLimitIsShown(page, vendorUrl, secondCheck);
   await deleteVendor(page, vendorUrl);
   await deleteEverything(page);
 
@@ -384,7 +397,10 @@ async function expectOldCheckCanBeDecided(page: Page, vendorUrl: string) {
   ).toBeVisible();
 }
 
-function changeCheck(command: "sample" | "waiting", checkUrl: string) {
+function changeCheck(
+  command: "sample" | "waiting" | "used-up",
+  checkUrl: string,
+) {
   execFileSync(
     "uv",
     [
@@ -402,6 +418,29 @@ function changeCheck(command: "sample" | "waiting", checkUrl: string) {
       },
     },
   );
+}
+
+/** Also on a page that was open while the last uploads were used elsewhere. */
+async function expectLimitIsShown(
+  page: Page,
+  vendorUrl: string,
+  checkUrl: string,
+) {
+  await page.goto(vendorUrl);
+  await expect(page.getByText(/^\d of 10 uploads left today$/)).toBeVisible();
+  changeCheck("used-up", checkUrl);
+  await page
+    .getByLabel("PDF file")
+    .setInputFiles(`${CERTIFICATES}/complete_table.pdf`);
+  await page.getByRole("button", { name: "Upload and check" }).click();
+  await expect(
+    page.getByText(
+      /all of today’s uploads \(10\)\. You can upload again from [A-Z][a-z]{2} \d+, \d+:\d{2}/,
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText("today’s uploads. You can upload again tomorrow."),
+  ).toBeVisible();
 }
 
 /** What cannot be read is said before it uses up one of the day's uploads, if the browser knows. */
@@ -607,7 +646,13 @@ async function startUpload(page: Page, certificate: string, comment = "") {
     mimeType: "application/pdf",
     buffer: Buffer.concat([file, Buffer.from(comment)]),
   });
-  await page.getByLabel("Check coverage on").fill(COVERAGE_DATE);
+  const day = page.getByLabel("Check coverage on");
+  await expect(day).toHaveValue(/^\d{2}\/\d{2}\/\d{4}$/);
+  await day.fill("13/45/2026");
+  await page.getByRole("button", { name: "Upload and check" }).click();
+  await expect(page.getByText("Enter a date between 2000")).toBeVisible();
+  await expect(day).toBeFocused();
+  await day.fill(COVERAGE_DATE);
   await page.getByRole("button", { name: "Upload and check" }).click();
   await page.waitForURL("**/checks/*");
 }
@@ -626,7 +671,13 @@ async function settleUnsureValues(page: Page) {
   // Sections without a doubt need nothing.
   await expect(page.getByRole("button", match)).toHaveCount(3);
 
+  // A large screen has the whole certificate beside the fields.
+  const small = page.getByRole("region", { name: / on the certificate/ });
+  await expect(small).toHaveCount(0);
+  await expect(auto).toContainText("Find it in the document");
+
   // The app knows where the umbrella policy is, but not the number of the auto policy.
+  await page.setViewportSize(PHONE);
   const part = umbrella.getByRole("region", {
     name: "Umbrella on the certificate",
   });
@@ -647,6 +698,29 @@ async function settleUnsureValues(page: Page) {
   await names.getByRole("button", match).click();
   await expect(names.getByText("Compared by you")).toHaveCount(2);
 
+  // Scrolled away by accident, it comes back with the field.
+  const view = umbrella.getByRole("region", {
+    name: "Umbrella on the certificate",
+  });
+  await view.evaluate((element) => element.scrollTo(0, 0));
+  await expect(view.locator("[data-mark]").first()).not.toBeInViewport();
+  await umbrella.getByLabel("Limit ($)", { exact: true }).focus();
+  await view.scrollIntoViewIfNeeded();
+  await expect(view.locator("[data-mark]").first()).toBeInViewport();
+  // A place that only the person found stays in view while they type what it says.
+  const found = auto.getByRole("region", {
+    name: "Auto liability on the certificate",
+  });
+  await found.scrollIntoViewIfNeeded();
+  await expect(found.locator("canvas")).toBeVisible();
+  await found.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  const place = await found.evaluate((element) => element.scrollTop);
+  expect(place).toBeGreaterThan(0);
+  await auto.getByLabel("Policy number", { exact: true }).focus();
+  await settled(page);
+  expect(await found.evaluate((element) => element.scrollTop)).toBe(place);
+  if (desktop) await page.setViewportSize(desktop);
+
   await confirmFields(page);
   await expect(
     page.getByText("2 things need your attention above."),
@@ -656,7 +730,7 @@ async function settleUnsureValues(page: Page) {
   await expect(auto.getByRole("button", match)).toHaveCount(0);
   await expect(progress).toContainText("2 to compare");
 
-  await page.setViewportSize({ width: 375, height: 812 });
+  await page.setViewportSize(PHONE);
   await progress.getByRole("button", { name: "Go to the next one" }).click();
   const both = umbrella.getByRole("button", match);
   await expect(both).toBeFocused();
@@ -722,6 +796,7 @@ async function answerForRemarks(page: Page) {
   await expect(toCheck).toHaveCount(0);
   await expect(progress).toContainText("5 to fill in");
   const none = umbrella.getByLabel("The certificate has no umbrella policy");
+  await expect(none).toHaveAccessibleDescription(/may have missed it/);
   await none.check();
   await auto.getByLabel("Expiry date", { exact: true }).fill("2027-08-01");
   await expect(progress).not.toContainText(/to (answer|compare|fill in)/);

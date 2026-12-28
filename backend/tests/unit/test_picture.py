@@ -11,8 +11,9 @@ from test_witness import document as certificate
 
 from coverlane.application.llm import LlmError, LlmProblem, LlmReply, LlmRequest, request_key
 from coverlane.application.pdf import PdfProblem, UnsupportedPdfError
-from coverlane.application.picture import PictureReader
+from coverlane.application.picture import PictureReader, needs_picture
 from coverlane.domain.certificate import FieldName, FieldStatus
+from coverlane.domain.document import Document
 from coverlane.infrastructure.pdf_picture import draw_page
 from coverlane.infrastructure.pdf_text import read_pdf
 from tests.scans import AUTO, GENERAL, PAGE, boxes, changed, scan
@@ -148,3 +149,20 @@ def test_a_request_with_other_pictures_has_another_key() -> None:
     keys = {request_key(replace(request, pictures=each)) for each in ((), (b"1",), (b"2",))}
 
     assert len(keys) == 3
+
+
+@pytest.mark.parametrize(
+    ("read", "expected"),
+    [
+        pytest.param(certificate(PAGE), True, id="the standard form"),
+        pytest.param(replace(document("Noise"), scanned=True), True, id="a scan"),
+        pytest.param(
+            replace(document("Noise", "Noise"), scanned=True), True, id="a scan of any length"
+        ),
+        pytest.param(document("Some letter"), False, id="another layout with good text"),
+    ],
+)
+def test_only_scans_and_the_standard_form_are_worse_without_their_picture(
+    read: Document, *, expected: bool
+) -> None:
+    assert needs_picture(read) is expected

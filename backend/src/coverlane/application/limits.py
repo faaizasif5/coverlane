@@ -1,11 +1,11 @@
 """How many checks a user can start in a day (ADR 19)."""
 
+from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 import psycopg
 
-# Everyone shares one free LLM quota.
-UPLOADS_PER_DAY = 5
 # These do not use the LLM, but everyone shares one worker and one small database.
 SAMPLES_PER_DAY = 20
 
@@ -18,11 +18,34 @@ class SampleLimitError(Exception):
     """The user has checked as many samples today as they can."""
 
 
+@dataclass(frozen=True)
+class Uploads:
+    """What a user can still upload in this UTC day."""
+
+    limit: int
+    left: int
+    # When the next day begins.
+    again_at: datetime
+
+
+def find_uploads(
+    connection: psycopg.Connection, organization_id: UUID, user_id: UUID, limit: int
+) -> Uploads:
+    """Only for showing it. An upload at the same moment can still change it."""
+    started = _started_today(connection, organization_id, user_id, samples=False)
+    [(again_at,)] = connection.execute(
+        "SELECT date_trunc('day', now(), 'UTC') + interval '24 hours'"
+    ).fetchall()
+    # The setting can have become smaller during the day.
+    return Uploads(limit, max(limit - started, 0), again_at)
+
+
 def require_upload_left(
-    connection: psycopg.Connection, organization_id: UUID, user_id: UUID
+    connection: psycopg.Connection, organization_id: UUID, user_id: UUID, limit: int
 ) -> None:
     """Refuse the user's next upload of this UTC day if it would be one too many."""
-    if _started_today(connection, organization_id, user_id, samples=False) >= UPLOADS_PER_DAY:
+    _lock(connection, user_id)
+    if _started_today(connection, organization_id, user_id, samples=False) >= limit:
         raise UploadLimitError
 
 
@@ -30,19 +53,23 @@ def require_sample_left(
     connection: psycopg.Connection, organization_id: UUID, user_id: UUID
 ) -> None:
     """Refuse the user's next sample of this UTC day if it would be one too many."""
+    _lock(connection, user_id)
     if _started_today(connection, organization_id, user_id, samples=True) >= SAMPLES_PER_DAY:
         raise SampleLimitError
+
+
+def _lock(connection: psycopg.Connection, user_id: UUID) -> None:
+    """Let the same user's next check wait here until the transaction ends.
+
+    Otherwise two checks at once could both be the last one.
+    """
+    connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [str(user_id)])
 
 
 def _started_today(
     connection: psycopg.Connection, organization_id: UUID, user_id: UUID, *, samples: bool
 ) -> int:
-    """Count the user's checks of one kind.
-
-    Another count for the same user waits here until the transaction ends, so two checks at once
-    cannot both be the last one.
-    """
-    connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [str(user_id)])
+    """Count the user's checks of one kind."""
     [(started,)] = connection.execute(
         """
         SELECT (

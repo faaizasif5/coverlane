@@ -80,6 +80,11 @@ def _can_break(request: Request, caller: Caller) -> bool:
     return request.app.state.break_it_enabled and caller.is_guest
 
 
+def _uploads_per_day(request: Request) -> int:
+    return request.app.state.uploads_per_day
+
+
+UploadsPerDay = Annotated[int, Depends(_uploads_per_day)]
 CurrentUser = Annotated[UUID, Depends(_current_user)]
 # Whether samples can be broken on purpose (ADR 20). That only makes sense in the demo.
 CanBreak = Annotated[bool, Depends(_can_break)]

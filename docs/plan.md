@@ -68,7 +68,7 @@ Login comes first, because every screen needs to know the user's organization. E
 | Status | Branch | Delivers |
 |---|---|---|
 | Done | `feat/accounts-and-settings` | Sign-in by emailed link or Google (both off by default), which also creates accounts, naming your company, editing requirements (ADR 18) |
-| Done | `feat/guest-demo` | "Try the demo" without an account, in a workspace that lasts 24 hours. Samples with saved and labeled LLM replies. Five uploads a day for each signed-in user. "Try again later" when the LLM quota runs out. Deleting ended demos with their checkpoints and guest accounts (ADR 19). |
+| Done | `feat/guest-demo` | "Try the demo" without an account, in a workspace that lasts 24 hours. Samples with saved and labeled LLM replies. Five uploads a day for each signed-in user, ten since Phase 12. "Try again later" when the LLM quota runs out. Deleting ended demos with their checkpoints and guest accounts (ADR 19). |
 | Done | `feat/break-it` | A "Break it" panel that starts a sample's check with one fault: a tool timeout, a corrupted LLM reply, an email that is sent but times out, or a crash. Each happens once and affects only that visitor's run (ADR 20). |
 
 ## Phase 5: Launch
@@ -158,3 +158,12 @@ The owner tested the live app with real public certificates. The app did the wor
 | Done | `feat/upload` | A picture of the chosen file, samples only in the demo, and a refusal for a file that is not a certificate (ADR 38) |
 | Done | `feat/visible-steps` | The steps on the check itself, and a check that ends with its result for people with an account (ADR 39) |
 | Done | `feat/confirm-by-section` | One confirmation per section with its part of the certificate, a counter that says what is left to compare, and a doubt if the holder's name goes on (ADRs 26 and 27) |
+
+## Phase 12: Second round of testing
+
+The owner tested v0.11.0 live and made seven more remarks. **Done when** a computer shows the certificate once, dates look the same in every browser, the limit of uploads is a setting that people can see, and a check says if it was read without its picture.
+
+| Status | Branch | Delivers |
+|---|---|---|
+| Done | `fix/review-details` | One certificate on a computer that follows the fields, US dates in every date field, a bar that ends at the bottom, the result at the top after confirming, and local times in the technical details (ADRs 22 and 26) |
+| Done | `feat/uploads-left` | A setting for uploads per day, how many are left, and a note if a certificate was read without its picture (ADRs 19 and 27) |

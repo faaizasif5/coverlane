@@ -64,6 +64,12 @@ class PictureReader:
         return compare(boxes, document, page)
 
 
+def needs_picture(document: Document) -> bool:
+    """Whether reading only the text finds less, because it is damaged or because values of the
+    form can be confused."""
+    return document.scanned or _page_to_read(document) is not None
+
+
 def _page_to_read(document: Document) -> int | None:
     """Return the page with the standard form, or the page of a scan that names several policies.
 

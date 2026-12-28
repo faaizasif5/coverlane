@@ -67,6 +67,8 @@ class ApiSettings(StorageSettings):
     api_database_url: PostgresUrl
     demo_enabled: bool = False
     break_it_enabled: bool = False
+    # For each user (ADR 19). Everyone shares one free LLM quota.
+    uploads_per_day: int = Field(default=10, ge=1)
 
 
 class LlmSettings(_Settings):

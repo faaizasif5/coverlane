@@ -9,15 +9,19 @@ import {
   useState,
 } from "react";
 
+import { DateInput } from "@/components/date-input";
 import { FormError } from "@/components/form-error";
 import { SubmitButton } from "@/components/submit-button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { Uploads } from "@/lib/api/vendors";
+import { readUsDate, writeUsDate } from "@/lib/dates";
 import type { ActionResult } from "@/lib/explain-problem";
 import { useHydrated } from "@/lib/use-hydrated";
 
 import { upload } from "../actions";
+import { UploadsLeft } from "./uploads-left";
 
 // The API has the same limit. Checked here too, because our web server refuses to pass on a
 // larger request at all.
@@ -41,11 +45,21 @@ interface Choice {
   finishLooking: (problem?: string) => void;
 }
 
-export function UploadForm({ vendorId }: { vendorId: string }) {
+export function UploadForm({
+  vendorId,
+  uploads,
+}: {
+  vendorId: string;
+  uploads: Uploads | null;
+}) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const dateRef = useRef<HTMLInputElement>(null);
   // Kept, so that a page left open past midnight does not replace the chosen date.
   const [today] = useState(() => localDate(new Date()));
-  const defaultDate = useHydrated() ? today : "";
+  const defaultDate = useHydrated() ? writeUsDate(today) : "";
+  const [typedDate, setTypedDate] = useState<string>();
+  const [isWrongDate, setIsWrongDate] = useState(false);
+  const day = typedDate ?? defaultDate;
   const [choice, setChoice] = useState<Choice>();
   const [result, submit, pending] = useActionState(
     async (_previous: ActionResult, form: FormData): Promise<ActionResult> => {
@@ -95,7 +109,12 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
         event.preventDefault();
         // It would only use up one of the day's uploads.
         if (choice?.problem) return fileRef.current?.focus();
+        const date = readUsDate(day);
+        const isWrong = !date || date < "2000" || date >= "2100";
+        setIsWrongDate(isWrong);
+        if (isWrong) return dateRef.current?.focus();
         const form = new FormData(event.currentTarget);
+        form.set("as_of", date);
         startTransition(() => submit(form));
       }}
       aria-labelledby="upload"
@@ -105,6 +124,7 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
           <CardTitle id="upload">Upload a certificate</CardTitle>
         </CardHeader>
         <div className="space-y-5 p-5">
+          {uploads && <UploadsLeft {...uploads} />}
           <div className="space-y-2">
             <Label htmlFor="certificate">PDF file</Label>
             {choice && choice.file.size <= MAX_FILE_BYTES && (
@@ -132,26 +152,33 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
             </div>
             <p id="certificate-hint" className="text-sm text-muted-foreground">
               A US certificate of liability insurance, usually the ACORD 25
-              form. Choose a file or drop it here. Up to 4 MB, 5 pages and 5
-              files a day. Leave out attachments, because too much text is
-              refused. Upload only certificates that you may share. An outside
-              AI service reads them.
+              form. Choose a file or drop it here. Up to 4 MB and 5 pages. Leave
+              out attachments, because too much text is refused. Upload only
+              certificates that you may share. An outside AI service reads them.
             </p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="as_of">Check coverage on</Label>
-            <Input
-              // Only a new input takes a new default value.
-              key={defaultDate}
+            <DateInput
+              ref={dateRef}
               id="as_of"
-              name="as_of"
-              type="date"
-              defaultValue={defaultDate}
-              min="2000-01-01"
-              max="2099-12-31"
-              aria-describedby="as-of-hint"
+              about="Check coverage on"
+              value={day}
+              onValue={(text) => {
+                setTypedDate(text);
+                setIsWrongDate(false);
+              }}
+              aria-describedby="as-of-hint as-of-problem"
+              aria-invalid={isWrongDate}
               required
             />
+            <div id="as-of-problem">
+              <FormError>
+                {isWrongDate
+                  ? "Enter a date between 2000 and 2099 as MM/DD/YYYY, such as 07/31/2027."
+                  : null}
+              </FormError>
+            </div>
             <p id="as-of-hint" className="text-sm text-muted-foreground">
               Usually the day work starts.
             </p>

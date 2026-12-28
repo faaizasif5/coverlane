@@ -19,6 +19,7 @@ from runs import (
     IN_FORCE,
     add_decision,
     add_draft,
+    add_event,
     add_job,
     add_run,
     decisions,
@@ -215,6 +216,21 @@ def test_a_check_goes_from_upload_to_sent_email(
         (person, "email_edited"),
         (person, "email_approved"),
     ]
+
+
+def test_the_review_says_if_the_certificate_was_read_without_its_picture(
+    admin: psycopg.Connection,
+    client: TestClient,
+    headers: dict[str, str],
+    tenant: Tenant,
+    run_id: UUID,
+) -> None:
+    path = f"/checks/{run_id}"
+    assert client.get(path, headers=headers).json()["read_without_picture"] is False
+
+    add_event(admin, tenant, run_id, "read_without_picture")
+
+    assert client.get(path, headers=headers).json()["read_without_picture"] is True
 
 
 def test_the_certificate_can_be_opened(

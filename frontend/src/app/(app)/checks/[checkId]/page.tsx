@@ -152,6 +152,8 @@ function Work({
         checkId={id}
         fields={fields}
         remarks={remarks ?? null}
+        // An API from before v0.11.1 does not say so.
+        isWithoutPicture={review.read_without_picture ?? false}
         isBroken={isBroken}
       />
     );

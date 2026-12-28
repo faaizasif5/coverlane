@@ -12,7 +12,6 @@ import {
   Sparkles,
 } from "lucide-react";
 import {
-  type ChangeEvent,
   type ComponentProps,
   type ReactNode,
   startTransition,
@@ -23,6 +22,7 @@ import {
 import { cn } from "cn";
 
 import { FormError } from "@/components/form-error";
+import { DateInput } from "@/components/date-input";
 import { useKept } from "@/components/keep-typed";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge } from "@/components/ui/badge";
@@ -53,11 +53,15 @@ import { CertificatePart } from "./certificate-part";
 import { ShowEvidenceButton, useHighlight } from "./evidence";
 import { typedFields } from "./forget-sent";
 import { RemarksQuestion } from "./remarks-question";
-import { focusWork } from "./workspace";
+import { useReachedSection } from "./use-reached-section";
+import { startAtTop } from "./workspace";
 
 // Where the usual form has the names and the policies, as parts of the page's height.
 const USUAL_NAMES = 0.2;
 const USUAL_POLICIES = 0.35;
+
+const MAYBE_MISSED =
+  "Look at the certificate first. The app may have missed it.";
 
 type Texts = Record<string, string>;
 type Errors = Partial<Record<string, string>>;
@@ -76,11 +80,14 @@ export function FieldsForm({
   checkId,
   fields,
   remarks,
+  isWithoutPicture,
   isBroken,
 }: {
   checkId: string;
   fields: ReviewedField[];
   remarks: Review["remarks"];
+  /** The app may have missed values that the certificate states. */
+  isWithoutPicture: boolean;
   isBroken: boolean;
 }) {
   // Before that, a browser would submit the form by itself and reload the page.
@@ -106,7 +113,7 @@ export function FieldsForm({
       confirmation: Parameters<typeof confirm>[1],
     ) => {
       const outcome = await confirm(checkId, confirmation, isBroken);
-      if (!outcome.error) focusWork();
+      if (!outcome.error) startAtTop();
       return outcome;
     },
     {},
@@ -119,6 +126,19 @@ export function FieldsForm({
     absent,
     compared,
     remarks: answer,
+  });
+  const { show } = useHighlight();
+  // The document beside the fields goes along with them.
+  useReachedSection(formRef, (section) => {
+    if (section === REMARKS) return show([REMARKS]);
+    const group = FIELD_GROUPS.find(({ title }) => title === section);
+    const names = group?.fields.map(({ name }) => name) ?? [];
+    const doubtful = names.filter((name) => {
+      const field = byName.get(name);
+      return field?.status !== "found" && field?.evidence;
+    });
+    // Otherwise all of them, which are at least near what is unclear or missing.
+    show(doubtful.length > 0 ? doubtful : names);
   });
   const lastOpened = useRef(-1);
   const usualPage =
@@ -232,14 +252,25 @@ export function FieldsForm({
           {settled.some(({ status }) => status === "unconfirmed") &&
             " It is not sure about the values marked “Please check”. Compare those, correct what is wrong, and confirm each section once."}
         </p>
+        {isWithoutPicture && (
+          <p className="mt-3 rounded-md bg-warning-tint px-3 py-2 text-sm text-warning-text">
+            <strong className="font-semibold">
+              This certificate was read without its picture, so more fields need
+              a look.
+            </strong>{" "}
+            The app may have missed values that are on it.
+          </p>
+        )}
       </div>
       {remarks && (
-        <RemarksQuestion
-          places={remarks.places}
-          changeNothing={changeNothing}
-          error={errors[REMARKS]}
-          onAnswer={answerRemarks}
-        />
+        <div data-section={REMARKS}>
+          <RemarksQuestion
+            places={remarks.places}
+            changeNothing={changeNothing}
+            error={errors[REMARKS]}
+            onAnswer={answerRemarks}
+          />
+        </div>
       )}
       {FIELD_GROUPS.map((group) => (
         <Group
@@ -255,13 +286,15 @@ export function FieldsForm({
           onTick={tick}
           onCompare={compareGroup}
           page={usualPage}
+          isWithoutPicture={isWithoutPicture}
         />
       ))}
       <section
         aria-label="Progress"
         // Tells globals.css to keep the focused field above it.
         data-bottom-bar
-        className="sticky bottom-0 z-10 -mx-4 space-y-3 border-t bg-card px-4 py-3 shadow-[0_-6px_16px_-10px_rgb(23_63_58/0.35)] sm:-mx-6 sm:px-6 lg:mx-0 lg:rounded-t-lg lg:border-x lg:px-5"
+        // Covers the space that the page leaves at its end. Otherwise the bar would end above it.
+        className="sticky bottom-0 z-10 -mx-4 -mb-6 space-y-3 border-t bg-card px-4 py-3 shadow-[0_-6px_16px_-10px_rgb(23_63_58/0.35)] sm:-mx-6 sm:px-6 lg:mx-0 lg:-mb-8 lg:rounded-t-lg lg:border-x lg:px-5"
       >
         <FormError>
           {problems > 0
@@ -307,6 +340,7 @@ function Group({
   onTick,
   onCompare,
   page,
+  isWithoutPicture,
 }: {
   group: FieldGroup;
   byName: Map<string, ReviewedField>;
@@ -321,6 +355,7 @@ function Group({
   onCompare: (title: string, names: FieldName[], isCompared: boolean) => void;
   /** Where the certificate most likely is, in a file with several pages. */
   page: number;
+  isWithoutPicture: boolean;
 }) {
   const fields = group.fields.flatMap(({ name }) => byName.get(name) ?? []);
   const toCompare = fields
@@ -334,7 +369,10 @@ function Group({
       byName.get(name)?.status === "missing" && !texts[name]?.trim(),
   );
   return (
-    <fieldset className="min-w-0 rounded-lg border bg-card">
+    <fieldset
+      data-section={group.title}
+      className="min-w-0 rounded-lg border bg-card"
+    >
       <legend className="float-left w-full border-b px-5 py-3 text-sm font-semibold">
         {group.title}
       </legend>
@@ -357,10 +395,12 @@ function Group({
               key={name}
               field={field}
               label={label}
+              section={group.title}
               text={texts[name] ?? ""}
               isAbsent={absent.has(isMissing ? group.title : name)}
               isCompared={compared.has(name)}
               isOpen={Boolean(open[name])}
+              isWithoutPicture={isWithoutPicture}
               error={errors[name]}
               onChange={onChange}
               onTick={onTick}
@@ -385,6 +425,7 @@ function Group({
             checked={absent.has(group.title)}
             isOpen={Boolean(open[group.title])}
             error={errors[group.title]}
+            note={isWithoutPicture ? MAYBE_MISSED : undefined}
             onChange={(isAbsent) => onTick(group.title, isAbsent)}
           >
             {missing.length === group.fields.length
@@ -400,20 +441,24 @@ function Group({
 function Field({
   field,
   label,
+  section,
   text,
   isAbsent,
   isCompared,
   isOpen,
+  isWithoutPicture,
   error,
   onChange,
   onTick,
 }: {
   field: ReviewedField;
   label: string;
+  section: string;
   text: string;
   isAbsent: boolean;
   isCompared: boolean;
   isOpen: boolean;
+  isWithoutPicture: boolean;
   error: string | undefined;
   onChange: (name: FieldName, text: string) => void;
   onTick: (key: string, isAbsent: boolean) => void;
@@ -432,8 +477,6 @@ function Field({
     "aria-describedby": `${name}-state ${name}-about`,
     "data-open": isOpen || undefined,
     onFocus: () => show([name]),
-    onChange: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-      onChange(name, event.target.value),
   };
   return (
     // The label's row is as high as the one beside it, so that both boxes start at the same height.
@@ -451,6 +494,7 @@ function Field({
           <div className="relative">
             <select
               {...props}
+              onChange={(event) => onChange(name, event.target.value)}
               className="h-9 w-full appearance-none rounded-md border border-input bg-card pr-9 pl-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm"
             >
               <option value="">Not stated</option>
@@ -462,10 +506,18 @@ function Field({
               className="pointer-events-none absolute top-2.5 right-3 size-4 text-muted-foreground"
             />
           </div>
+        ) : kind === "date" ? (
+          <DateInput
+            {...props}
+            value={text}
+            onValue={(typed) => onChange(name, typed)}
+            about={`${section}, ${label}`}
+          />
         ) : (
           <Input
             {...props}
-            type={kind === "date" ? "date" : "text"}
+            onChange={(event) => onChange(name, event.target.value)}
+            type="text"
             inputMode={kind === "dollars" ? "numeric" : undefined}
             autoComplete="off"
           />
@@ -499,6 +551,12 @@ function Field({
           <Tick
             id={`absent-${name}`}
             checked={isAbsent}
+            // Not for a value that the app read and the person removed.
+            note={
+              isWithoutPicture && field.value === null
+                ? MAYBE_MISSED
+                : undefined
+            }
             onChange={(value) => onTick(name, value)}
           >
             Not on the certificate
@@ -637,6 +695,7 @@ function Tick({
   checked,
   isOpen = false,
   error,
+  note,
   onChange,
   children,
 }: {
@@ -644,6 +703,8 @@ function Tick({
   checked: boolean;
   isOpen?: boolean;
   error?: string | undefined;
+  /** What to know before ticking it. */
+  note?: string | undefined;
   onChange: (checked: boolean) => void;
   children: ReactNode;
 }) {
@@ -655,13 +716,22 @@ function Tick({
           type="checkbox"
           checked={checked}
           aria-invalid={Boolean(error)}
-          aria-describedby={error ? `${id}-error` : undefined}
+          aria-describedby={
+            [note && `${id}-note`, error && `${id}-error`]
+              .filter(Boolean)
+              .join(" ") || undefined
+          }
           data-open={isOpen || undefined}
           onChange={(event) => onChange(event.target.checked)}
           className="mt-0.5 size-4 shrink-0 accent-primary"
         />
         <span>{children}</span>
       </label>
+      {note && (
+        <p id={`${id}-note`} className="pl-6 text-xs text-muted-foreground">
+          {note}
+        </p>
+      )}
       {error && (
         <p id={`${id}-error`} className="font-medium text-destructive-text">
           {error}
