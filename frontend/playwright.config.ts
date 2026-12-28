@@ -43,13 +43,23 @@ export default defineConfig({
         API_URL,
         E2E_STORAGE_KEY: "",
         TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
+        // Not real ones. No test gets as far as using them.
+        GOOGLE_SIGN_IN_ENABLED: "true",
+        GOOGLE_CLIENT_ID: "e2e-google-client",
+        GOOGLE_CLIENT_SECRET: "e2e-google-secret",
       },
     },
     {
       command: "pnpm exec next start --port 3102",
       url: "http://localhost:3102/sign-in",
       // Nothing listens there, as while the API sleeps.
-      env: { API_URL: "http://127.0.0.1:8199", E2E_STORAGE_KEY: "" },
+      env: {
+        API_URL: "http://127.0.0.1:8199",
+        E2E_STORAGE_KEY: "",
+        GOOGLE_SIGN_IN_ENABLED: "true",
+        GOOGLE_CLIENT_ID: "e2e-google-client",
+        GOOGLE_CLIENT_SECRET: "",
+      },
     },
     {
       command: "pnpm exec next start --port 3103",

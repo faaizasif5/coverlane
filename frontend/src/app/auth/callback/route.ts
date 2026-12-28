@@ -1,16 +1,16 @@
 import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
 
-import { isEmailLinkEnabled, isGoogleEnabled } from "@/lib/sign-in-options";
+import { isEmailLinkEnabled } from "@/lib/sign-in-options";
 import { AuthUnavailableError } from "@/lib/supabase/client";
 import { createServerAuthClient } from "@/lib/supabase/server";
 
 /**
- * People return here from Google or from an emailed link, with a one-time code. It works only
- * in the browser that asked for it. Where they go next never comes from the link (ADR 18).
+ * People return here from an emailed link, with a one-time code. It works only in the browser
+ * that asked for it. Where they go next never comes from the link (ADR 18).
  */
 export async function GET(request: NextRequest) {
-  if (!isGoogleEnabled() && !isEmailLinkEnabled()) redirect("/sign-in");
+  if (!isEmailLinkEnabled()) redirect("/sign-in");
 
   const { searchParams } = request.nextUrl;
   const code = searchParams.get("code");
