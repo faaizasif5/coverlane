@@ -13,6 +13,7 @@ from psycopg_pool import ConnectionPool
 from recorded import CERTIFICATES
 from runs import events, read, run_status
 from sample_checks import UNUSED, approve, confirm, sample_worker, start
+from tenants import Tenant
 
 from coverlane.worker.runner import Worker
 from tests.auth_server import AuthServer
@@ -140,6 +141,19 @@ def test_a_sample_of_another_vendor_does_not_exist(client: TestClient, vendor_id
     response = client.post(f"/vendors/{uuid4()}/samples", json={"sample": "expired"})
 
     assert (response.status_code, response.json()["code"]) == (404, "not_found")
+
+
+def test_an_account_cannot_check_samples(
+    admin: psycopg.Connection, client: TestClient, auth: AuthServer, tenant: Tenant
+) -> None:
+    """Its vendors are real, and a made-up certificate would sit among their own."""
+    client.headers["Authorization"] = f"Bearer {auth.token(tenant.user_id)}"
+    before = admin.execute("SELECT count(*) FROM app.check_runs").fetchone()
+
+    response = client.post(f"/vendors/{tenant.vendor_id}/samples", json={"sample": "expired"})
+
+    assert (response.status_code, response.json()["code"]) == (403, "guests_only")
+    assert admin.execute("SELECT count(*) FROM app.check_runs").fetchone() == before
 
 
 def test_a_guest_can_check_twenty_samples_a_day(client: TestClient, vendor_id: str) -> None:

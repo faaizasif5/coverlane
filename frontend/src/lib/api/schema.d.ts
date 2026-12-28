@@ -145,7 +145,8 @@ export interface paths {
         put?: never;
         /**
          * Post Sample
-         * @description Start checking a sample certificate, always for the same date and without the LLM.
+         * @description Start checking a sample certificate in the demo, always for the same date and without the
+         *     LLM.
          */
         post: operations["checkSample"];
         delete?: never;

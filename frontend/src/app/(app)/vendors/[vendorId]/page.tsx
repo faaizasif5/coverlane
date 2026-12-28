@@ -78,8 +78,12 @@ export default async function VendorPage({
             checks.length > 0 ? "lg:order-first" : "order-first",
           )}
         >
-          {!isGuest && <UploadForm vendorId={vendorId} />}
-          <SamplePicker vendorId={vendorId} isGuest={isGuest} />
+          {/* Someone's own vendors never get made-up certificates. */}
+          {isGuest ? (
+            <SamplePicker vendorId={vendorId} />
+          ) : (
+            <UploadForm vendorId={vendorId} />
+          )}
         </div>
       </div>
     </Page>

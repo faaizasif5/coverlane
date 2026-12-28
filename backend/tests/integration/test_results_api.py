@@ -324,7 +324,10 @@ def test_uploads_and_samples_are_not_compared_with_each_other(
             headers=headers | {"Content-Type": "application/pdf"},
         )
         sampled = client.post(
-            f"/vendors/{tenant.vendor_id}/samples", json={"sample": "corrected"}, headers=headers
+            f"/vendors/{tenant.vendor_id}/samples",
+            json={"sample": "corrected"},
+            # Only a demo has samples.
+            headers={"Authorization": f"Bearer {auth.token(tenant.user_id, is_anonymous=True)}"},
         )
 
     def followed_by(response: Response) -> object:

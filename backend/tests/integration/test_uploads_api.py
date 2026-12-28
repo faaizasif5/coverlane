@@ -155,6 +155,7 @@ def test_a_new_certificate_follows_the_vendors_newest_check_with_a_result(
 def test_a_user_can_upload_five_certificates_a_day(
     admin: psycopg.Connection,
     client: TestClient,
+    auth: AuthServer,
     headers: dict[str, str],
     tenant: Tenant,
     storage: MemoryStorage,
@@ -162,12 +163,13 @@ def test_a_user_can_upload_five_certificates_a_day(
     def upload(_attempt: int = 0) -> int:
         return client.post(path_for(tenant.vendor_id), content=PDF, headers=headers).status_code
 
-    as_json = headers | {"Content-Type": "application/json"}
+    # The same person as a guest, because only a demo has samples.
+    guest = {"Authorization": f"Bearer {auth.token(tenant.user_id, is_anonymous=True)}"}
     for _ in range(4):
         assert upload() == 201
     # The last one is contested, and a sample is not an upload.
     sample = client.post(
-        f"/vendors/{tenant.vendor_id}/samples", json={"sample": "expired"}, headers=as_json
+        f"/vendors/{tenant.vendor_id}/samples", json={"sample": "expired"}, headers=guest
     )
     assert sample.status_code == 201
     with ThreadPoolExecutor(4) as threads:

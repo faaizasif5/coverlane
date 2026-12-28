@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { startTransition, useActionState, useRef, useState } from "react";
 
 import { FormError } from "@/components/form-error";
@@ -16,23 +17,55 @@ import { upload } from "../actions";
 // larger request at all.
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
 
+// Only once a file is chosen, because it is large. Its worker exists only in a browser.
+const FilePreview = dynamic(() => import("./file-preview"), { ssr: false });
+
+interface Choice {
+  // The same file can be chosen again after a change, so each choice counts.
+  number: number;
+  file: File;
+  /** Why it cannot be read, as far as the browser can tell. */
+  problem?: string;
+}
+
 export function UploadForm({ vendorId }: { vendorId: string }) {
   const formRef = useRef<HTMLFormElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   // Kept, so that a page left open past midnight does not replace the chosen date.
   const [today] = useState(() => localDate(new Date()));
   const defaultDate = useHydrated() ? today : "";
+  const [choice, setChoice] = useState<Choice>();
   const [result, submit, pending] = useActionState(
     async (_previous: ActionResult, form: FormData): Promise<ActionResult> => {
-      const file = form.get("certificate");
-      if (file instanceof File && file.size > MAX_FILE_BYTES) {
-        return { error: "The file is larger than 4 MB." };
-      }
       const outcome = await upload(vendorId, form);
-      if (!outcome.error) formRef.current?.reset();
+      if (!outcome.error) {
+        formRef.current?.reset();
+        setChoice(undefined);
+      }
       return outcome;
     },
     {},
   );
+
+  function choose(file: File | undefined) {
+    setChoice(
+      (previous) =>
+        file && {
+          number: (previous?.number ?? 0) + 1,
+          file,
+          ...(file.size > MAX_FILE_BYTES && {
+            problem: "The file is larger than 4 MB. Please choose another one.",
+          }),
+        },
+    );
+  }
+
+  function report(number: number, problem: string) {
+    // An answer about an earlier file comes too late.
+    setChoice((current) =>
+      current?.number === number ? { ...current, problem } : current,
+    );
+  }
 
   return (
     <form
@@ -40,6 +73,8 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
       // Not "action", which would also clear the chosen file after an error.
       onSubmit={(event) => {
         event.preventDefault();
+        // It would only use up one of the day's uploads.
+        if (choice?.problem) return fileRef.current?.focus();
         const form = new FormData(event.currentTarget);
         startTransition(() => submit(form));
       }}
@@ -53,15 +88,28 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
           <div className="space-y-2">
             <Label htmlFor="certificate">PDF file</Label>
             <Input
+              ref={fileRef}
               id="certificate"
               name="certificate"
               type="file"
               accept="application/pdf,.pdf"
               // A browser also takes a file that is dropped on it.
               className="h-auto cursor-pointer border-dashed bg-muted/50 px-3 py-6 file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-border file:bg-card file:px-3 hover:bg-accent"
-              aria-describedby="certificate-hint"
+              aria-describedby="certificate-hint certificate-problem"
+              aria-invalid={Boolean(choice?.problem)}
+              onChange={(event) => choose(event.target.files?.[0])}
               required
             />
+            {choice && choice.file.size <= MAX_FILE_BYTES && (
+              <FilePreview
+                key={choice.number}
+                file={choice.file}
+                onProblem={(problem) => report(choice.number, problem)}
+              />
+            )}
+            <div id="certificate-problem">
+              <FormError>{choice?.problem}</FormError>
+            </div>
             <p id="certificate-hint" className="text-sm text-muted-foreground">
               A US certificate of liability insurance, usually the ACORD 25
               form. Choose a file or drop it here. Up to 4 MB, 5 pages and 5

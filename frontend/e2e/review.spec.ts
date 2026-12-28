@@ -2,7 +2,9 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { openEmail, openSample } from "./demo";
 
+import { deliveryOf } from "../src/app/(app)/checks/[checkId]/delivery";
 import type { ReviewedField } from "../src/lib/api/checks";
+import type { Organization } from "../src/lib/api/organization";
 import { formatDate, withReadableDates } from "../src/lib/dates";
 import {
   FIELD_GROUPS,
@@ -322,6 +324,14 @@ test("a date looks the same everywhere and never breaks across lines", () => {
   const name =
     'The insured is "Since 2001-01-01 Example LLC", not "Other LLC".';
   expect(withReadableDates(name)).toBe(name);
+});
+
+test("an email about a sample is never offered for sending by an account", () => {
+  const account = { demo_ends_at: null } as Organization;
+  expect(deliveryOf(account, { sample: "expired" })).toBe("sample");
+  expect(deliveryOf(account, { sample: null })).toBe("by_person");
+  const demo = { demo_ends_at: "2026-12-29T00:00:00Z" } as Organization;
+  expect(deliveryOf(demo, { sample: "expired" })).toBe("test_inbox");
 });
 
 test("the source of a letter in a column explains itself", () => {
