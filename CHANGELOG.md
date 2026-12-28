@@ -2,6 +2,24 @@
 
 Notable changes to Coverlane, one entry per release.
 
+## v0.10.1 - 2026-12-28
+
+Google's sign-in page says that people continue to Coverlane's own address. Until now, it named the address of our login service, which can look like a scam. Nothing else that people see changed.
+
+### Changed
+
+- Google sends people back to `/auth/google` on our site, and our server hands the result to Supabase. The way back works once, for ten minutes, and only in the browser that started ([ADR 37](docs/adr/0037-google-returns-to-us.md))
+- Signing in with Google needs two new settings in the web app, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Without them, the button is hidden
+
+### Migration
+
+None.
+
+### Known gaps
+
+- Google shows the address, not the name or the logo. That needs Google's verification, and probably a domain of our own.
+- No automatic test signs in with Google for real. A person has to try it after the release.
+
 ## v0.10.0 - 2026-12-28
 
 Clients can check their own certificates. Until now, the site called itself a demonstration and asked for made-up ones. People with an account can delete their data and send approved emails themselves, and the texts say what an early version means. How the app reads and checks certificates did not change.
