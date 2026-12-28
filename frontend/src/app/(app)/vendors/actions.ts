@@ -69,8 +69,9 @@ export async function upload(
   if (result.status !== "ok") {
     return { error: explain(result, "Enter a valid date.") };
   }
+  // Going back must show the new check.
   refresh();
-  return {};
+  redirect(`/checks/${result.data.id}`);
 }
 
 export async function checkSample(

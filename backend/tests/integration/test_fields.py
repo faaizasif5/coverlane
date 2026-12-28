@@ -172,7 +172,7 @@ def test_the_rule_uses_what_the_person_confirmed(
     confirm(api_pool, tenant, run_id, values)
     worker.run_next_job()
 
-    assert run_status(admin, run_id) == "awaiting_approval"
+    assert run_status(admin, run_id) == "completed"
     assert read(
         admin,
         "SELECT reason FROM app.findings WHERE check_run_id = %s AND outcome = 'issue'",
@@ -184,7 +184,7 @@ def test_the_rule_uses_what_the_person_confirmed(
         "fields_corrected",
         "certificate_evaluated",
         "email_drafted",
-        "approval_requested",
+        "check_completed",
     ]
 
 

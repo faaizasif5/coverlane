@@ -7,6 +7,8 @@ interface Stage {
   doneBy: string[];
   label: string;
   isAboutEmail?: true;
+  /** Only the demo does this, and older checks of accounts (ADR 39). */
+  isDecision?: true;
 }
 
 const SENDING = "Sending the email";
@@ -32,8 +34,14 @@ const STAGES: Stage[] = [
     doneBy: ["email_approved", "email_rejected"],
     label: "A person decides on the email",
     isAboutEmail: true,
+    isDecision: true,
   },
-  { doneBy: ["email_sent"], label: SENDING, isAboutEmail: true },
+  {
+    doneBy: ["email_sent"],
+    label: SENDING,
+    isAboutEmail: true,
+    isDecision: true,
+  },
 ];
 
 export function isFinished({ status }: Run): boolean {
@@ -126,7 +134,7 @@ export function formatLater(ms: number): string {
 /** What is left, starting with what happens now. Empty once the check has finished. */
 export function remaining(run: Run, isGuest: boolean): string[] {
   if (run.status === "completed") return [];
-  const left = stagesLeft(run).map((label) =>
+  const left = stagesLeft(run, isGuest).map((label) =>
     label === SENDING && !isGuest ? GETTING_READY : label,
   );
   return run.fault && isWaitingAfterFault(run)
@@ -134,10 +142,13 @@ export function remaining(run: Run, isGuest: boolean): string[] {
     : left;
 }
 
-function stagesLeft(run: Run): string[] {
+function stagesLeft(run: Run, isGuest: boolean): string[] {
   const done = new Set(run.steps.map(({ action }) => action));
+  const hasDecision = isGuest || done.has("approval_requested");
   const left = STAGES.filter(
-    ({ doneBy }) => !doneBy.some((action) => done.has(action)),
+    ({ doneBy, isDecision }) =>
+      !doneBy.some((action) => done.has(action)) &&
+      (hasDecision || !isDecision),
   );
   if (run.has_issues === null) {
     return [

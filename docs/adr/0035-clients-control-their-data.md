@@ -1,6 +1,6 @@
 # 35. Clients delete their own data and send their own emails
 
-Status: accepted, 2026-12-28
+Status: accepted, 2026-12-28. The approval by people with an account was replaced by ADR 39.
 
 ## Context
 

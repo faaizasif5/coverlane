@@ -78,6 +78,7 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - **The places in `form_layout.py` belong to one edition of the form** (ADR 29). Never widen them for another one. A page that does not fit is compared by its labels.
 - **Neither host may go back to before v0.6.0** (ADR 26). The live app reads pictures, and older versions cannot show the values that this saves.
 - **Storage answers a missing file with status 400.** Read the `code` in its reply, never only the status.
+- **Only a demo's check waits for a decision on the email** (ADR 39). Older checks of accounts can still be waiting, so keep their form. The app never says that such an email was sent.
 - **Decisions are read from `approvals`, not passed to LangGraph** with `Command(resume=...)` (ADR 3).
 
 ## Gotchas

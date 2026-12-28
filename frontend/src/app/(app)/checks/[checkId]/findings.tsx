@@ -12,6 +12,12 @@ import { withReadableDates } from "@/lib/dates";
 
 import { ShowEvidenceButton } from "./evidence";
 
+export function resultOf(findings: Finding[]): string {
+  const issues = findings.filter(({ outcome }) => outcome === "issue").length;
+  if (issues === 0) return "No issues found, please review";
+  return `${issues} ${issues === 1 ? "issue" : "issues"} found`;
+}
+
 export function Findings({ findings }: { findings: Finding[] }) {
   const issues = findings.filter(({ outcome }) => outcome === "issue");
   const passes = findings.filter(({ outcome }) => outcome === "pass");
@@ -20,9 +26,7 @@ export function Findings({ findings }: { findings: Finding[] }) {
       <Card>
         <CardHeader>
           <CardTitle id="findings" className="text-base">
-            {issues.length === 0
-              ? "No issues found, please review"
-              : `${issues.length} ${issues.length === 1 ? "issue" : "issues"} found`}
+            {resultOf(findings)}
           </CardTitle>
           <CardDescription>
             The confirmed fields, compared with your requirements.

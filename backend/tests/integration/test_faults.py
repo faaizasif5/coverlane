@@ -173,7 +173,7 @@ def test_a_normal_run_that_fails_and_recovers_says_nothing_of_faults(
 
     Worker(worker_pool, run_check).run_next_job()
 
-    assert run_status(admin, run_id) == "awaiting_approval"
+    assert run_status(admin, run_id) == "completed"
     assert "run_continued" not in events(admin, run_id)
 
 

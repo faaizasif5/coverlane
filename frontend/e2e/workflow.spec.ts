@@ -2,9 +2,16 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { expect, type Page, test } from "@playwright/test";
+import { type Dialog, expect, type Page, test } from "@playwright/test";
 
-import { breakCheck, openDemo, tryDemo, VENDOR } from "./demo";
+import {
+  askToReload,
+  breakCheck,
+  openDemo,
+  openFromMenu,
+  tryDemo,
+  VENDOR,
+} from "./demo";
 
 const CERTIFICATES = path.join(import.meta.dirname, "../../backend/evals/data");
 const COMPANY = "Sample General Contractors Inc.";
@@ -39,10 +46,21 @@ test("a new user has a certificate with an issue corrected", async ({
   await expect(hint).toHaveAccessibleDescription(/that you may share/);
   await expect(hint).toHaveAccessibleDescription(/outside AI service/);
   await expect(hint).not.toHaveAccessibleDescription(/real|made-up|demo/);
-  await upload(page, "expired.pdf");
-  await page.getByRole("link", { name: /^Coverage on/ }).click();
-
-  await page.waitForURL("**/checks/*");
+  // Without live steps, nothing but the upload itself can have updated the page before.
+  await page.route("**/run/events", (route) => route.fulfill({ status: 503 }));
+  await startUpload(page, "expired.pdf");
+  await page.goBack();
+  await expect(page.getByRole("link", { name: /^Coverage on/ })).toBeVisible();
+  await page.goForward();
+  await expect(
+    page.getByRole("button", { name: "Confirm fields" }),
+  ).toBeVisible();
+  await page.unroute("**/run/events");
+  const stages = page.getByRole("list", { name: "Stages of this check" });
+  await expect(stages.locator("[aria-current=step]")).toContainText(
+    "You confirm",
+  );
+  await expect(stages).toContainText(/\d+ of 24 fields read clearly/);
   // Stays open in its own tab and is never reloaded, so every step has to arrive live.
   const steps = await context.newPage();
   const stream = steps.waitForResponse(/\/run\/events$/);
@@ -74,7 +92,16 @@ test("a new user has a certificate with an issue corrected", async ({
       exact: true,
     }),
   ).toBeVisible();
-  await expect(now).toHaveText("A person decides on the email");
+  // The check is over. Whether they use the email is up to them.
+  await expect(page.getByText("Finished", { exact: true })).toBeVisible();
+  await expect(stages).toContainText("1 issue found");
+  await expect(
+    page.getByRole("heading", { name: "Email you can send" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Approve|Reject/ }),
+  ).toHaveCount(0);
+  await expect(page.getByText(/test inbox|approve/i)).toHaveCount(0);
 
   await page
     .getByRole("textbox", { name: "To", exact: true })
@@ -82,33 +109,40 @@ test("a new user has a certificate with an issue corrected", async ({
   await page
     .getByRole("textbox", { name: "Subject" })
     .fill("Please renew your certificate");
-  await page.getByRole("button", { name: "Approve", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Send it from your own email app" }),
-  ).toBeVisible();
-  await expect(page.getByText("test inbox")).toHaveCount(0);
+  const text = page.getByRole("textbox", { name: "Text" });
+  await text.fill(`${await text.inputValue()}Added by hand.`);
   await expect(
     page.getByRole("link", { name: "Open in email app" }),
   ).toHaveAttribute(
     "href",
-    /^mailto:renewals@example\.com\?subject=Please%20renew%20your%20certificate&body=.*Feb%2028%2C%202026/,
+    /^mailto:renewals@example\.com\?subject=Please%20renew%20your%20certificate&body=.*Feb%2028%2C%202026.*Added%20by%20hand\.$/,
   );
+  await openFromMenu(page, "Vendors");
+  await page.goBack();
+  const subject = page.getByRole("textbox", { name: "Subject" });
+  await expect(subject).toHaveValue("Please renew your certificate");
+  const questions: string[] = [];
+  const stay = async (dialog: Dialog) => {
+    questions.push(dialog.type());
+    await dialog.dismiss();
+  };
+  page.on("dialog", stay);
+  await askToReload(page);
+  await expect.poll(() => questions).toEqual(["beforeunload"]);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.getByRole("button", { name: "Copy text" }).click();
   await expect(page.getByText("Copied.")).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
-    "expired on Feb 28, 2026",
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
+    /expired on Feb 28, 2026[^]*Added by hand\.$/,
   );
-  await expect(page.getByText("renewals@example.com")).toBeVisible();
-  await expect(page.getByText("Please renew your certificate")).toBeVisible();
-  for (const step of [
-    "Email edited",
-    "Email approved",
-    "Email ready to send",
-    "Check finished",
-  ]) {
+  // The changes are elsewhere now, so nothing is lost.
+  await page.reload();
+  expect(questions).toEqual(["beforeunload"]);
+  page.off("dialog", stay);
+  for (const step of ["Email written", "Check finished"]) {
     await expect(steps.getByText(step, { exact: true })).toBeVisible();
   }
+  await expect(steps.getByText("A person decides on the email")).toHaveCount(0);
   expect(refreshes).toBe(0);
   const firstCheck = page.url();
 
@@ -118,17 +152,14 @@ test("a new user has a certificate with an issue corrected", async ({
   await page.goto(vendorUrl);
   // With this comment, the test's worker is unsure of two values.
   await upload(page, "complete_table.pdf", "\n%unsure\n");
+  const secondCheck = page.url();
   await page.goto("/dashboard");
   // The known issue stays visible until a person has confirmed the new certificate.
   await expect(group(page, "Issues found")).toContainText(
     "New certificate:Ready to review",
   );
 
-  await page.goto(vendorUrl);
-  await page
-    .getByRole("link", { name: /^Coverage on/ })
-    .first()
-    .click();
+  await page.goto(secondCheck);
   await fillInsurers(page);
   await insurerOf(page, "Umbrella").fill("Placeholder Casualty Group");
   await settleUnsureValues(page);
@@ -148,10 +179,6 @@ test("a new user has a certificate with an issue corrected", async ({
   await page.goto(vendorUrl);
   // With this comment, a remark could change two dates or be about an umbrella.
   await upload(page, "complete_table.pdf", "\n%remarked\n");
-  await page
-    .getByRole("link", { name: /^Coverage on/ })
-    .first()
-    .click();
   await fillInsurers(page);
   await answerForRemarks(page);
   await confirmFields(page);
@@ -170,6 +197,7 @@ test("a new user has a certificate with an issue corrected", async ({
 
   await expectOnlyCertificatesAreTaken(page, vendorUrl);
   await expectOldSampleIsNotSent(page, firstCheck);
+  await expectOldCheckCanBeDecided(page, vendorUrl);
   await deleteVendor(page, vendorUrl);
   await deleteEverything(page);
 
@@ -311,16 +339,59 @@ async function signOut(page: Page) {
 /** The vendor is real, so nobody should get an email about a certificate that is made up. */
 async function expectOldSampleIsNotSent(page: Page, checkUrl: string) {
   await page.goto(checkUrl);
+  const send = page.getByRole("link", { name: "Open in email app" });
+  await expect(send).toBeVisible();
+  changeCheck("sample", checkUrl);
+  await page.reload();
+  await expect(
+    page.getByRole("heading", {
+      name: "Email about a sample, not for sending",
+    }),
+  ).toBeVisible();
+  await expect(send).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Copy text" })).toHaveCount(0);
+  // Only the demo offers to break it.
+  await expect(
+    page.getByRole("link", { name: "See each step", exact: true }),
+  ).toBeVisible();
+
+  changeCheck("waiting", checkUrl);
+  await page.reload();
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Email approved, not sent because this was a sample",
+    }),
+  ).toBeVisible();
+  await expect(send).toHaveCount(0);
+}
+
+/** Such checks waited for a decision when this was still a step of theirs. */
+async function expectOldCheckCanBeDecided(page: Page, vendorUrl: string) {
+  await page.goto(vendorUrl);
+  await upload(page, "expired.pdf");
+  await insurerOf(page, "Auto liability").fill("Placeholder Casualty Group");
+  await confirmFields(page);
+  await expect(page.getByText("Finished", { exact: true })).toBeVisible();
+  changeCheck("waiting", page.url());
+  await page.reload();
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Send it from your own email app" }),
+  ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Open in email app" }),
   ).toBeVisible();
+}
+
+function changeCheck(command: "sample" | "waiting", checkUrl: string) {
   execFileSync(
     "uv",
     [
       "run",
       "python",
       "tests/integration/e2e_stack.py",
-      "sample",
+      command,
       path.basename(checkUrl),
     ],
     {
@@ -331,17 +402,6 @@ async function expectOldSampleIsNotSent(page: Page, checkUrl: string) {
       },
     },
   );
-  await page.reload();
-  await expect(
-    page.getByRole("heading", {
-      name: "Email approved, not sent because this was a sample",
-    }),
-  ).toBeVisible();
-  await expect(page.getByRole("link", { name: /email app/ })).toHaveCount(0);
-  // Only the demo offers to break it.
-  await expect(
-    page.getByRole("link", { name: "See each step", exact: true }),
-  ).toBeVisible();
 }
 
 /** What cannot be read is said before it uses up one of the day's uploads, if the browser knows. */
@@ -402,10 +462,7 @@ async function expectOnlyCertificatesAreTaken(page: Page, vendorUrl: string) {
     await top(page.getByLabel("PDF file")),
   );
   await send.click();
-  const newest = checks.getByRole("link", { name: /^Coverage/ });
-  await expect(newest).toHaveCount(before + 1);
-  await expect(picture).toHaveCount(0);
-  await newest.first().click();
+  await page.waitForURL("**/checks/*");
   await expect(
     page.getByText("does not look like a certificate of liability insurance"),
   ).toBeVisible();
@@ -536,6 +593,14 @@ async function newestLink(page: Page, previous?: string): Promise<string> {
 }
 
 async function upload(page: Page, certificate: string, comment = "") {
+  await startUpload(page, certificate, comment);
+  // The form opens by itself once the certificate was read.
+  await expect(
+    page.getByRole("button", { name: "Confirm fields" }),
+  ).toBeVisible();
+}
+
+async function startUpload(page: Page, certificate: string, comment = "") {
   const file = readFileSync(`${CERTIFICATES}/${certificate}`);
   await page.getByLabel("PDF file").setInputFiles({
     name: certificate,
@@ -544,7 +609,7 @@ async function upload(page: Page, certificate: string, comment = "") {
   });
   await page.getByLabel("Check coverage on").fill(COVERAGE_DATE);
   await page.getByRole("button", { name: "Upload and check" }).click();
-  await expect(page.getByText("Ready to review").first()).toBeVisible();
+  await page.waitForURL("**/checks/*");
 }
 
 /** A value that nothing confirms needs a tick or a correction, also on a phone. */

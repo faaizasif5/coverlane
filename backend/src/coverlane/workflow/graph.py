@@ -20,7 +20,7 @@ from langgraph.runtime import Runtime
 from langgraph.types import interrupt
 from langsmith import tracing_context
 
-from coverlane.application.approvals import Decision, find_decision
+from coverlane.application.approvals import Decision, find_decision, needs_decision
 from coverlane.application.drafts import Writer, save_draft, undrafted_brief
 from coverlane.application.email import EmailSender, mark_email_sent, queue_email, unsent_email
 from coverlane.application.email_writer import standard_email, write_email
@@ -50,6 +50,7 @@ class CheckState(TypedDict, total=False):
     """Saved after every step, so it holds only what decides the next one."""
 
     has_issues: bool
+    needs_decision: bool
     approved: bool
 
 
@@ -101,7 +102,7 @@ def _build_graph(
     graph.add_edge("extract_fields", "await_confirmation")
     graph.add_edge("await_confirmation", "evaluate")
     graph.add_conditional_edges("evaluate", _after_evaluation, ["draft_email", END])
-    graph.add_edge("draft_email", "await_decision")
+    graph.add_conditional_edges("draft_email", _after_draft, ["await_decision", END])
     graph.add_conditional_edges("await_decision", _after_decision, ["queue_email", END])
     graph.add_edge("queue_email", "send_email")
     graph.add_edge("send_email", END)
@@ -140,13 +141,14 @@ def _after_evaluation(state: CheckState) -> str:
     return "draft_email" if state.get("has_issues") else END
 
 
-def _draft_email(state: CheckState, runtime: Runtime[StepContext]) -> None:
+def _draft_email(state: CheckState, runtime: Runtime[StepContext]) -> CheckState:
     context = runtime.context
     with _step(context) as connection:
         brief = undrafted_brief(connection, context.job)
         uses_saved_replies = is_sample(connection, context.job)
+        result: CheckState = {"needs_decision": needs_decision(connection, context.job)}
     if brief is None:
-        return
+        return result
     llm, writer = (
         (SavedReplies(), Writer.SAVED) if uses_saved_replies else (context.llm, Writer.LLM)
     )
@@ -160,6 +162,11 @@ def _draft_email(state: CheckState, runtime: Runtime[StepContext]) -> None:
             email, writer = standard_email(brief), Writer.STANDARD
     with _step(context) as connection:
         save_draft(connection, context.job, email, writer)
+    return result
+
+
+def _after_draft(state: CheckState) -> str:
+    return "await_decision" if state.get("needs_decision") else END
 
 
 def _await_decision(state: CheckState, runtime: Runtime[StepContext]) -> CheckState:

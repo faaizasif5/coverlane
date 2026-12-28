@@ -1,12 +1,7 @@
 "use client";
 
 import { Check, Send } from "lucide-react";
-import {
-  type ReactNode,
-  startTransition,
-  useActionState,
-  useState,
-} from "react";
+import { startTransition, useActionState, useState } from "react";
 
 import { FormError } from "@/components/form-error";
 import { useKept } from "@/components/keep-typed";
@@ -25,9 +20,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import type { Email } from "@/lib/api/checks";
 import { type ActionResult, EMAIL_NEEDED } from "@/lib/explain-problem";
 import { ignoreEnter } from "@/lib/ignore-enter";
@@ -36,21 +28,13 @@ import { useWrongField } from "@/lib/use-wrong-field";
 
 import { decide } from "../actions";
 import type { Delivery } from "./delivery";
+import { DRAFTED_BY, EmailFields } from "./email-fields";
 import { typedEmails } from "./forget-sent";
 import { focusWork } from "./workspace";
 
 interface Answer extends ActionResult {
   recipientError?: string;
 }
-
-const DRAFTED_BY: Record<Email["written_by"], string> = {
-  llm: "An AI drafted this from the issues above. Read it and change anything you like.",
-  saved:
-    "An AI drafted this for the same issues earlier, and we saved it. Read it and change anything you like.",
-  standard:
-    "This uses our standard wording, because there was no usable AI draft. Change anything you like.",
-  person: "A person changed this draft. Read it and change anything you like.",
-};
 
 const AFTER_APPROVAL: Record<Delivery, string> = {
   test_inbox:
@@ -109,10 +93,6 @@ export function EmailForm({
   const isSent = delivery === "test_inbox";
   const recipientError = pending ? undefined : result.recipientError;
 
-  function change(typed: Partial<typeof work.value>) {
-    work.change({ ...work.value, ...typed });
-  }
-
   function send(decision: Choice) {
     setChoice(decision);
     startTransition(() => submit(decision));
@@ -135,42 +115,11 @@ export function EmailForm({
             {DRAFTED_BY[email.written_by]} {AFTER_APPROVAL[delivery]}
           </CardDescription>
         </CardHeader>
-        <Line id="recipient" label="To" error={recipientError}>
-          <Input
-            id="recipient"
-            type="email"
-            value={recipient}
-            onChange={(event) => change({ recipient: event.target.value })}
-            aria-invalid={Boolean(recipientError)}
-            aria-describedby={recipientError && "recipient-error"}
-            maxLength={254}
-            autoComplete="off"
-            required
-          />
-        </Line>
-        <Line id="subject" label="Subject">
-          <Input
-            id="subject"
-            value={subject}
-            onChange={(event) => change({ subject: event.target.value })}
-            maxLength={998}
-            autoComplete="off"
-            required
-          />
-        </Line>
-        <div className="px-5 py-4">
-          <Label htmlFor="body" className="sr-only">
-            Text
-          </Label>
-          <Textarea
-            id="body"
-            value={body}
-            onChange={(event) => change({ body: event.target.value })}
-            maxLength={20_000}
-            className="min-h-48 leading-relaxed"
-            required
-          />
-        </div>
+        <EmailFields
+          email={work.value}
+          onChange={work.change}
+          recipientError={recipientError}
+        />
         <div className="space-y-3 rounded-b-lg border-t bg-muted/60 px-5 py-3">
           <FormError>{pending ? null : result.error}</FormError>
           <div className="flex flex-wrap gap-3">
@@ -213,35 +162,6 @@ export function EmailForm({
         </div>
       </Card>
     </form>
-  );
-}
-
-function Line({
-  id,
-  label,
-  error,
-  children,
-}: {
-  id: string;
-  label: string;
-  error?: string | undefined;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-5 py-2.5">
-      <Label htmlFor={id} className="w-14 shrink-0 text-muted-foreground">
-        {label}
-      </Label>
-      <div className="min-w-0 flex-1">{children}</div>
-      {error && (
-        <p
-          id={`${id}-error`}
-          className="w-full text-sm font-medium text-destructive-text"
-        >
-          {error}
-        </p>
-      )}
-    </div>
   );
 }
 
