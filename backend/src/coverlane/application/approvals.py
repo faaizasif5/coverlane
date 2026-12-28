@@ -114,6 +114,19 @@ def _save_edit(
     return edit[0]
 
 
+def needs_decision(connection: psycopg.Connection, job: ClaimedJob) -> bool:
+    """Say whether a person has to decide on the run's email.
+
+    Only a demo sends emails from here, to its test inbox. With an account, people use the draft in
+    their own email app or not at all, which this app never learns (ADR 39).
+    """
+    organization = connection.execute(
+        "SELECT FROM app.organizations WHERE id = %s AND ends_at IS NOT NULL",
+        [job.organization_id],
+    ).fetchone()
+    return organization is not None
+
+
 def find_decision(connection: psycopg.Connection, job: ClaimedJob) -> Decision | None:
     approval = connection.execute(
         "SELECT decision FROM app.approvals WHERE organization_id = %s AND check_run_id = %s",

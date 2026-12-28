@@ -42,7 +42,6 @@ interface Choice {
 }
 
 export function UploadForm({ vendorId }: { vendorId: string }) {
-  const formRef = useRef<HTMLFormElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   // Kept, so that a page left open past midnight does not replace the chosen date.
   const [today] = useState(() => localDate(new Date()));
@@ -52,12 +51,7 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
     async (_previous: ActionResult, form: FormData): Promise<ActionResult> => {
       // A slow connection can still be loading what looks at it. The form then shows the problem.
       if (choice && (await within(MAX_LOOKING_MS, choice.looked))) return {};
-      const outcome = await upload(vendorId, form);
-      if (!outcome.error) {
-        formRef.current?.reset();
-        setChoice(undefined);
-      }
-      return outcome;
+      return upload(vendorId, form);
     },
     {},
   );
@@ -96,7 +90,6 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
 
   return (
     <form
-      ref={formRef}
       // Not "action", which would also clear the chosen file after an error.
       onSubmit={(event) => {
         event.preventDefault();

@@ -1,6 +1,6 @@
 """The API and worker for the browser test, which `pnpm e2e` runs.
 
-Usage: python e2e_stack.py prepare | api | worker | clean | sample CHECK_ID
+Usage: python e2e_stack.py prepare | api | worker | clean | sample CHECK_ID | waiting CHECK_ID
 
 They differ from the real ones in four ways: their own database, recorded LLM replies, a fixed
 date, because the policies on the sample certificates expire, and two files that a picture would
@@ -127,6 +127,14 @@ def turn_into_sample() -> None:
         storage.delete(certificate[1])
 
 
+def let_wait() -> None:
+    """Let a finished check wait for approval, as accounts' checks did before ADR 39."""
+    with psycopg.connect(url_of(DATABASE)) as connection:
+        connection.execute(
+            "UPDATE app.check_runs SET status = 'awaiting_approval' WHERE id = %s", [sys.argv[2]]
+        )
+
+
 def clean() -> None:
     """Remove the files this database knows of, the database, and the accounts of the test."""
     with psycopg.connect(url_of(DATABASE)) as connection, _storage() as storage:
@@ -160,5 +168,6 @@ if __name__ == "__main__":
         "worker": work,
         "clean": clean,
         "sample": turn_into_sample,
+        "waiting": let_wait,
     }
     commands[sys.argv[1]]()

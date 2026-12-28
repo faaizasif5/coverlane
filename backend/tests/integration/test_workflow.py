@@ -37,7 +37,7 @@ from runs import (
     read,
     run_status,
 )
-from tenants import Tenant
+from tenants import Tenant, make_demo
 
 from coverlane.application.approvals import Decision, decide
 from coverlane.application.checks import retry_check
@@ -60,7 +60,8 @@ AFTER_APPROVAL = ["email_approved", "email_sent", "check_completed"]
 
 @pytest.fixture
 def run_id(admin: psycopg.Connection, tenant: Tenant) -> UUID:
-    """A run with an issue whose job is waiting in the queue."""
+    """A demo's run with an issue whose job is waiting in the queue."""
+    make_demo(admin, tenant)
     run_id = add_run(admin, tenant, as_of=EXPIRED)
     add_job(admin, tenant, run_id)
     return run_id
@@ -134,6 +135,71 @@ def test_a_certificate_with_issues_waits_for_a_decision(
     else:
         assert inbox(admin, run_id) == outbox(admin, run_id) == []
         assert events(admin, run_id) == [*UNTIL_PAUSED, "email_rejected", "check_completed"]
+
+
+def test_with_an_account_a_check_ends_with_its_result(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, tenant: Tenant
+) -> None:
+    """The person decides for themselves whether to use the email (ADR 39)."""
+    run_id = add_run(admin, tenant, as_of=EXPIRED)
+    add_job(admin, tenant, run_id)
+
+    Worker(worker_pool, run_check).run_next_job()
+
+    assert run_status(admin, run_id) == "completed"
+    assert events(admin, run_id) == ["certificate_evaluated", "email_drafted", "check_completed"]
+    assert len(drafts(admin, run_id)) == 1
+    assert decisions(admin, run_id) == outbox(admin, run_id) == inbox(admin, run_id) == []
+
+
+# The saves are: findings, look for a draft, save the draft.
+@pytest.mark.parametrize("saves", range(1, SAVES_BEFORE_RULES + 4))
+def test_with_an_account_a_crash_after_any_save_changes_nothing(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    tenant: Tenant,
+    monkeypatch: pytest.MonkeyPatch,
+    saves: int,
+) -> None:
+    def crash() -> None:
+        raise CrashError
+
+    run_id = add_run(admin, tenant, as_of=EXPIRED)
+    add_job(admin, tenant, run_id)
+    worker = Worker(worker_pool, run_check)
+    with monkeypatch.context() as patch:
+        transaction = interrupted_after(saves, crash)
+        patch.setattr(handler, "organization_transaction", transaction)
+        with pytest.raises(CrashError):
+            worker.run_next_job()
+    assert run_status(admin, run_id) == "queued"
+    admin.execute("UPDATE app.jobs SET lease_expires_at = now() WHERE status = 'running'")
+
+    worker.run_next_job()
+
+    assert run_status(admin, run_id) == "completed"
+    assert events(admin, run_id) == ["certificate_evaluated", "email_drafted", "check_completed"]
+
+
+def test_with_an_account_a_check_that_already_waits_can_still_be_decided(
+    admin: psycopg.Connection,
+    worker_pool: ConnectionPool,
+    api_url: str,
+    tenant: Tenant,
+    run_id: UUID,
+) -> None:
+    """It paused before accounts' checks ended with their result."""
+    worker = Worker(worker_pool, run_check)
+    worker.run_next_job()
+    admin.execute(
+        "UPDATE app.organizations SET ends_at = NULL WHERE id = %s", [tenant.organization_id]
+    )
+
+    decide_as_person(admin, api_url, tenant, run_id, Decision.APPROVED)
+    worker.run_next_job()
+
+    assert run_status(admin, run_id) == "completed"
+    assert events(admin, run_id) == [*UNTIL_PAUSED, *AFTER_APPROVAL]
 
 
 def test_a_job_without_a_decision_pauses_again(

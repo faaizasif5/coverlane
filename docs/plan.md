@@ -156,5 +156,5 @@ The owner tested the live app with real public certificates. The app did the wor
 |---|---|---|
 | Done | `fix/find-your-way` | A button for each check that waits, a way back on every page, fields that line up, no gray boxes on a dark computer, and the name of the document that the app reads |
 | Done | `feat/upload` | A picture of the chosen file, samples only in the demo, and a refusal for a file that is not a certificate (ADR 38) |
-| Next | `feat/visible-steps` | The steps on the check itself, and a check that ends with its result for people with an account |
-| Planned | `feat/confirm-by-section` | One confirmation per section, and a counter that says what is left to compare |
+| Done | `feat/visible-steps` | The steps on the check itself, and a check that ends with its result for people with an account (ADR 39) |
+| Next | `feat/confirm-by-section` | One confirmation per section, and a counter that says what is left to compare |

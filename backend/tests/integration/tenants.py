@@ -17,6 +17,14 @@ class Tenant:
     check_run_id: UUID
 
 
+def make_demo(admin: psycopg.Connection, tenant: Tenant) -> None:
+    """Only a demo's checks wait for a decision on the email (ADR 39)."""
+    admin.execute(
+        "UPDATE app.organizations SET ends_at = now() + interval '1 day' WHERE id = %s",
+        [tenant.organization_id],
+    )
+
+
 def create_tenant(admin: psycopg.Connection, name: str) -> Tenant:
     def insert(query: LiteralString, *values: object) -> UUID:
         row = admin.execute(query, values).fetchone()

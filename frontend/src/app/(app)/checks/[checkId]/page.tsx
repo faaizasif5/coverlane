@@ -11,7 +11,13 @@ import { RefreshWhileChecking } from "@/components/refresh-while-checking";
 import { RetryButton } from "@/components/retry-button";
 import { SampleNote } from "@/components/sample-note";
 import { Button } from "@/components/ui/button";
-import { getCheck, type Review } from "@/lib/api/checks";
+import {
+  type Email,
+  getCheck,
+  getRun,
+  type Review,
+  type Run,
+} from "@/lib/api/checks";
 import { getOrganization } from "@/lib/api/organization";
 import { brand } from "@/lib/brand";
 import { formatDate } from "@/lib/dates";
@@ -27,8 +33,11 @@ import { HighlightProvider } from "./evidence";
 import { FieldsForm } from "./fields-form";
 import { Findings } from "./findings";
 import { ForgetSent } from "./forget-sent";
+import { LiveSteps } from "./live-steps";
 import { NextCheck } from "./next-check";
+import { OptionalEmail } from "./optional-email";
 import { PolicyDates } from "./policy-dates";
+import { Stages } from "./stages";
 import { Workspace } from "./workspace";
 
 export const metadata: Metadata = { title: `Check | ${brand.name}` };
@@ -58,6 +67,7 @@ export default async function CheckPage({
   }
 
   const review = result.data;
+  const run = review.status === "queued" ? await getRun(checkId) : null;
   return (
     <Page
       isWide
@@ -91,6 +101,7 @@ export default async function CheckPage({
       }
     >
       <ForgetSent checkId={review.id} status={review.status} />
+      <Stages review={review} />
       <HighlightProvider
         fields={review.fields}
         // An API from before ADR 32 has no such list.
@@ -98,13 +109,12 @@ export default async function CheckPage({
       >
         <Workspace
           certificate={<CertificatePanel checkId={review.id} />}
-          workLabel={
-            review.status === "awaiting_confirmation" ? "Fields" : "Result"
-          }
+          workLabel={WORK_LABELS[review.status]}
         >
           <div className="space-y-6">
             <Work
               review={review}
+              run={run?.status === "ok" ? run.data : null}
               delivery={deliveryOf(organization.data, review)}
             />
           </div>
@@ -114,8 +124,26 @@ export default async function CheckPage({
   );
 }
 
+/** What a phone calls the part beside the document. */
+const WORK_LABELS: Record<Review["status"], string> = {
+  queued: "Steps",
+  awaiting_confirmation: "Fields",
+  awaiting_approval: "Result",
+  completed: "Result",
+  failed: "Result",
+};
+
 /** What there is to do now, and what has been done. */
-function Work({ review, delivery }: { review: Review; delivery: Delivery }) {
+function Work({
+  review,
+  run,
+  delivery,
+}: {
+  review: Review;
+  /** Only while the agent works. */
+  run: Run | null;
+  delivery: Delivery;
+}) {
   const { id, status, fields, remarks, findings, email } = review;
   const isBroken = review.fault !== null;
   if (status === "awaiting_confirmation") {
@@ -130,12 +158,19 @@ function Work({ review, delivery }: { review: Review; delivery: Delivery }) {
   }
   return (
     <>
-      {status === "queued" && (
-        <Notice title={progress(review)}>
-          This page updates by itself.
-          <RefreshWhileChecking />
-        </Notice>
-      )}
+      {status === "queued" &&
+        (run ? (
+          <LiveSteps
+            key={id}
+            loaded={run}
+            isGuest={delivery === "test_inbox"}
+          />
+        ) : (
+          <Notice title="Working on this check">
+            This page updates by itself.
+            <RefreshWhileChecking />
+          </Notice>
+        ))}
       {status === "failed" && (
         <Notice title="This check failed">
           <p>{explainFailure(review)}</p>
@@ -160,13 +195,7 @@ function Work({ review, delivery }: { review: Review; delivery: Delivery }) {
             delivery={delivery}
           />
         ) : (
-          email.decision && (
-            <DecidedEmail
-              email={email}
-              hasFailed={status === "failed"}
-              delivery={delivery}
-            />
-          )
+          <WrittenEmail review={review} email={email} delivery={delivery} />
         ))}
       {review.confirmed_at && <ConfirmedFields fields={fields} />}
       {status === "completed" && (
@@ -178,12 +207,27 @@ function Work({ review, delivery }: { review: Review; delivery: Delivery }) {
   );
 }
 
-function progress({ confirmed_at, findings, email }: Review): string {
-  if (email?.decision) return "Finishing…";
-  if (findings.some(({ outcome }) => outcome === "issue")) {
-    return "Writing an email to the vendor…";
+/** The email while no decision is needed: already decided on, or no step of this check. */
+function WrittenEmail({
+  review: { id, status },
+  email,
+  delivery,
+}: {
+  review: Review;
+  email: Email;
+  delivery: Delivery;
+}) {
+  if (email.decision || (delivery === "sample" && status !== "queued")) {
+    return (
+      <DecidedEmail
+        email={email}
+        hasFailed={status === "failed"}
+        delivery={delivery}
+      />
+    );
   }
-  return confirmed_at
-    ? "Comparing with your requirements…"
-    : "Reading the certificate…";
+  // A demo decides on it later, and a check that still works can be about to finish.
+  return delivery === "by_person" && status !== "queued" ? (
+    <OptionalEmail key={email.id} checkId={id} email={email} />
+  ) : null;
 }
