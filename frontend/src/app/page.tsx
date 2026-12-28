@@ -43,9 +43,9 @@ export default async function HomePage() {
           </h1>
           <div className="mt-5 grid gap-x-16 gap-y-6 sm:mt-8 lg:grid-cols-[7fr_5fr]">
             <p className="max-w-[42ch] text-muted-foreground sm:text-lg lg:text-xl">
-              {brand.name} reads each subcontractor’s certificate, compares it
-              with what you require, and drafts the email that asks for the
-              rest.
+              {brand.name} reads each subcontractor’s certificate of insurance
+              (ACORD 25), compares it with what you require, and drafts the
+              email that asks for the rest.
             </p>
             <div className="space-y-3">
               <Start />
@@ -117,6 +117,10 @@ export default async function HomePage() {
           Good to know
         </h2>
         <dl className="grid gap-x-16 gap-y-8 sm:grid-cols-2">
+          <Fact title="Made for one document">
+            It reads US certificates of liability insurance, usually the ACORD
+            25 form. It does not read policies, invoices or other forms.
+          </Fact>
           <Fact title="A person decides">
             It can be wrong, so you confirm every certificate. “No issues found”
             still means: please review.

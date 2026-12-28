@@ -2,7 +2,7 @@
 
 **Catch insurance gaps before work starts.**
 
-General contractors must confirm that each subcontractor is insured before work starts. Coverlane reads the insurance certificate, compares it with the company's requirements, and drafts the follow-up email. A person confirms what was read and approves every email.
+General contractors must confirm that each subcontractor is insured before work starts. Coverlane reads the certificate of liability insurance (ACORD 25), compares it with the company's requirements, and drafts the follow-up email. A person confirms what was read and approves every email.
 
 **[Open the live app](https://coverlane-beta.vercel.app)**
 

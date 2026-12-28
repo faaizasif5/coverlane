@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { Page } from "@/components/page";
+import { ALL_VENDORS, Page } from "@/components/page";
 import { SampleNote } from "@/components/sample-note";
 import { LoadProblem } from "@/components/load-problem";
 import { getRun } from "@/lib/api/checks";
@@ -43,11 +43,12 @@ export default async function RunPage({
   return (
     <Page
       crumbs={[
-        { label: "Vendors", href: "/vendors" },
+        ALL_VENDORS,
         { label: run.vendor.name, href: `/vendors/${run.vendor.id}` },
         {
           label: `Coverage on ${formatDate(run.as_of)}`,
           href: `/checks/${run.id}`,
+          back: "Back to the check",
         },
       ]}
       title="Steps"

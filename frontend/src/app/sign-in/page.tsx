@@ -44,7 +44,7 @@ export default async function SignInPage({
         showsPassword
           ? undefined
           : hasOtherWays
-            ? "Check your own certificates. If you are new, this creates your account."
+            ? "Check your own certificates of liability insurance (ACORD 25). If you are new, this creates your account."
             : "Signing in is switched off right now."
       }
     >

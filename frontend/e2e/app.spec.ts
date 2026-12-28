@@ -92,7 +92,7 @@ test("a click shows at once that a page is loading", async ({ page }) => {
   const loading = page.getByRole("main").getByText("Loading…");
 
   for (const open of [
-    () => page.getByRole("link", { name: VENDOR }).click(),
+    () => page.getByRole("link", { name: VENDOR, exact: true }).click(),
     () => page.getByRole("link", { name: "Edit vendor" }).click(),
     () => page.getByRole("link", { name: "Cancel" }).click(),
     () => page.getByRole("link", { name: /^Coverage on/ }).click(),
@@ -184,7 +184,7 @@ test("no screen scrolls sideways", async ({ page }) => {
   await openSample(page);
   const check = new URL(page.url()).pathname;
   const vendor = await page
-    .getByRole("link", { name: VENDOR })
+    .getByRole("link", { name: VENDOR, exact: true })
     .getAttribute("href");
 
   // The worst case: a name that has no place to break.

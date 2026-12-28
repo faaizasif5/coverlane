@@ -2,6 +2,7 @@
 
 import {
   Check,
+  ChevronDown,
   CircleMinus,
   CircleQuestionMark,
   Eye,
@@ -41,6 +42,7 @@ import {
   readAnswers,
   REMARKS,
   settle,
+  sourceOf,
 } from "@/lib/fields";
 import { ignoreEnter } from "@/lib/ignore-enter";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -384,8 +386,9 @@ function Field({
       onChange(name, event.target.value),
   };
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <div className="flex min-h-5 flex-wrap items-center justify-between gap-2">
+    // The label's row is as high as the one beside it, so that both boxes start at the same height.
+    <div className="row-span-2 grid min-w-0 grid-rows-subgrid gap-y-2">
+      <div className="flex min-h-5 flex-wrap items-center justify-between gap-2 self-end">
         <Label htmlFor={name}>{label}</Label>
         <span id={`${name}-state`}>
           <StateBadge
@@ -393,72 +396,79 @@ function Field({
           />
         </span>
       </div>
-      {kind === "answer" ? (
-        <select
-          {...props}
-          className="h-9 w-full rounded-md border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm"
+      <div className="flex min-w-0 flex-col gap-2">
+        {kind === "answer" ? (
+          <div className="relative">
+            <select
+              {...props}
+              className="h-9 w-full appearance-none rounded-md border border-input bg-card pr-9 pl-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm"
+            >
+              <option value="">Not stated</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
+            <ChevronDown
+              aria-hidden
+              className="pointer-events-none absolute top-2.5 right-3 size-4 text-muted-foreground"
+            />
+          </div>
+        ) : (
+          <Input
+            {...props}
+            type={kind === "date" ? "date" : "text"}
+            inputMode={kind === "dollars" ? "numeric" : undefined}
+            autoComplete="off"
+          />
+        )}
+        <div
+          id={`${name}-about`}
+          className={cn(
+            "space-y-1 text-sm empty:hidden",
+            !quote && !ownError && "max-lg:hidden",
+          )}
         >
-          <option value="">Not stated</option>
-          <option value="yes">Yes</option>
-          <option value="no">No</option>
-        </select>
-      ) : (
-        <Input
-          {...props}
-          type={kind === "date" ? "date" : "text"}
-          inputMode={kind === "dollars" ? "numeric" : undefined}
-          autoComplete="off"
-        />
-      )}
-      <div
-        id={`${name}-about`}
-        className={cn(
-          "space-y-1 text-sm empty:hidden",
-          !quote && !ownError && "max-lg:hidden",
+          {evidence && (
+            // A large screen marks the place as soon as the field has the focus.
+            <p className="text-xs break-words text-muted-foreground max-lg:hidden">
+              {sourceOf(field)}
+            </p>
+          )}
+          {quote && (
+            <p className="text-xs break-words text-muted-foreground lg:hidden">
+              {sourceOf(field)}
+            </p>
+          )}
+          {ownError && (
+            <p className="font-medium text-destructive-text">{ownError}</p>
+          )}
+        </div>
+        <div className="lg:hidden">
+          <ShowEvidenceButton names={[name]} about={label} />
+        </div>
+        {isUnconfirmed && (
+          <Tick
+            id={`compared-${name}`}
+            checked={isCompared}
+            isOpen={isOpen}
+            error={error}
+            onFocus={() => show([name])}
+            onChange={(value) => onCompare(name, value)}
+          >
+            I compared it with the certificate
+            <span className="sr-only">: {label}</span>
+          </Tick>
         )}
-      >
-        {evidence && (
-          // A large screen marks the place as soon as the field has the focus.
-          <p className="text-xs break-words text-muted-foreground max-lg:hidden">
-            Page {evidence.page}
-            {quote && `: “${quote}”`}
-          </p>
-        )}
-        {quote && (
-          <p className="text-xs break-words text-muted-foreground lg:hidden">
-            “{quote}”
-          </p>
-        )}
-        {ownError && (
-          <p className="font-medium text-destructive-text">{ownError}</p>
+        {needsTick && (
+          <Tick
+            id={`absent-${name}`}
+            checked={isAbsent}
+            onChange={(value) => onTick(name, value)}
+          >
+            Not on the certificate
+            <span className="sr-only">: {label}</span>
+          </Tick>
         )}
       </div>
-      <div className="lg:hidden">
-        <ShowEvidenceButton names={[name]} about={label} />
-      </div>
-      {isUnconfirmed && (
-        <Tick
-          id={`compared-${name}`}
-          checked={isCompared}
-          isOpen={isOpen}
-          error={error}
-          onFocus={() => show([name])}
-          onChange={(value) => onCompare(name, value)}
-        >
-          I compared it with the certificate
-          <span className="sr-only">: {label}</span>
-        </Tick>
-      )}
-      {needsTick && (
-        <Tick
-          id={`absent-${name}`}
-          checked={isAbsent}
-          onChange={(value) => onTick(name, value)}
-        >
-          Not on the certificate
-          <span className="sr-only">: {label}</span>
-        </Tick>
-      )}
     </div>
   );
 }

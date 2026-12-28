@@ -4,7 +4,12 @@ import { openEmail, openSample } from "./demo";
 
 import type { ReviewedField } from "../src/lib/api/checks";
 import { formatDate, withReadableDates } from "../src/lib/dates";
-import { FIELD_GROUPS, progressOf, readAnswers } from "../src/lib/fields";
+import {
+  FIELD_GROUPS,
+  progressOf,
+  readAnswers,
+  sourceOf,
+} from "../src/lib/fields";
 
 const PHONE = { width: 375, height: 812 };
 
@@ -317,6 +322,21 @@ test("a date looks the same everywhere and never breaks across lines", () => {
   const name =
     'The insured is "Since 2001-01-01 Example LLC", not "Other LLC".';
   expect(withReadableDates(name)).toBe(name);
+});
+
+test("the source of a letter in a column explains itself", () => {
+  const field = (quote: string): ReviewedField => ({
+    name: "additional_insured",
+    status: "found",
+    value: "yes",
+    confirmed_value: null,
+    evidence: { page: 1, quote, box: { left: 0, top: 0, right: 1, bottom: 1 } },
+  });
+  expect(sourceOf(field("y"))).toBe("Marked “Y” on page 1");
+  expect(sourceOf(field("Additional insured: Yes"))).toBe(
+    "Page 1: “Additional insured: Yes”",
+  );
+  expect(sourceOf({ ...field("y"), evidence: null })).toBeNull();
 });
 
 test("a finished review compares the confirmed dates with the day", async ({

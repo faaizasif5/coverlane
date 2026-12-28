@@ -63,10 +63,11 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
               required
             />
             <p id="certificate-hint" className="text-sm text-muted-foreground">
-              Choose a file or drop it here. Up to 4 MB, 5 pages and 5 files a
-              day. Leave out attachments, because too much text is refused.
-              Upload only certificates that you may share. An outside AI service
-              reads them.
+              A US certificate of liability insurance, usually the ACORD 25
+              form. Choose a file or drop it here. Up to 4 MB, 5 pages and 5
+              files a day. Leave out attachments, because too much text is
+              refused. Upload only certificates that you may share. An outside
+              AI service reads them.
             </p>
           </div>
           <div className="space-y-2">
