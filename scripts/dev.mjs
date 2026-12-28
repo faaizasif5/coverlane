@@ -26,7 +26,9 @@ function requireSettings() {
   const names = Object.keys(parseEnv(readFileSync(".env.example", "utf8")));
   const missing = names.filter((name) => !process.env[name]);
   if (missing.length > 0) {
-    console.error(`Your .env is missing ${missing.join(", ")}. See .env.example.`);
+    console.error(
+      `Your .env is missing ${missing.join(", ")}. See .env.example.`,
+    );
     process.exit(1);
   }
 }
@@ -38,12 +40,17 @@ requireSettings();
 process.env.SUPABASE_TELEMETRY_DISABLED = "1";
 await startSupabase(process.env.SUPABASE_URL);
 // "start" applies migrations only to a new database, so apply any that were added since.
-runSupabase("db push --include-seed --yes", "Could not apply the database migrations.");
+runSupabase(
+  "db push --include-seed --yes",
+  "Could not apply the database migrations.",
+);
 
 const localSupabase = readLocalSupabase();
 process.env.SUPABASE_PUBLISHABLE_KEY = localSupabase.PUBLISHABLE_KEY;
 await createSampleAccount(process.env.SUPABASE_URL, localSupabase.SECRET_KEY);
-console.log(`Sign in with ${SAMPLE_ACCOUNT.email} and ${SAMPLE_ACCOUNT.password}`);
+console.log(
+  `Sign in with ${SAMPLE_ACCOUNT.email} and ${SAMPLE_ACCOUNT.password}`,
+);
 
 // Off by default, but safe here: emails never leave this computer.
 process.env.EMAIL_SIGN_IN_ENABLED = "true";
@@ -58,8 +65,15 @@ const storageKey = { SUPABASE_SECRET_KEY: localSupabase.SECRET_KEY };
 // One from .env would otherwise reach every app.
 delete process.env.SUPABASE_SECRET_KEY;
 
+// Only the web app signs people in with Google (ADR 37).
+const googleSecret = {
+  GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET ?? "",
+};
+delete process.env.GOOGLE_CLIENT_SECRET;
+
 // Uvicorn's own --reload sends Ctrl+C on Windows, which also stops the web app.
-const reloading = (command) => `uv run watchfiles --filter python "${command}" src`;
+const reloading = (command) =>
+  `uv run watchfiles --filter python "${command}" src`;
 
 const { result } = concurrently(
   [
@@ -75,9 +89,12 @@ const { result } = concurrently(
       cwd: "backend",
       env: storageKey,
     },
-    { name: "web", command: "pnpm dev", cwd: "frontend" },
+    { name: "web", command: "pnpm dev", cwd: "frontend", env: googleSecret },
   ],
-  { killOthersOn: ["failure", "success"], prefixColors: ["cyan", "yellow", "green"] },
+  {
+    killOthersOn: ["failure", "success"],
+    prefixColors: ["cyan", "yellow", "green"],
+  },
 );
 
 result.catch(() => process.exit(1));

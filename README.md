@@ -96,7 +96,7 @@ Percentages are rounded, and each test used the newest version at that time. Fou
 
 Reading a synthetic certificate from its text took about 5 seconds on the live hosts, measured once. Reading a picture was not timed there. [How we test, what fails and why](docs/evals.md)
 
-**Tests:** more than 1,500 backend tests and 50 browser tests run on every pull request. Some of them kill the real worker in the middle of a run.
+**Tests:** more than 1,500 backend tests and 62 browser tests run on every pull request. Some of them kill the real worker in the middle of a run.
 
 ## Scope
 
