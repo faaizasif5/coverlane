@@ -16,6 +16,8 @@ export type VendorDetails = Schemas["VendorDetails"];
 // The API waits up to 15 seconds each to reach Storage, send the file and get an answer. Giving up
 // before it does would show an error for a check that may still start.
 const UPLOAD_TIMEOUT_MS = 60_000;
+/** Deleting waits for storage too. Trying again finishes what was left. */
+export const DELETE_TIMEOUT_MS = 60_000;
 
 export function listVendors() {
   return callApi("Loading vendors", (client) => client.GET("/vendors"));
@@ -41,6 +43,18 @@ export function updateVendor(vendorId: string, details: VendorDetails) {
       params: { path: { vendor_id: vendorId } },
       body: details,
     }),
+  );
+}
+
+/** Deletes the vendor with its checks, files and emails, for good. */
+export function deleteVendor(vendorId: string) {
+  return callApi(
+    "Deleting a vendor",
+    (client) =>
+      client.DELETE("/vendors/{vendor_id}", {
+        params: { path: { vendor_id: vendorId } },
+      }),
+    DELETE_TIMEOUT_MS,
   );
 }
 

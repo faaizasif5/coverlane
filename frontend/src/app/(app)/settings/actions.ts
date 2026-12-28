@@ -1,14 +1,21 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 
-import { renameOrganization } from "@/lib/api/organization";
+import { deleteOrganization, renameOrganization } from "@/lib/api/organization";
 import {
   changeRequirements,
   getRequirements,
   type Requirements,
 } from "@/lib/api/requirements";
-import { explain, isInvalid, NAME_NEEDED } from "@/lib/explain-problem";
+import {
+  type ActionResult,
+  explain,
+  isInvalid,
+  NAME_NEEDED,
+} from "@/lib/explain-problem";
+import { endSession } from "@/lib/supabase/server";
 
 import {
   type LimitName,
@@ -40,6 +47,13 @@ export async function saveCompany(
   // The header shows it too.
   refresh();
   return { name: result.data.name, isSaved: true };
+}
+
+export async function deleteEverything(): Promise<ActionResult> {
+  const result = await deleteOrganization();
+  if (result.status !== "ok") return { error: explain(result) };
+  await endSession();
+  redirect("/sign-in?reason=deleted");
 }
 
 export interface RequirementsState {

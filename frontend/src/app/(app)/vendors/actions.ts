@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import {
   addVendor,
+  deleteVendor,
   type Sample,
   startSample,
   updateVendor,
@@ -47,6 +48,13 @@ export async function saveVendor(
   const result = await updateVendor(vendorId, details);
   if (result.status !== "ok") return refused(details, result);
   redirect(`/vendors/${vendorId}`);
+}
+
+/** Whoever deleted it first, it is gone. */
+export async function removeVendor(vendorId: string): Promise<ActionResult> {
+  const result = await deleteVendor(vendorId);
+  const isGone = result.status === "refused" && result.code === "not_found";
+  return result.status === "ok" || isGone ? {} : { error: explain(result) };
 }
 
 export async function upload(

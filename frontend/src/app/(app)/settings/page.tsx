@@ -9,6 +9,7 @@ import { getRequirements } from "@/lib/api/requirements";
 import { brand } from "@/lib/brand";
 
 import { CompanyForm } from "./company-form";
+import { DeleteAccount } from "./delete-account";
 import { RequirementsForm } from "./requirements-form";
 
 export const metadata: Metadata = { title: `Settings | ${brand.name}` };
@@ -41,6 +42,10 @@ async function Settings() {
     <div className="space-y-8 divide-y *:not-last:pb-8">
       <CompanyForm name={organization.data.name} />
       <RequirementsForm requirements={requirements.data} />
+      {/* A demo is deleted by itself. */}
+      {!organization.data.demo_ends_at && (
+        <DeleteAccount name={organization.data.name} />
+      )}
     </div>
   );
 }

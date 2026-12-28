@@ -7,6 +7,7 @@ import { brand } from "@/lib/brand";
 import { saveVendor } from "../../actions";
 import { VendorForm } from "../../vendor-form";
 import { loadVendor } from "../load-vendor";
+import { DeleteVendor } from "./delete-vendor";
 
 export const metadata: Metadata = { title: `Edit vendor | ${brand.name}` };
 
@@ -26,16 +27,23 @@ export default async function EditVendorPage({
     );
   }
 
-  const { name, contact_email } = result.data;
+  const { name, contact_email, checks } = result.data;
   const vendor = { label: name, href: `/vendors/${vendorId}` };
   return (
     <Page crumbs={[...CRUMBS, vendor]} title={TITLE}>
-      <VendorForm
-        save={saveVendor.bind(null, vendorId)}
-        details={{ name, contact_email }}
-        submitLabel="Save changes"
-        cancelHref={vendor.href}
-      />
+      <div className="space-y-8 divide-y *:not-last:pb-8">
+        <VendorForm
+          save={saveVendor.bind(null, vendorId)}
+          details={{ name, contact_email }}
+          submitLabel="Save changes"
+          cancelHref={vendor.href}
+        />
+        <DeleteVendor
+          vendorId={vendorId}
+          name={name}
+          checkIds={checks.map(({ id }) => id)}
+        />
+      </div>
     </Page>
   );
 }

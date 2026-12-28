@@ -9,6 +9,21 @@ import type { Review } from "@/lib/api/checks";
 export const typedFields = (checkId: string) => `fields/${checkId}`;
 export const typedEmails = (checkId: string) => `email/${checkId}/`;
 
+/** Forgets all that was typed for a check. */
+export function forgetTyped(
+  kept: ReturnType<typeof useKeptValues>,
+  checkId: string,
+) {
+  kept.delete(typedFields(checkId));
+  forgetEmails(kept, checkId);
+}
+
+function forgetEmails(kept: ReturnType<typeof useKeptValues>, checkId: string) {
+  for (const key of [...kept.keys()]) {
+    if (key.startsWith(typedEmails(checkId))) kept.delete(key);
+  }
+}
+
 /**
  * Forgets what was typed for a step that is over. The forms cannot do this themselves, because the
  * answer can get lost although the step is done, and somebody else can have done it.
@@ -24,11 +39,7 @@ export function ForgetSent({
 
   useEffect(() => {
     if (status !== "awaiting_confirmation") kept.delete(typedFields(checkId));
-    if (status !== "awaiting_approval") {
-      for (const key of [...kept.keys()]) {
-        if (key.startsWith(typedEmails(checkId))) kept.delete(key);
-      }
-    }
+    if (status !== "awaiting_approval") forgetEmails(kept, checkId);
   }, [kept, checkId, status]);
 
   return null;
