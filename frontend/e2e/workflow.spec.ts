@@ -439,7 +439,7 @@ async function expectLimitIsShown(
     ),
   ).toBeVisible();
   await expect(
-    page.getByText("You have used all of today’s uploads.", { exact: true }),
+    page.getByText("today’s uploads. You can upload again tomorrow."),
   ).toBeVisible();
 }
 

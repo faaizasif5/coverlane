@@ -551,7 +551,12 @@ function Field({
           <Tick
             id={`absent-${name}`}
             checked={isAbsent}
-            note={isWithoutPicture ? MAYBE_MISSED : undefined}
+            // Not for a value that the app read and the person removed.
+            note={
+              isWithoutPicture && field.value === null
+                ? MAYBE_MISSED
+                : undefined
+            }
             onChange={(value) => onTick(name, value)}
           >
             Not on the certificate
