@@ -1,28 +1,26 @@
-"use client";
-
-import { useEffect, useRef, useState } from "react";
-import { Page } from "react-pdf";
+import dynamic from "next/dynamic";
+import type { ComponentProps } from "react";
+import { cn } from "cn";
 
 import type { ReviewedField } from "@/lib/api/checks";
 
 import { type Evidence, useHighlight } from "./evidence";
-import {
-  heightAt,
-  Highlights,
-  type PageSize,
-  sharpness,
-  visibleSize,
-} from "./page-marks";
+import type { default as Window } from "./page-window";
 
-// A page in a narrower box would be too small to read, so a phone scrolls it sideways.
-const NARROW = 480;
-const READABLE = 640;
+// Only a browser can draw it, and only checks with doubts need it.
+const PageWindow = dynamic(
+  () => import("./page-window").catch(() => ({ default: () => null })),
+  { ssr: false },
+);
+
+// In points on the page. Each small window shows a little more than this.
+const TALLEST = 90;
 
 /**
- * A window onto the page of the certificate, right above the values to compare with it. It shows
- * the whole page if scrolled, so a wrong guess of the place hides nothing.
+ * Shows where the certificate states the values that need a look, right above them. Values that
+ * are far apart, such as both names, get a window each.
  */
-export default function CertificatePart({
+export function CertificatePart({
   title,
   fields,
   page,
@@ -34,108 +32,67 @@ export default function CertificatePart({
   page: number;
   usualTop: number;
 }) {
-  const { pdf, shown, part } = useHighlight();
-  const viewRef = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState<number>();
-  const [isNear, setIsNear] = useState(false);
-  const [size, setSize] = useState<PageSize>();
-
+  const { pdf } = useHighlight();
   const doubtful = fields.filter(({ status }) => status !== "found");
   const known = placesOf(doubtful);
-  const focused = placesOf(fields).filter((place) => shown.includes(place));
-  const marks = focused.length > 0 ? focused : known;
-  const inView = withoutInsurer(
-    marks.length > 0 ? marks : placesOf(fields),
-    fields,
+  const parts = splitUp(known);
+  // The policy's other values are near it.
+  const others = placesOf(
+    fields.filter(({ name }) => !name.endsWith("_insurer")),
   );
-  const number = inView[0]?.page ?? page;
-  const target = around(inView.filter((place) => place.page === number));
-
-  useEffect(() => {
-    const view = viewRef.current;
-    if (!view) return;
-    const resized = new ResizeObserver(() => {
-      // It has no width while a small screen hides it.
-      const box = Math.floor(view.clientWidth);
-      if (box > 0) setWidth(box < NARROW ? READABLE : box);
-    });
-    // Drawing every section's page at once would make a phone wait.
-    const near = new IntersectionObserver(
-      ([entry]) => entry?.isIntersecting && setIsNear(true),
-      { rootMargin: "400px" },
-    );
-    resized.observe(view);
-    near.observe(view);
-    return () => {
-      resized.disconnect();
-      near.disconnect();
-    };
-  }, []);
-
-  const { left, top, right, bottom } = target ?? {};
-  useEffect(() => {
-    const view = viewRef.current;
-    if (!view || !width || !size || view.clientWidth === 0) return;
-    const scale = width / size.width;
-    if (top === undefined || bottom === undefined) {
-      view.scrollTo({ top: usualTop * heightAt(width, size), left: 0 });
-      return;
-    }
-    const height = (bottom - top) * scale;
-    const space = Math.max((view.clientHeight - height) / 2, 16);
-    const isBeside =
-      (left ?? 0) * scale < view.scrollLeft ||
-      (right ?? 0) * scale > view.scrollLeft + view.clientWidth;
-    view.scrollTo({
-      top: top * scale - space,
-      ...(isBeside && { left: (left ?? 0) * scale - 16 }),
-    });
-    // "part" runs this again once a small screen shows it.
-  }, [left, top, right, bottom, width, size, usualTop, part]);
-
   if (pdf === null) return null;
   return (
-    <div className="border-b">
-      <div
-        ref={viewRef}
-        role="region"
-        aria-label={`${title} on the certificate`}
-        // Lets a keyboard scroll it.
-        tabIndex={0}
-        className="h-60 overflow-auto bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-      >
-        {pdf && width && isNear && (
-          <div style={{ width, minHeight: size && heightAt(width, size) }}>
-            <Page
-              key={number}
-              pdf={pdf}
-              pageNumber={number}
-              width={width}
-              {...(size && { devicePixelRatio: sharpness(width, size) })}
-              renderAnnotationLayer={false}
-              // The whole certificate beside it has the text already.
-              renderTextLayer={false}
-              loading={null}
-              error={null}
-              onLoadSuccess={({ view, rotate }) =>
-                setSize(visibleSize(view, rotate))
-              }
-            >
-              <Highlights
-                size={size}
-                evidence={marks.filter((place) => place.page === number)}
-                isPart
-              />
-            </Page>
-          </div>
-        )}
-      </div>
+    <div className="@container divide-y border-b">
+      {parts.length > 0 ? (
+        parts.map((marks, index) => (
+          <Place
+            key={index}
+            label={
+              parts.length === 1
+                ? `${title} on the certificate`
+                : `${title} on the certificate, part ${index + 1} of ${parts.length}`
+            }
+            marks={marks}
+            target={marks}
+            page={page}
+            usualTop={usualTop}
+            isSmall={parts.length > 1}
+          />
+        ))
+      ) : (
+        <Place
+          label={`${title} on the certificate`}
+          marks={[]}
+          target={others}
+          page={page}
+          usualTop={usualTop}
+          isSmall={false}
+        />
+      )}
+      <p className="bg-muted/60 px-5 py-2 text-xs text-muted-foreground @min-[480px]:hidden">
+        Scroll the picture sideways to see the rest of the row.
+      </p>
       {known.length < doubtful.length && (
-        <p className="border-t bg-muted/60 px-5 py-2 text-xs text-muted-foreground">
+        <p className="bg-muted/60 px-5 py-2 text-xs text-muted-foreground">
           The app does not know the exact place of every value. Scroll the
           picture to find it.
+          {pdf &&
+            pdf.numPages > 1 &&
+            ` It shows page ${known[0]?.page ?? others[0]?.page ?? page} of ${pdf.numPages}, so also look at the whole certificate.`}
         </p>
       )}
+    </div>
+  );
+}
+
+/** Has its height from the start, so that the fields below never move while it loads. */
+function Place({
+  isSmall,
+  ...props
+}: ComponentProps<typeof Window> & { isSmall: boolean }) {
+  return (
+    <div className={cn("bg-muted", isSmall ? "h-32" : "h-60")}>
+      <PageWindow {...props} />
     </div>
   );
 }
@@ -144,27 +101,19 @@ function placesOf(fields: ReviewedField[]): Evidence[] {
   return fields.flatMap(({ evidence }) => (evidence ? [evidence] : []));
 }
 
-/** The insurers are listed far above the policies, so both do not fit into the window. */
-function withoutInsurer(
-  places: Evidence[],
-  fields: ReviewedField[],
-): Evidence[] {
-  const others = places.filter(
-    (place) =>
-      !fields.some(
-        ({ name, evidence }) => evidence === place && name.endsWith("_insurer"),
-      ),
+/** Puts places together that fit into one window. */
+function splitUp(places: Evidence[]): Evidence[][] {
+  const parts: Evidence[][] = [];
+  const sorted = places.toSorted(
+    (a, b) => a.page - b.page || a.box.top - b.box.top,
   );
-  return others.length > 0 ? others : places;
-}
-
-function around(places: Evidence[]): Evidence["box"] | undefined {
-  if (places.length === 0) return undefined;
-  const boxes = places.map(({ box }) => box);
-  return {
-    left: Math.min(...boxes.map(({ left }) => left)),
-    top: Math.min(...boxes.map(({ top }) => top)),
-    right: Math.max(...boxes.map(({ right }) => right)),
-    bottom: Math.max(...boxes.map(({ bottom }) => bottom)),
-  };
+  for (const place of sorted) {
+    const part = parts.at(-1);
+    const first = part?.[0];
+    const fits =
+      first?.page === place.page && place.box.bottom - first.box.top < TALLEST;
+    if (part && fits) part.push(place);
+    else parts.push([place]);
+  }
+  return parts;
 }

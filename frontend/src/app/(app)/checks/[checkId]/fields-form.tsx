@@ -20,7 +20,6 @@ import {
   useRef,
   useState,
 } from "react";
-import dynamic from "next/dynamic";
 import { cn } from "cn";
 
 import { FormError } from "@/components/form-error";
@@ -50,16 +49,11 @@ import { ignoreEnter } from "@/lib/ignore-enter";
 import { useHydrated } from "@/lib/use-hydrated";
 
 import { confirm } from "../actions";
+import { CertificatePart } from "./certificate-part";
 import { ShowEvidenceButton, useHighlight } from "./evidence";
 import { typedFields } from "./forget-sent";
 import { RemarksQuestion } from "./remarks-question";
 import { focusWork } from "./workspace";
-
-// Only a browser can draw it, and only checks with doubts need it.
-const CertificatePart = dynamic(
-  () => import("./certificate-part").catch(() => ({ default: () => null })),
-  { ssr: false, loading: () => <div className="h-60 border-b bg-muted" /> },
-);
 
 // Where the usual form has the names and the policies, as parts of the page's height.
 const USUAL_NAMES = 0.2;
@@ -132,7 +126,12 @@ export function FieldsForm({
   const isDone = Object.keys(reading.errors).length === 0;
 
   function change(name: FieldName, text: string) {
-    work.change({ ...work.value, texts: { ...texts, [name]: text } });
+    work.change({
+      ...work.value,
+      texts: { ...texts, [name]: text },
+      // They looked at another text then.
+      compared: withTick(compared, name, false),
+    });
     setErrors((current) => ({ ...current, [name]: undefined }));
   }
 
@@ -146,7 +145,12 @@ export function FieldsForm({
     names: FieldName[],
     isCompared: boolean,
   ) {
-    const next = names.reduce(
+    const inGroup = FIELD_GROUPS.find((group) => group.title === title)?.fields;
+    // Taking it back also counts for values that were corrected since.
+    const answered = isCompared
+      ? names
+      : (inGroup?.map(({ name }) => name) ?? names);
+    const next = answered.reduce(
       (ticks, name) => withTick(ticks, name, isCompared),
       compared,
     );

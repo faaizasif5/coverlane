@@ -16,6 +16,19 @@ import {
 
 const PHONE = { width: 375, height: 812 };
 
+/** Its list of pages names one that the file does not have. */
+const WITHOUT_ITS_PAGE = `%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [9 0 R] /Count 1 >>
+endobj
+trailer
+<< /Root 1 0 R /Size 3 >>
+%%EOF
+`;
+
 test("the review counts what needs a person and leads to it", async ({
   page,
 }) => {
@@ -68,6 +81,40 @@ test("the review counts what needs a person and leads to it", async ({
   );
   await expect(progress).not.toContainText("to fill in");
 });
+
+for (const [problem, prepare] of [
+  [
+    "has no memory left for a picture",
+    (page: Page) =>
+      page.addInitScript(() => {
+        HTMLCanvasElement.prototype.getContext = () => null;
+      }),
+  ],
+  [
+    "finds a damaged page",
+    (page: Page) =>
+      page.route("**/certificate", (route) =>
+        route.fulfill({
+          contentType: "application/pdf",
+          body: WITHOUT_ITS_PAGE,
+        }),
+      ),
+  ],
+] as const) {
+  test(`the fields still work if the browser ${problem}`, async ({ page }) => {
+    await prepare(page);
+    await openSample(page, "Hidden instructions");
+    const policy = page.getByRole("group", { name: "General liability" });
+    await expect(policy).toContainText("This part could not be shown");
+    await policy
+      .getByLabel("Limit per occurrence ($)", { exact: true })
+      .fill("250,000");
+    await expect(policy.getByText("Changed by you")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Confirm fields" }),
+    ).toBeVisible();
+  });
+}
 
 test("a phone shows the document or the fields and keeps both", async ({
   page,

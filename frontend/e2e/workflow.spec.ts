@@ -150,7 +150,7 @@ test("a new user has a certificate with an issue corrected", async ({
   await expect(group(page, "Issues found")).toContainText(VENDOR);
 
   await page.goto(vendorUrl);
-  // With this comment, the test's worker is unsure of three values in two sections.
+  // With this comment, the test's worker is unsure of five values in three sections.
   await upload(page, "complete_table.pdf", "\n%unsure\n");
   const secondCheck = page.url();
   await page.goto("/dashboard");
@@ -620,11 +620,11 @@ async function settleUnsureValues(page: Page) {
   const progress = page.getByRole("region", { name: "Progress" });
   const toCheck = page.getByText("Please check", { exact: true });
   const match = { name: /^These match the certificate/ };
-  await expect(toCheck).toHaveCount(3);
-  await expect(progress).toContainText("3 to compare");
-  await expect(progress).toContainText("4 of 6 sections ready");
+  await expect(toCheck).toHaveCount(5);
+  await expect(progress).toContainText("5 to compare");
+  await expect(progress).toContainText("3 of 6 sections ready");
   // Sections without a doubt need nothing.
-  await expect(page.getByRole("button", match)).toHaveCount(2);
+  await expect(page.getByRole("button", match)).toHaveCount(3);
 
   // The app knows where the umbrella policy is, but not the number of the auto policy.
   const part = umbrella.getByRole("region", {
@@ -635,8 +635,17 @@ async function settleUnsureValues(page: Page) {
   await expect(part.locator("[data-mark]").first()).toBeInViewport();
   await expect(auto).toContainText("does not know the exact place");
   await expect(
-    page.getByRole("region", { name: "Names on the certificate" }),
+    page.getByRole("region", { name: "Other terms on the certificate" }),
   ).toHaveCount(0);
+
+  // Both names are in view, although one is at the top of the page and the other at the bottom.
+  const names = page.getByRole("group", { name: "Names" });
+  await names.scrollIntoViewIfNeeded();
+  const nameMarks = names.locator("[data-mark]");
+  await expect(nameMarks).toHaveCount(2);
+  for (const mark of await nameMarks.all()) await expect(mark).toBeInViewport();
+  await names.getByRole("button", match).click();
+  await expect(names.getByText("Compared by you")).toHaveCount(2);
 
   await confirmFields(page);
   await expect(
@@ -659,7 +668,19 @@ async function settleUnsureValues(page: Page) {
   // It can be taken back.
   await page.keyboard.press("Space");
   await expect(toCheck).toHaveCount(2);
-  await page.keyboard.press("Space");
+  // An answer that was taken back does not return with the value.
+  const number = umbrella.getByLabel("Policy number", { exact: true });
+  const original = await number.inputValue();
+  await both.click();
+  await number.fill("Changed 1");
+  await number.fill(original);
+  await expect(toCheck).toHaveCount(1);
+  await number.fill("Changed 1");
+  await both.click();
+  await expect(both).toHaveAttribute("aria-pressed", "false");
+  await number.fill(original);
+  await expect(toCheck).toHaveCount(2);
+  await both.click();
   await expect(progress).toContainText("24 of 24 filled in");
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
