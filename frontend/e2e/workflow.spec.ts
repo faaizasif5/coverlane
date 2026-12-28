@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -109,6 +110,7 @@ test("a new user has a certificate with an issue corrected", async ({
     await expect(steps.getByText(step, { exact: true })).toBeVisible();
   }
   expect(refreshes).toBe(0);
+  const firstCheck = page.url();
 
   await page.goto("/dashboard");
   await expect(group(page, "Issues found")).toContainText(VENDOR);
@@ -166,7 +168,8 @@ test("a new user has a certificate with an issue corrected", async ({
   await openEmailedLink(page, firstLink);
   await expect(page.getByRole("link", { name: VENDOR })).toBeVisible();
 
-  await expectSampleIsNotSent(page, vendorUrl);
+  await expectOnlyCertificatesAreTaken(page, vendorUrl);
+  await expectOldSampleIsNotSent(page, firstCheck);
   await deleteVendor(page, vendorUrl);
   await deleteEverything(page);
 
@@ -306,22 +309,145 @@ async function signOut(page: Page) {
 }
 
 /** The vendor is real, so nobody should get an email about a certificate that is made up. */
-async function expectSampleIsNotSent(page: Page, vendorUrl: string) {
-  await page.goto(vendorUrl);
-  await checkSample(page, "Expired policy");
-  // Only the demo offers to break it.
+async function expectOldSampleIsNotSent(page: Page, checkUrl: string) {
+  await page.goto(checkUrl);
   await expect(
-    page.getByRole("link", { name: "See each step", exact: true }),
+    page.getByRole("link", { name: "Open in email app" }),
   ).toBeVisible();
-  await insurerOf(page, "Auto liability").fill("Placeholder Casualty Group");
-  await confirmFields(page);
-  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  execFileSync(
+    "uv",
+    [
+      "run",
+      "python",
+      "tests/integration/e2e_stack.py",
+      "sample",
+      path.basename(checkUrl),
+    ],
+    {
+      cwd: path.join(import.meta.dirname, "../../backend"),
+      env: {
+        ...process.env,
+        SUPABASE_SECRET_KEY: process.env.E2E_STORAGE_KEY,
+      },
+    },
+  );
+  await page.reload();
   await expect(
     page.getByRole("heading", {
       name: "Email approved, not sent because this was a sample",
     }),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: /email app/ })).toHaveCount(0);
+  // Only the demo offers to break it.
+  await expect(
+    page.getByRole("link", { name: "See each step", exact: true }),
+  ).toBeVisible();
+}
+
+/** What cannot be read is said before it uses up one of the day's uploads, if the browser knows. */
+async function expectOnlyCertificatesAreTaken(page: Page, vendorUrl: string) {
+  await page.goto(vendorUrl);
+  await expect(
+    page.getByRole("heading", { name: "Upload a certificate" }),
+  ).toBeVisible();
+  await expect(page.getByText("Check a sample")).toHaveCount(0);
+
+  const checks = page.getByRole("region", { name: "Checks" });
+  const before = await checks.getByRole("link", { name: /^Coverage/ }).count();
+  const send = page.getByRole("button", { name: "Upload and check" });
+  const problem = page.getByRole("alert").filter({ hasText: /./ });
+  const picture = page.getByRole("img", { name: "First page of" });
+  await choose(page, "six-pages.pdf", pdfOf(Array(6).fill("Certificate")));
+  await expect(page.getByText("6 pages", { exact: true })).toBeVisible();
+  await expect(problem).toContainText("has 6 pages");
+  await send.click();
+  await choose(page, "locked.pdf", pdfOf(["Certificate"], { locked: true }));
+  await expect(problem).toContainText("password");
+  await expect(picture).toHaveCount(0);
+  await send.click();
+  await choose(page, "large.pdf", Buffer.alloc(4 * 1024 * 1024 + 1));
+  await expect(problem).toContainText("larger than 4 MB");
+  await send.click();
+  // Sent before the browser has looked at it.
+  const looker = /pdf\.worker/;
+  await page.reload();
+  await page.route(looker, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await choose(page, "six-pages.pdf", pdfOf(Array(6).fill("Certificate")));
+  await send.click();
+  await expect(page.getByRole("button", { name: "Uploading…" })).toBeVisible();
+  await expect(problem).toContainText("has 6 pages");
+  await page.unroute(looker);
+  // None of them became a check.
+  await expect(send).toBeEnabled();
+  await page.reload();
+  await expect(checks.getByRole("link", { name: /^Coverage/ })).toHaveCount(
+    before,
+  );
+
+  // The browser cannot draw it, but only the API may judge that.
+  await choose(page, "damaged.pdf", Buffer.from("%PDF-1.7 damaged"));
+  await expect(page.locator(".react-pdf__message--error")).toBeAttached();
+  await expect(problem).toHaveCount(0);
+  await expect(picture).toHaveCount(0);
+
+  await choose(page, "invoice.pdf", pdfOf(["INVOICE 20931, total due $950"]));
+  await expect(picture).toBeVisible();
+  await expect(page.getByText("1 page", { exact: true })).toBeVisible();
+  const top = async (part: typeof picture) =>
+    (await part.boundingBox())?.y ?? 0;
+  expect(await top(picture)).toBeLessThan(
+    await top(page.getByLabel("PDF file")),
+  );
+  await send.click();
+  const newest = checks.getByRole("link", { name: /^Coverage/ });
+  await expect(newest).toHaveCount(before + 1);
+  await expect(picture).toHaveCount(0);
+  await newest.first().click();
+  await expect(
+    page.getByText("does not look like a certificate of liability insurance"),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+}
+
+async function choose(page: Page, name: string, buffer: Buffer) {
+  await page
+    .getByLabel("PDF file")
+    .setInputFiles({ name, mimeType: "application/pdf", buffer });
+}
+
+/** A PDF with a line of text on each page. */
+function pdfOf(texts: string[], { locked = false } = {}): Buffer {
+  const kids = texts.map((_, index) => `${4 + index * 2} 0 R`).join(" ");
+  const objects = [
+    "<</Type/Catalog/Pages 2 0 R>>",
+    `<</Type/Pages/Kids[${kids}]/Count ${texts.length}>>`,
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+    ...texts.flatMap((text, index) => {
+      const content = `BT /F1 14 Tf 60 700 Td (${text}) Tj ET`;
+      return [
+        `<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 3 0 R>>>>/Contents ${5 + index * 2} 0 R>>`,
+        `<</Length ${content.length}>>stream\n${content}\nendstream`,
+      ];
+    }),
+  ];
+  let file = "%PDF-1.4\n";
+  const starts = objects.map((object, index) => {
+    const start = file.length;
+    file += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return `${String(start).padStart(10, "0")} 00000 n \n`;
+  });
+  const size = objects.length + 1;
+  // Keys that no password fits.
+  const key = "ab".repeat(32);
+  const lock = `/ID[<${key}><${key}>]/Encrypt<</Filter/Standard/V 1/R 2/O<${key}>/U<${key}>/P -4>>`;
+  const end = file.length;
+  return Buffer.from(
+    `${file}xref\n0 ${size}\n0000000000 65535 f \n${starts.join("")}` +
+      `trailer<</Size ${size}/Root 1 0 R${locked ? lock : ""}>>\nstartxref\n${end}\n%%EOF`,
+  );
 }
 
 async function deleteVendor(page: Page, vendorUrl: string) {

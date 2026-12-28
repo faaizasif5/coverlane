@@ -12,7 +12,7 @@ from coverlane.api.caller import (
     CanBreak,
     CertificateStorage,
     CurrentOrganization,
-    CurrentUser,
+    Guest,
     Pool,
     Today,
     UserWithAccount,
@@ -307,14 +307,15 @@ def post_certificate(
 )
 def post_sample(
     organization_id: CurrentOrganization,
-    user_id: CurrentUser,
+    user_id: Guest,
     pool: Pool,
     today: Today,
     vendor_id: UUID,
     choice: SampleChoice,
     can_break: CanBreak,
 ) -> CheckResponse:
-    """Start checking a sample certificate, always for the same date and without the LLM."""
+    """Start checking a sample certificate in the demo, always for the same date and without the
+    LLM."""
     if choice.fault and not can_break:
         raise BreakItOffError
     with organization_transaction(pool, organization_id) as connection:

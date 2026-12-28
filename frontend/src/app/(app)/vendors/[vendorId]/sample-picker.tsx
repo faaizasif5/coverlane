@@ -36,13 +36,7 @@ const SAMPLES: { sample: Sample; name: string; description: string }[] = [
   },
 ];
 
-export function SamplePicker({
-  vendorId,
-  isGuest,
-}: {
-  vendorId: string;
-  isGuest: boolean;
-}) {
+export function SamplePicker({ vendorId }: { vendorId: string }) {
   const [result, submit, pending] = useActionState(
     (_previous: ActionResult, form: FormData) => checkSample(vendorId, form),
     {},
@@ -56,8 +50,6 @@ export function SamplePicker({
           <CardDescription>
             Made-up certificates, checked for {formatDate(SAMPLE_DAY)}. The AI’s
             replies were saved earlier.
-            {!isGuest &&
-              " They name other companies, so you also see issues about the names."}
           </CardDescription>
         </CardHeader>
         <form action={submit}>

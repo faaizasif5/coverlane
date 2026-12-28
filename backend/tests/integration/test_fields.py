@@ -622,6 +622,28 @@ def test_a_file_that_is_not_what_was_uploaded_fails_the_run_at_once(
     assert failure_reason(admin, run_id) == reason
 
 
+def test_a_file_that_is_not_a_certificate_is_refused_without_the_llm(
+    admin: psycopg.Connection, worker_pool: ConnectionPool, tenant: Tenant, tmp_path: Path
+) -> None:
+    file = tmp_path / "invoice.pdf"
+    canvas = Canvas(str(file))
+    canvas.drawString(60, 700, "INVOICE 20931, total due $59,950.00")
+    canvas.save()
+    use_certificate(admin, tenant, file)
+    run_id = add_run(admin, tenant, as_of=IN_FORCE, confirmed=False)
+    add_job(admin, tenant, run_id)
+    # It would fail the run for another reason.
+    llm = FailingLlm(LlmProblem.REJECTED)
+    pictures = PictureReader(draw_page_safely, llm)
+    reader = CertificateReader(FolderStorage(tmp_path), read_pdf_safely, llm, pictures=pictures)
+
+    Worker(worker_pool, partial(handler.run_check, reader, llm)).run_next_job()
+
+    assert run_status(admin, run_id) == "failed"
+    assert job_statuses(admin, run_id) == ["failed"], "another try cannot help"
+    assert failure_reason(admin, run_id) == "not_a_certificate"
+
+
 def test_an_unsupported_pdf_fails_and_the_worker_takes_the_next_job(
     admin: psycopg.Connection,
     worker_pool: ConnectionPool,

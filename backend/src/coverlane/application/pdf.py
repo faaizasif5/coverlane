@@ -14,6 +14,8 @@ class PdfProblem(StrEnum):
     # Reading it would take too much time or memory.
     TOO_COMPLEX = "too_complex"
     UNREADABLE = "unreadable"
+    # Readable, but another kind of document.
+    NOT_A_CERTIFICATE = "not_a_certificate"
 
 
 class UnsupportedPdfError(CheckError):

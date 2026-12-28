@@ -11,7 +11,12 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg_pool import ConnectionPool
 
-from coverlane.api.errors import DemoEndedError, NoOrganizationError, NotForGuestsError
+from coverlane.api.errors import (
+    DemoEndedError,
+    GuestsOnlyError,
+    NoOrganizationError,
+    NotForGuestsError,
+)
 from coverlane.application.members import find_organization, has_ended
 from coverlane.application.storage import Storage
 from coverlane.infrastructure.access_tokens import AccessTokens, InvalidTokenError, TokenUser
@@ -65,6 +70,12 @@ def _user_with_account(caller: Caller) -> UUID:
     return caller.id
 
 
+def _guest(caller: Caller) -> UUID:
+    if not caller.is_guest:
+        raise GuestsOnlyError
+    return caller.id
+
+
 def _can_break(request: Request, caller: Caller) -> bool:
     return request.app.state.break_it_enabled and caller.is_guest
 
@@ -74,6 +85,8 @@ CurrentUser = Annotated[UUID, Depends(_current_user)]
 CanBreak = Annotated[bool, Depends(_can_break)]
 # For what guests of the demo may not do.
 UserWithAccount = Annotated[UUID, Depends(_user_with_account)]
+# For what only the demo has, such as samples (ADR 38).
+Guest = Annotated[UUID, Depends(_guest)]
 
 
 def _current_organization(pool: Pool, caller: Caller) -> UUID:

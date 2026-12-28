@@ -16,7 +16,7 @@ It is an early version that clients try with their own certificates (ADR 36). Co
 
 ## 2. Core workflow
 
-1. The user uploads a certificate PDF or picks a sample.
+1. The user uploads a certificate PDF, or picks a sample in the demo. A file that is not a certificate is refused before any AI call (ADR 38).
 2. Extract the fields, each with the page and bounding box it came from.
 3. Pause for a person to confirm or correct the fields. This happens for every certificate, with unconfirmed, unclear and missing fields highlighted (ADR 9).
 4. Check the confirmed fields against the organization's requirements in deterministic code. The LLM never decides whether a rule passes.
@@ -191,7 +191,7 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 
 **Accounts.** The browser talks only to the Next.js server, which calls the API with the user's access token (ADR 14). Google sign-in and guest mode at launch. Google sends people back to our own server, which hands the result to Supabase (ADR 37). Sign-in by emailed link is built but switched off until SMTP is configured, because Supabase's built-in email reaches only the project team. There are no passwords, except for the local sample account. A new user names their company once, which creates their organization with sample requirements (ADR 18).
 
-**Guest mode.** "Try the demo" opens an isolated temporary workspace with sample data and no signup. It ends after 24 hours and is then deleted. Guests use samples only. Signed-in users upload their own certificates, up to five a day (ADR 19). The form asks for ones that they may share, and says that an outside AI service reads them (ADR 36).
+**Guest mode.** "Try the demo" opens an isolated temporary workspace with sample data and no signup. It ends after 24 hours and is then deleted. Guests use samples only, and only guests can (ADR 38). Signed-in users upload their own certificates, up to five a day (ADR 19). The form asks for ones that they may share, and says that an outside AI service reads them (ADR 36). It shows the first page of the chosen file, and refuses too many pages or a password before the upload.
 
 **LLM quota.** Samples use saved LLM replies, are clearly labeled, and never call the LLM. When the quota runs out, uploads show a "try again later" state (ADR 19).
 
