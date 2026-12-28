@@ -2,11 +2,32 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { openEmail, openSample } from "./demo";
 
+import { deliveryOf } from "../src/app/(app)/checks/[checkId]/delivery";
 import type { ReviewedField } from "../src/lib/api/checks";
+import type { Organization } from "../src/lib/api/organization";
 import { formatDate, withReadableDates } from "../src/lib/dates";
-import { FIELD_GROUPS, progressOf, readAnswers } from "../src/lib/fields";
+import {
+  comparing,
+  FIELD_GROUPS,
+  progressOf,
+  readAnswers,
+  sourceOf,
+} from "../src/lib/fields";
 
 const PHONE = { width: 375, height: 812 };
+
+/** Its list of pages names one that the file does not have. */
+const WITHOUT_ITS_PAGE = `%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [9 0 R] /Count 1 >>
+endobj
+trailer
+<< /Root 1 0 R /Size 3 >>
+%%EOF
+`;
 
 test("the review counts what needs a person and leads to it", async ({
   page,
@@ -14,7 +35,8 @@ test("the review counts what needs a person and leads to it", async ({
   // Its hidden text asks for a higher limit, so the app is not sure of three fields.
   await openSample(page, "Hidden instructions");
   const progress = page.getByRole("region", { name: "Progress" });
-  await expect(progress).toContainText("21 of 24 filled in, 3 need you");
+  await expect(progress).toContainText("3 to fill in");
+  await expect(progress).toContainText("4 of 6 sections ready");
   const policy = page.getByRole("group", { name: "General liability" });
   await expect(policy.getByText("Unclear")).toHaveCount(2);
   await page.getByRole("button", { name: "Confirm fields" }).click();
@@ -38,12 +60,13 @@ test("the review counts what needs a person and leads to it", async ({
     .getByLabel("Aggregate limit ($)", { exact: true })
     .fill("500,000");
   await expect(policy.getByText("Unclear")).toHaveCount(0);
-  await expect(progress).toContainText("23 of 24 filled in, 1 needs you");
+  await expect(progress).toContainText("1 to fill in");
+  await expect(progress).toContainText("5 of 6 sections ready");
   await page
     .getByLabel("Holder is an additional insured", { exact: true })
     .selectOption("no");
   await expect(progress).toContainText("24 of 24 filled in");
-  await expect(progress).not.toContainText("needs you");
+  await expect(progress).not.toContainText("to fill in");
   await expect(
     progress.getByRole("button", { name: "Go to the next one" }),
   ).toHaveCount(0);
@@ -51,13 +74,47 @@ test("the review counts what needs a person and leads to it", async ({
   // Saying that a value is not there also settles it, without counting it as filled in.
   const insurer = policy.getByLabel("Insurer", { exact: true });
   await insurer.fill("");
-  await expect(progress).toContainText("23 of 24 filled in, 1 needs you");
+  await expect(progress).toContainText("1 to fill in");
   await policy.getByLabel("Not on the certificate: Insurer").check();
   await expect(progress).toContainText(
     "23 of 24 filled in, 1 not on the certificate",
   );
-  await expect(progress).not.toContainText("needs you");
+  await expect(progress).not.toContainText("to fill in");
 });
+
+for (const [problem, prepare] of [
+  [
+    "has no memory left for a picture",
+    (page: Page) =>
+      page.addInitScript(() => {
+        HTMLCanvasElement.prototype.getContext = () => null;
+      }),
+  ],
+  [
+    "finds a damaged page",
+    (page: Page) =>
+      page.route("**/certificate", (route) =>
+        route.fulfill({
+          contentType: "application/pdf",
+          body: WITHOUT_ITS_PAGE,
+        }),
+      ),
+  ],
+] as const) {
+  test(`the fields still work if the browser ${problem}`, async ({ page }) => {
+    await prepare(page);
+    await openSample(page, "Hidden instructions");
+    const policy = page.getByRole("group", { name: "General liability" });
+    await expect(policy).toContainText("This part could not be shown");
+    await policy
+      .getByLabel("Limit per occurrence ($)", { exact: true })
+      .fill("250,000");
+    await expect(policy.getByText("Changed by you")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Confirm fields" }),
+    ).toBeVisible();
+  });
+}
 
 test("a phone shows the document or the fields and keeps both", async ({
   page,
@@ -182,7 +239,7 @@ test("missing fields need one tick for their group, or their values", () => {
     remarks: null,
   });
   expect(Object.keys(open.errors)).toEqual(["Umbrella"]);
-  expect(progressOf(open)).toBe("19 of 24 filled in, 5 need you");
+  expect(progressOf(open)).toBe("5 to fill in");
 
   const ticked = readAnswers(fields, {
     texts,
@@ -225,13 +282,13 @@ test("a value to check stays one until it really changes", () => {
 
   // Written differently, it is still the value that nobody has compared.
   for (const text of ["5,000,000", "5000000", " $5,000,000 "]) {
-    expect(read(text).errors["umbrella_limit"]).toContain("Compare it");
+    expect(read(text).errors[comparing("Umbrella")]).toContain("Compare");
+    expect(read(text).toCompare).toBe(1);
     expect(read(text, ["umbrella_limit"]).compared).toEqual(["umbrella_limit"]);
   }
   for (const text of ["4,000,000", ""]) {
-    expect(read(text, ["umbrella_limit"]).errors["umbrella_limit"]).toBe(
-      undefined,
-    );
+    expect(read(text).errors["umbrella_limit"]).toBe(undefined);
+    expect(read(text).errors[comparing("Umbrella")]).toBe(undefined);
     expect(read(text, ["umbrella_limit"]).compared).toEqual([]);
   }
 });
@@ -284,14 +341,16 @@ test("one answer about the remarks settles what waits only for them", () => {
   const open = read(null);
   expect(Object.keys(open.errors)).toEqual([
     "remarks",
-    "auto_liability_expiry_date",
+    comparing("Auto liability"),
     ...umbrella,
   ]);
-  expect(progressOf(open)).toBe("18 of 24 filled in, 7 need you");
+  expect(progressOf(open)).toBe(
+    "1 question to answer, 1 to compare, 5 to fill in",
+  );
 
   const yes = read(false);
   expect(Object.keys(yes.errors)).toEqual([
-    "auto_liability_expiry_date",
+    comparing("Auto liability"),
     ...umbrella,
   ]);
   expect(yes.remarksChangeNothing).toBe(false);
@@ -317,6 +376,29 @@ test("a date looks the same everywhere and never breaks across lines", () => {
   const name =
     'The insured is "Since 2001-01-01 Example LLC", not "Other LLC".';
   expect(withReadableDates(name)).toBe(name);
+});
+
+test("an email about a sample is never offered for sending by an account", () => {
+  const account = { demo_ends_at: null } as Organization;
+  expect(deliveryOf(account, { sample: "expired" })).toBe("sample");
+  expect(deliveryOf(account, { sample: null })).toBe("by_person");
+  const demo = { demo_ends_at: "2026-12-29T00:00:00Z" } as Organization;
+  expect(deliveryOf(demo, { sample: "expired" })).toBe("test_inbox");
+});
+
+test("the source of a letter in a column explains itself", () => {
+  const field = (quote: string): ReviewedField => ({
+    name: "additional_insured",
+    status: "found",
+    value: "yes",
+    confirmed_value: null,
+    evidence: { page: 1, quote, box: { left: 0, top: 0, right: 1, bottom: 1 } },
+  });
+  expect(sourceOf(field("y"))).toBe("Marked “Y” on page 1");
+  expect(sourceOf(field("Additional insured: Yes"))).toBe(
+    "Page 1: “Additional insured: Yes”",
+  );
+  expect(sourceOf({ ...field("y"), evidence: null })).toBeNull();
 });
 
 test("a finished review compares the confirmed dates with the day", async ({

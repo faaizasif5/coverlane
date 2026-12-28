@@ -2,7 +2,7 @@
 
 **Catch insurance gaps before work starts.**
 
-General contractors must confirm that each subcontractor is insured before work starts. Coverlane reads the insurance certificate, compares it with the company's requirements, and drafts the follow-up email. A person confirms what was read and approves every email.
+General contractors must confirm that each subcontractor is insured before work starts. Coverlane reads the certificate of liability insurance (ACORD 25), compares it with the company's requirements, and drafts the follow-up email. A person confirms what was read and decides on every email.
 
 **[Open the live app](https://coverlane-beta.vercel.app)**
 
@@ -19,7 +19,7 @@ This is an early version. You can try it with made-up samples, or sign in and ch
 
 Samples use AI replies that we saved earlier from the real model, so they never use up the AI quota. Everything else runs live. The demo is deleted after 24 hours.
 
-To check your own certificates, sign in with Google. The AI then reads each PDF live, and you send the approved email from your own email app. You can delete a vendor, or everything with your account. Every company and certificate in the demo is invented.
+To check your own certificates, sign in with Google. The AI then reads each PDF live, and you send the email from your own email app if you like. You can delete a vendor, or everything with your account. Every company and certificate in the demo is invented.
 
 ![The overview: one vendor with issues found, one with no issues found, and one not checked yet](docs/images/overview.png)
 
@@ -33,7 +33,8 @@ flowchart TD
     confirm --> rules[Code applies eight rules]
     rules -->|No issues found| finish[Finish]
     rules -->|Issues found| draft[AI drafts an email, and code checks its facts]
-    draft --> approve{{A person approves, edits or rejects it}}
+    draft -->|With an account| finish
+    draft -->|In the demo| approve{{A person approves, edits or rejects it}}
     approve -->|Rejected| finish
     approve -->|Approved| send[Send to the test inbox, exactly once]
     send --> finish
@@ -75,7 +76,7 @@ These choices matter most:
 - **A crash never sends an email twice.** Each approval has one idempotency key, and the inbox refuses a second email with the same key. Tests kill the real worker before approval, after approval, and between sending and saving. ([ADR 2](docs/adr/0002-postgres-job-queue.md), [3](docs/adr/0003-langgraph-state.md), [5](docs/adr/0005-email-outbox.md))
 - **The AI never decides whether a requirement is met.** It lists values and where they are. Code confirms them against the document and applies the rules, and a person confirms every field before that. ([ADR 9](docs/adr/0009-person-confirms-extraction.md), [12](docs/adr/0012-requirements-and-name-matching.md))
 - **Documents are untrusted.** Each PDF is read in its own process with time and memory limits, and without any key. Text inside it is data, never an instruction. ([ADR 10](docs/adr/0010-read-pdfs-in-a-separate-process.md))
-- **The AI's emails are checked too.** Code refuses a draft that leaves out one of the facts or adds an amount, a date or a link, and then uses fixed wording. It cannot judge meaning, so a person still approves every email. ([ADR 13](docs/adr/0013-llm-drafts-are-checked-by-code.md))
+- **The AI's emails are checked too.** Code refuses a draft that leaves out one of the facts or adds an amount, a date or a link, and then uses fixed wording. It cannot judge meaning, so a person approves or sends every email. ([ADR 13](docs/adr/0013-llm-drafts-are-checked-by-code.md))
 - **Companies cannot see each other's data.** Both the queries and Postgres row-level security enforce it, and the app's database roles cannot turn that off. ([ADR 4](docs/adr/0004-tenant-isolation.md))
 - **You can break it on purpose.** The demo makes a step fail once, and the normal code recovers. Only the wait after a crash is shorter than usual. ([ADR 20](docs/adr/0020-break-a-run-on-purpose.md))
 
@@ -96,12 +97,12 @@ Percentages are rounded, and each test used the newest version at that time. Fou
 
 Reading a synthetic certificate from its text took about 5 seconds on the live hosts, measured once. Reading a picture was not timed there. [How we test, what fails and why](docs/evals.md)
 
-**Tests:** more than 1,500 backend tests and 62 browser tests run on every pull request. Some of them kill the real worker in the middle of a run.
+**Tests:** more than 1,500 backend tests and 76 browser tests run on every pull request. Some of them kill the real worker in the middle of a run.
 
 ## Scope
 
 - **A person stays in the loop.** We would only change that at 90% confirmed fields and no wrong value, on real certificates.
-- **It reads PDFs of up to five pages that contain text.** Longer files, files with very much text, scans without a text layer and filled-in PDF forms are refused with a message.
+- **It reads one kind of document: certificates of liability insurance (ACORD 25),** as PDFs of up to five pages that contain text. Other documents, longer files, files with very much text, scans without a text layer and filled-in PDF forms are refused with a message.
 - **It is an early version.** It runs on free plans without backups or monitoring, so keep your originals. It does not send emails itself: the demo has a test inbox, and people with an account send them from their own email app. When the shared free AI limit is used up, scans are read from their text only, with worse results.
 
 ## Run it locally

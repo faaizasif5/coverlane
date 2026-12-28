@@ -6,7 +6,7 @@ This is the agreed scope. Change it through a pull request. Decisions and their 
 
 ## 1. Goal
 
-General contractors must confirm that each subcontractor has valid insurance before work starts. Many do this by reading PDF certificates and chasing corrections by email. Coverlane extracts the certificate, checks it against the organization's requirements, and drafts the follow-up email for a person to approve.
+General contractors must confirm that each subcontractor has valid insurance before work starts. Many do this by reading PDF certificates and chasing corrections by email. Coverlane extracts the certificate, checks it against the organization's requirements, and drafts the follow-up email. A person decides whether to use it.
 
 It is an early version that clients try with their own certificates (ADR 36). Constraints:
 
@@ -16,13 +16,13 @@ It is an early version that clients try with their own certificates (ADR 36). Co
 
 ## 2. Core workflow
 
-1. The user uploads a certificate PDF or picks a sample.
+1. The user uploads a certificate PDF, or picks a sample in the demo. A file that is not a certificate is refused before any AI call (ADR 38).
 2. Extract the fields, each with the page and bounding box it came from.
 3. Pause for a person to confirm or correct the fields. This happens for every certificate, with unconfirmed, unclear and missing fields highlighted (ADR 9).
 4. Check the confirmed fields against the organization's requirements in deterministic code. The LLM never decides whether a rule passes.
 5. If there are issues, an LLM drafts an email asking the vendor for a fix. Code checks its facts, and fixed wording is used if there is no usable draft (ADR 13).
-6. Pause for a person to approve, edit or reject the draft.
-7. On approval, send it to a fake in-app inbox. People with an account then send it themselves from their own email app (ADR 35).
+6. With an account, the check then finishes. The person can change the draft and send it from their own email app, or ignore it (ADR 39).
+7. In the demo, pause for a person to approve, edit or reject the draft. On approval, send it to a fake in-app inbox.
 8. When a corrected certificate arrives, start a new check linked to the vendor's newest check that has a result.
 9. After a crash at any point, resume without repeating a completed side effect.
 
@@ -38,8 +38,9 @@ load -> extract -> verify evidence -> PAUSE: confirm fields
                        +-----------------+
                      issues          no issues
                         v                v
-                   draft email         finish
-                        v
+                   draft email -----> finish
+                        |     account
+                        v demo
                      PAUSE: approval -- reject -> finish
                         | approve (exact draft version)
                         v
@@ -182,7 +183,7 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 | Overview | How many vendors there are, have issues, expire soon, have no issues or were not checked. Vendors grouped by their newest result: issues found, expiring within 30 days, or no issues found. A newer certificate that has no result yet is shown as a note, so known issues stay visible. |
 | Vendors | All vendors with status, first issue and latest check. Search by name or email, and filter by status. The search is still there after going back. |
 | Vendor page | Policies that have expired since the newest result or will within 30 days. Each check with its issues, and what a corrected certificate fixed, left open or added. It says if the requirements changed in between. |
-| Review screen | Document with highlighted evidence on the left (ADR 16), with zoom and page buttons. On the right, the fields to confirm or correct, then the findings and the email to approve. An unconfirmed value is filled in and marked "Please check", and needs a correction or an "I compared it with the certificate" tick, which the API also requires. If remarks are the only doubt about some fields, the page shows those lines first and asks once whether they change a policy (ADR 32). Every unclear field needs a value or a "Not on the certificate" tick, and so does every policy with missing fields. A bar counts what is filled in and what still needs a person, and leads to the next one. What a person typed stays while they look at other pages of the app, and most browsers ask before a reload loses it (ADR 34). The email's address, subject and text can be edited while approving it. Rejecting it asks first, because that ends the check. People with an account then copy the approved email or open it in their own email app, except for a sample's (ADR 35). A finished check shows the confirmed policy dates against the day it is about. A small screen shows either the document or the fields. |
+| Review screen | Document with highlighted evidence on the left (ADR 16), with zoom and page buttons. On the right, the fields to confirm or correct, then the findings and the email. An unconfirmed value is filled in and marked "Please check", and needs a correction or "These match the certificate", one button for each section, which the API also requires. That part of the certificate is right above the values (ADR 26). If remarks are the only doubt about some fields, the page shows those lines first and asks once whether they change a policy (ADR 32). Every unclear field needs a value or a "Not on the certificate" tick, and so does every policy with missing fields. A bar counts what is left to compare and to fill in, and leads to the next one. What a person typed stays while they look at other pages of the app, and most browsers ask before a reload loses it (ADR 34). A bar above both shows the four stages and what each one did or needs. While the app works, the live steps are on the right. The email's address, subject and text can be edited. With an account, people copy it or open it in their own email app, except for a sample's, and the check is already finished (ADR 39). In the demo, they approve or reject it. Rejecting asks first, because that ends the check. A finished check shows the confirmed policy dates against the day it is about. A small screen shows either the document or the fields. |
 | Agent run page | Live steps (ADR 17), how long the automatic ones took, their technical details, and for guests a "Break it" panel |
 | Welcome | Asks a new user for their company's name |
 | Edit vendor | The vendor's name and address, and deleting it with its checks, files and emails (ADR 35) |
@@ -191,7 +192,7 @@ Rules only see confirmed fields. Each returns `pass` or `issue`, plus a reason a
 
 **Accounts.** The browser talks only to the Next.js server, which calls the API with the user's access token (ADR 14). Google sign-in and guest mode at launch. Google sends people back to our own server, which hands the result to Supabase (ADR 37). Sign-in by emailed link is built but switched off until SMTP is configured, because Supabase's built-in email reaches only the project team. There are no passwords, except for the local sample account. A new user names their company once, which creates their organization with sample requirements (ADR 18).
 
-**Guest mode.** "Try the demo" opens an isolated temporary workspace with sample data and no signup. It ends after 24 hours and is then deleted. Guests use samples only. Signed-in users upload their own certificates, up to five a day (ADR 19). The form asks for ones that they may share, and says that an outside AI service reads them (ADR 36).
+**Guest mode.** "Try the demo" opens an isolated temporary workspace with sample data and no signup. It ends after 24 hours and is then deleted. Guests use samples only, and only guests can (ADR 38). Signed-in users upload their own certificates, up to five a day (ADR 19). The form asks for ones that they may share, and says that an outside AI service reads them (ADR 36). It shows the first page of the chosen file, and refuses too many pages or a password before the upload.
 
 **LLM quota.** Samples use saved LLM replies, are clearly labeled, and never call the LLM. When the quota runs out, uploads show a "try again later" state (ADR 19).
 

@@ -7,6 +7,8 @@ import type { Review } from "@/lib/api/checks";
 
 /** Where the forms of a check keep what was typed. */
 export const typedFields = (checkId: string) => `fields/${checkId}`;
+/** For an email that is no step of the check, so nothing says when it is over. */
+export const typedDraft = (checkId: string) => `draft/${checkId}`;
 export const typedEmails = (checkId: string) => `email/${checkId}/`;
 
 /** Forgets all that was typed for a check. */
@@ -15,6 +17,7 @@ export function forgetTyped(
   checkId: string,
 ) {
   kept.delete(typedFields(checkId));
+  kept.delete(typedDraft(checkId));
   forgetEmails(kept, checkId);
 }
 

@@ -113,6 +113,12 @@ _COLUMNS: Mapping[FieldName, Mapping[str, Box]] = {
 _NO_REMARKS = RemarkAnswers(additional_insured=None, waiver_of_subrogation=None)
 # The number that insurers have on the form, if it touches the name.
 _COMPANY_NUMBER = re.compile(r"\d{5}$")
+# What follows the name of the holder, if the name does not go on.
+_ADDRESS = re.compile(r"\d|^p\W*o\W*box\b|^att|^c\W?o\b|,\s*[a-z]{2}\W*$", re.I)
+_A_WORD = re.compile(r"[^\W\d_]{3}")
+# How far below the next line of a box is, which starts at about the same place.
+_SAME_LINE, _NEXT_LINE = 3, 18
+_SAME_LEFT = 12
 # Nobody reads a longer list with care.
 _MOST_REMARKS = 5
 
@@ -160,6 +166,8 @@ class _Comparison:
             if name.startswith(policy) and name not in LIMITS
         }
         doubtful |= {name for name in LIMITS if self._lacks_a_limit(name)} | limits_cut_off(seen)
+        if any(self._goes_on_below(match) for match in seen[FieldName.CERTIFICATE_HOLDER]):
+            doubtful.add(FieldName.CERTIFICATE_HOLDER)
         with_dates = self._policies_with_dates
         remarks: list[_Remark] = []
         for line in self._free_text:
@@ -547,6 +555,22 @@ class _Comparison:
             for name, place in places.items()
         }
 
+    def _goes_on_below(self, name: Match) -> bool:
+        """Whether the next line of the box looks like more of the name, not like an address."""
+        left, top = _left(name), _top(name.line)
+        for line in sorted(self._lines, key=_top):
+            distance = (_top(line) - top) / self._scale
+            if not _SAME_LINE < distance <= _NEXT_LINE:
+                continue
+            same_left = [
+                w for w in line.words if abs(w.box.left - left) <= _SAME_LEFT * self._scale
+            ]
+            if same_left:
+                run = _box_from(same_left[0], line, _NEXT_BOX * self._scale)
+                text = text_of(run)
+                return bool(_A_WORD.search(text)) and not _ADDRESS.search(text)
+        return False
+
     def _names_on_page(self, value: FieldValue, kind: str) -> list[Match]:
         return [
             Match(value, line, [run])
@@ -760,6 +784,12 @@ def _beside(run: _Run, line: Line, next_box: float) -> list[Word]:
         found.append(word)
         right = word.box.right
     return found
+
+
+def _box_from(first: Word, line: Line, next_box: float) -> _Run:
+    """Return the word with the words of the same box after it."""
+    after = [w for w in _beside((first,), line, next_box) if w.box.left > first.box.left]
+    return (first, *after)
 
 
 def _likeness(wanted: str, text: str) -> float:

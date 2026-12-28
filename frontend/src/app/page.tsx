@@ -43,9 +43,9 @@ export default async function HomePage() {
           </h1>
           <div className="mt-5 grid gap-x-16 gap-y-6 sm:mt-8 lg:grid-cols-[7fr_5fr]">
             <p className="max-w-[42ch] text-muted-foreground sm:text-lg lg:text-xl">
-              {brand.name} reads each subcontractor’s certificate, compares it
-              with what you require, and drafts the email that asks for the
-              rest.
+              {brand.name} reads each subcontractor’s certificate of insurance
+              (ACORD 25), compares it with what you require, and drafts the
+              email that asks for the rest.
             </p>
             <div className="space-y-3">
               <Start />
@@ -78,9 +78,9 @@ export default async function HomePage() {
             You correct what was read. Then fixed rules, never AI, compare it
             with your requirements.
           </Step>
-          <Step title="You approve the email" picture={<EmailPart />}>
+          <Step title="You decide on the email" picture={<EmailPart />}>
             If something is missing or expired, the follow-up is already
-            written. Nothing is sent until you say so.
+            written. Change it, send it yourself, or leave it.
           </Step>
         </ol>
       </section>
@@ -117,13 +117,17 @@ export default async function HomePage() {
           Good to know
         </h2>
         <dl className="grid gap-x-16 gap-y-8 sm:grid-cols-2">
+          <Fact title="Made for one document">
+            It reads US certificates of liability insurance, usually the ACORD
+            25 form. It does not read policies, invoices or other forms.
+          </Fact>
           <Fact title="A person decides">
             It can be wrong, so you confirm every certificate. “No issues found”
             still means: please review.
           </Fact>
           <Fact title="You send the email">
-            {brand.name} writes it, and you send it from your own email app once
-            you approve it. In the demo, it goes to a test inbox instead.
+            {brand.name} writes it, and you send it from your own email app if
+            you like. In the demo, you approve it, and it goes to a test inbox.
           </Fact>
           {isDemoEnabled() && (
             <Fact title="The demo uses saved AI replies">
@@ -317,7 +321,7 @@ function EmailPart() {
         certificate showing an active General liability coverage.
       </p>
       <p className="border-t bg-muted/60 px-5 py-3 text-muted-foreground">
-        Waiting for your approval
+        Ready for you to change or send
       </p>
     </Part>
   );

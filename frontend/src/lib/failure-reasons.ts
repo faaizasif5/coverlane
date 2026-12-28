@@ -14,6 +14,8 @@ const NEEDS_ANOTHER_FILE: Record<string, string> = {
     "This looks like a scan, which is not supported yet. Please upload the original PDF.",
   filled_form:
     "Filled-in PDF forms are not supported yet. Please upload a different file.",
+  not_a_certificate:
+    "This does not look like a certificate of liability insurance (ACORD 25). Please upload the certificate itself, not a policy or an invoice.",
   no_text: "The document has no text. Please upload a different file.",
   too_complex: UNREADABLE,
   unreadable: UNREADABLE,

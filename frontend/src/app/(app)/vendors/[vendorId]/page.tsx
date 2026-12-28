@@ -4,7 +4,7 @@ import Link from "next/link";
 import { cn } from "cn";
 
 import { LoadProblem } from "@/components/load-problem";
-import { Page } from "@/components/page";
+import { ALL_VENDORS, Page } from "@/components/page";
 import { SampleNote } from "@/components/sample-note";
 import { StandingBadge, standingOf } from "@/components/standing";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ import { UploadForm } from "./upload-form";
 
 export const metadata: Metadata = { title: `Vendor | ${brand.name}` };
 
-const CRUMBS = [{ label: "Vendors", href: "/vendors" }];
+const CRUMBS = [ALL_VENDORS];
 
 export default async function VendorPage({
   params,
@@ -78,8 +78,12 @@ export default async function VendorPage({
             checks.length > 0 ? "lg:order-first" : "order-first",
           )}
         >
-          {!isGuest && <UploadForm vendorId={vendorId} />}
-          <SamplePicker vendorId={vendorId} isGuest={isGuest} />
+          {/* Someone's own vendors never get made-up certificates. */}
+          {isGuest ? (
+            <SamplePicker vendorId={vendorId} />
+          ) : (
+            <UploadForm vendorId={vendorId} />
+          )}
         </div>
       </div>
     </Page>

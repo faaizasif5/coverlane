@@ -1,4 +1,4 @@
-import { CheckStatus } from "@/components/check-status";
+import { CheckStatus, needsPerson, OpenCheck } from "@/components/check-status";
 import type { ListedVendor } from "@/lib/api/vendors";
 
 /** What happens now, unless the newest check has finished and is the one shown. */
@@ -17,6 +17,9 @@ export function CheckProgress({ vendor }: { vendor: ListedVendor }) {
         <span className="text-muted-foreground">New certificate:</span>
       )}
       <CheckStatus status={check.status} />
+      {needsPerson(check.status) && (
+        <OpenCheck check={check} about={vendor.name} />
+      )}
     </div>
   );
 }

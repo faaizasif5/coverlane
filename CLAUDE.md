@@ -67,6 +67,7 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - **Every write made for a job calls `require_lease()` first,** in the same transaction. Otherwise a worker that lost its lease could overwrite newer work.
 - **A workflow node can run more than once.** Keep each side effect in its own node with an idempotency key (ADRs 3 and 5).
 - **Workflow nodes use the database only inside `_step()`.** LangGraph saves the text of a node's error, which could contain customer data.
+- **Refusing a real certificate is worse than reading a wrong file** (ADR 38). Measure any change to `recognition.py` on real certificates, and on damaged copies of them.
 - **A person confirms every certificate before the rules run** (ADR 9). One eval run met our pass mark, but only on simple synthetic layouts, so never skip this when all fields look certain.
 - **The worker reads PDFs only through `read_pdf_safely`** (ADR 10). `read_pdf` has no time or memory limit.
 - **A storage path is made by our server or read from a row of the current organization,** never taken from the caller. The storage key can read every file (ADR 15).
@@ -77,6 +78,7 @@ Use `pnpm`, never `npm` or `npx`: npm refuses to run here unless the system Node
 - **The places in `form_layout.py` belong to one edition of the form** (ADR 29). Never widen them for another one. A page that does not fit is compared by its labels.
 - **Neither host may go back to before v0.6.0** (ADR 26). The live app reads pictures, and older versions cannot show the values that this saves.
 - **Storage answers a missing file with status 400.** Read the `code` in its reply, never only the status.
+- **Only a demo's check waits for a decision on the email** (ADR 39). Older checks of accounts can still be waiting, so keep their form. The app never says that such an email was sent.
 - **Decisions are read from `approvals`, not passed to LangGraph** with `Command(resume=...)` (ADR 3).
 
 ## Gotchas

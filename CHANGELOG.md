@@ -2,6 +2,44 @@
 
 Notable changes to Coverlane, one entry per release.
 
+## v0.11.0 - 2026-12-28
+
+The app is easier to follow. A day of testing with real public certificates showed that it did the work, but not what it was doing, what it needed or where to go next. Now an upload opens its check and shows each step live, a person confirms sections instead of single values, and a file that is not a certificate is refused.
+
+### Added
+
+- A check shows its steps while the app works, and four stages on top: Read, You confirm, Compare, Result ([ADR 39](docs/adr/0039-a-check-ends-with-its-result.md))
+- The part of the certificate that a section is about, right above the values that need a look
+- A picture of the chosen file before it is uploaded, with its number of pages. A password, more than 5 pages or more than 4 MB is reported before an upload is used up
+- A "Review" or "View" button for each check in the lists, and a way back on every page of the app
+- The name of the document that the app reads, ACORD 25, on the landing page, the sign-in page and the upload form
+
+### Changed
+
+- One button per section, "These match the certificate", answers for all its values marked "Please check". Before, each value had its own tick. Changing a value takes its answer back ([ADR 26](docs/adr/0026-please-check.md))
+- The bar below the fields says what is left, such as "21 to compare, 1 to fill in, 2 of 6 sections ready"
+- With an account, a check ends with its result. The email below it can be changed, copied, opened in an email app or ignored. Checks that already wait for a decision can still be decided, and the demo works as before
+- A file that does not look like a certificate of liability insurance is refused before the AI reads it. A scan that is too damaged to judge is still read ([ADR 38](docs/adr/0038-only-certificates-are-read.md))
+- If the name of the certificate holder seems to go on in the next line, a person compares it ([ADR 27](docs/adr/0027-reading-pictures.md))
+- Only the demo has samples. Older sample checks of accounts stay visible
+
+### Fixed
+
+- Fields side by side line up, however long their labels are
+- Fields are no longer gray on a computer with a dark design
+
+### Migration
+
+None.
+
+### Known gaps
+
+- One answer per section protects less than one per value. In our trial, 17% of the values marked "Please check" were wrong.
+- The refusal is not perfect: of nine other documents, one passed as a certificate. A refused file still counts toward the five uploads a day.
+- On our 60 real certificates, one wrong name of a holder still counts as read.
+- With an account, nothing records whether somebody used the email. Changes to it stay only in the browser tab.
+- On old scans with damaged text, most values still need a look.
+
 ## v0.10.1 - 2026-12-28
 
 Google's sign-in page says that people continue to Coverlane's own address. Until now, it named the address of our login service, which can look like a scam. Nothing else that people see changed.

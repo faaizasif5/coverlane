@@ -15,6 +15,7 @@ import type { Email } from "@/lib/api/checks";
 import type { Delivery } from "./delivery";
 import { SendYourself } from "./send-yourself";
 
+/** An email that can no longer be changed here. */
 export function DecidedEmail({
   email,
   hasFailed,
@@ -77,6 +78,13 @@ function outcomeOf(
   hasFailed: boolean,
   delivery: Delivery,
 ): { title: string; icon: LucideIcon; color: string } {
+  if (!email.decision) {
+    return {
+      title: "Email about a sample, not for sending",
+      icon: Mail,
+      color: "text-muted-foreground",
+    };
+  }
   if (email.decision === "rejected") {
     return {
       title: "Email rejected, not sent",

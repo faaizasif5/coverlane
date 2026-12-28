@@ -147,3 +147,14 @@ The app called itself a demonstration and asked for made-up certificates, althou
 | Done | `feat/client-data` | Deleting a vendor or the whole account, approved emails to copy or open in one's own email app, and "Break it" only in the demo (ADR 35) |
 | Done | `feat/early-version-texts` | Texts for clients on every page, a longer privacy page, and terms (ADR 36) |
 | Done | `feat/google-own-address` | Google's sign-in page shows our own address instead of Supabase's (ADR 37) |
+
+## Phase 11: Easier to follow
+
+The owner tested the live app with real public certificates. The app did the work, but did not show what it was doing, what it needed or where to go next, and a scan asked for up to 22 ticks. **Done when** an upload shows the steps as they happen, a person confirms sections instead of single fields, a check with an account ends with its result, and a file that is not a certificate is refused.
+
+| Status | Branch | Delivers |
+|---|---|---|
+| Done | `fix/find-your-way` | A button for each check that waits, a way back on every page, fields that line up, no gray boxes on a dark computer, and the name of the document that the app reads |
+| Done | `feat/upload` | A picture of the chosen file, samples only in the demo, and a refusal for a file that is not a certificate (ADR 38) |
+| Done | `feat/visible-steps` | The steps on the check itself, and a check that ends with its result for people with an account (ADR 39) |
+| Done | `feat/confirm-by-section` | One confirmation per section with its part of the certificate, a counter that says what is left to compare, and a doubt if the holder's name goes on (ADRs 26 and 27) |

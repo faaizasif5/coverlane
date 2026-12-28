@@ -173,7 +173,7 @@ def test_a_normal_run_that_fails_and_recovers_says_nothing_of_faults(
 
     Worker(worker_pool, run_check).run_next_job()
 
-    assert run_status(admin, run_id) == "awaiting_approval"
+    assert run_status(admin, run_id) == "completed"
     assert "run_continued" not in events(admin, run_id)
 
 
@@ -206,12 +206,15 @@ def test_a_run_can_be_broken_only_if_that_is_turned_on(
     assert admin.execute("SELECT count(*) FROM app.check_runs").fetchone() == (1 + enabled,)
 
 
-def test_only_guests_can_break_a_run(
+def test_nobody_with_an_account_can_break_a_run(
     admin: psycopg.Connection, api_url: str, auth: AuthServer, tenant: Tenant
 ) -> None:
     with client_for(api_url, auth.url, UNUSED, break_it_enabled=True) as client:
-        client.headers["Authorization"] = f"Bearer {auth.token(tenant.user_id)}"
+        guest = auth.token(tenant.user_id, is_anonymous=True)
+        client.headers["Authorization"] = f"Bearer {guest}"
+        # An account can still have one from when it could start samples.
         check_id = start(client, str(tenant.vendor_id), "expired")
+        client.headers["Authorization"] = f"Bearer {auth.token(tenant.user_id)}"
         run = client.get(f"/checks/{check_id}/run").json()
         broken = client.post(
             f"/vendors/{tenant.vendor_id}/samples",
@@ -219,7 +222,7 @@ def test_only_guests_can_break_a_run(
         )
 
     assert run["can_break"] is False
-    assert (broken.status_code, broken.json()["code"]) == (403, "break_it_off")
+    assert (broken.status_code, broken.json()["code"]) == (403, "guests_only")
 
 
 def test_an_uploaded_certificate_cannot_be_broken(

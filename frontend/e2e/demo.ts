@@ -61,3 +61,8 @@ export async function breakCheck(page: Page, fault: string) {
   await start.click();
   await expect(page).not.toHaveURL(previous);
 }
+
+/** Unlike `page.reload()`, this does not wait for a page that never comes. */
+export async function askToReload(page: Page) {
+  await page.evaluate(() => setTimeout(() => window.location.reload()));
+}

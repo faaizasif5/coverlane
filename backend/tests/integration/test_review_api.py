@@ -29,7 +29,7 @@ from runs import (
     read,
     run_status,
 )
-from tenants import Tenant, create_tenant
+from tenants import Tenant, create_tenant, make_demo
 
 from coverlane.application.storage import FileError, FileProblem
 from coverlane.domain.certificate import FieldName
@@ -125,6 +125,7 @@ def test_a_check_goes_from_upload_to_sent_email(
     worker: Worker,
     run_id: UUID,
 ) -> None:
+    make_demo(admin, tenant)
     before = review(client, headers, run_id)
     assert (before["status"], before["fields"], before["findings"]) == ("queued", [], [])
     assert (before["vendor"], before["email"]) == (
@@ -434,6 +435,28 @@ def test_an_unchanged_email_is_approved_as_it_is(
     assert events(admin, run_id) == ["email_approved"]
 
 
+def test_with_an_account_the_email_of_a_finished_check_needs_no_decision(
+    admin: psycopg.Connection,
+    client: TestClient,
+    headers: dict[str, str],
+    tenant: Tenant,
+    worker: Worker,
+) -> None:
+    run_id = add_run(admin, tenant, as_of=EXPIRED)
+    add_job(admin, tenant, run_id)
+    worker.run_next_job()
+
+    finished = review(client, headers, run_id)
+    assert finished["status"] == "completed"
+    email = finished["email"]
+    assert (email["recipient"], email["decision"]) == ("office@example.com", None)
+
+    response = client.post(
+        f"/checks/{run_id}/decision", headers=headers, json=approval(UUID(email["id"]))
+    )
+    assert response.status_code == 409
+
+
 def test_a_rejected_email_is_never_sent(
     admin: psycopg.Connection,
     client: TestClient,
@@ -441,6 +464,7 @@ def test_a_rejected_email_is_never_sent(
     tenant: Tenant,
     worker: Worker,
 ) -> None:
+    make_demo(admin, tenant)
     run_id = add_run(admin, tenant, as_of=EXPIRED)
     add_job(admin, tenant, run_id)
     worker.run_next_job()

@@ -1,6 +1,6 @@
 """The API and worker for the browser test, which `pnpm e2e` runs.
 
-Usage: python e2e_stack.py prepare | api | worker | clean
+Usage: python e2e_stack.py prepare | api | worker | clean | sample CHECK_ID | waiting CHECK_ID
 
 They differ from the real ones in four ways: their own database, recorded LLM replies, a fixed
 date, because the policies on the sample certificates expire, and two files that a picture would
@@ -53,7 +53,7 @@ UNSURE_FILE, REMARKED_FILE = _with_comment(b"unsure"), _with_comment(b"remarked"
 
 
 class UnsureReader(CertificateReader):
-    """Reads one file as if nothing confirmed two of its values, one of them without a place.
+    """Reads one file as if nothing confirmed five of its values, one of them without a place.
 
     Another one, as if a remark could change the auto policy's dates or be about an umbrella.
     """
@@ -79,7 +79,9 @@ class UnsureReader(CertificateReader):
             )
             unsure = FieldStatus.UNCONFIRMED
             fields[auto] = replace(fields[auto], status=unsure, evidence=None)
-            fields[umbrella] = replace(fields[umbrella], status=unsure)
+            names = (FieldName.INSURED_NAME, FieldName.CERTIFICATE_HOLDER)
+            for name in (umbrella, FieldName.UMBRELLA_LIMIT, *names):
+                fields[name] = replace(fields[name], status=unsure)
         return reading
 
 
@@ -109,6 +111,32 @@ def work() -> None:
         Worker(pool, partial(run_check, reader, llm), poll_interval_seconds=0.2).run(Event())
 
 
+def turn_into_sample() -> None:
+    """Let a check be one of a sample, as accounts still have from when they could start some."""
+    with psycopg.connect(url_of(DATABASE)) as connection, _storage() as storage:
+        certificate = connection.execute(
+            """
+            SELECT id, storage_path FROM app.certificates
+            WHERE id = (SELECT certificate_id FROM app.check_runs WHERE id = %s)
+            """,
+            [sys.argv[2]],
+        ).fetchone()
+        assert certificate
+        connection.execute(
+            "UPDATE app.certificates SET sample = 'expired', storage_path = NULL WHERE id = %s",
+            [certificate[0]],
+        )
+        storage.delete(certificate[1])
+
+
+def let_wait() -> None:
+    """Let a finished check wait for approval, as accounts' checks did before ADR 39."""
+    with psycopg.connect(url_of(DATABASE)) as connection:
+        connection.execute(
+            "UPDATE app.check_runs SET status = 'awaiting_approval' WHERE id = %s", [sys.argv[2]]
+        )
+
+
 def clean() -> None:
     """Remove the files this database knows of, the database, and the accounts of the test."""
     with psycopg.connect(url_of(DATABASE)) as connection, _storage() as storage:
@@ -136,4 +164,12 @@ def _storage() -> SupabaseStorage:
 
 
 if __name__ == "__main__":
-    {"prepare": prepare, "api": serve_api, "worker": work, "clean": clean}[sys.argv[1]]()
+    commands = {
+        "prepare": prepare,
+        "api": serve_api,
+        "worker": work,
+        "clean": clean,
+        "sample": turn_into_sample,
+        "waiting": let_wait,
+    }
+    commands[sys.argv[1]]()

@@ -1,12 +1,22 @@
-import { ChevronRight } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "cn";
 
+import { Button } from "@/components/ui/button";
+
 export interface Crumb {
   label: string;
   href: string;
+  /** What the button to it says, if not "Back to" and its label. */
+  back?: string;
 }
+
+export const ALL_VENDORS: Crumb = {
+  label: "Vendors",
+  href: "/vendors",
+  back: "All vendors",
+};
 
 /** The frame of a page inside the app: where it is, its title and what can be done with it. */
 export function Page({
@@ -17,7 +27,7 @@ export function Page({
   isWide = false,
   children,
 }: {
-  /** The pages above this one. */
+  /** The pages above this one. A button leads to the last of them. */
   crumbs?: Crumb[];
   title?: ReactNode;
   description?: ReactNode;
@@ -26,6 +36,7 @@ export function Page({
   isWide?: boolean;
   children: ReactNode;
 }) {
+  const parent = crumbs.at(-1);
   return (
     <div
       data-wide={isWide || undefined}
@@ -35,7 +46,20 @@ export function Page({
       )}
     >
       <header className="space-y-3">
-        {crumbs.length > 0 && <Breadcrumbs crumbs={crumbs} />}
+        {parent && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button variant="outline" size="sm" className="max-w-full" asChild>
+              <Link href={parent.href}>
+                <ArrowLeft aria-hidden />
+                <span className="truncate">
+                  {parent.back ?? `Back to ${parent.label}`}
+                </span>
+              </Link>
+            </Button>
+            {/* A single one would only repeat the button. */}
+            {crumbs.length > 1 && <Breadcrumbs crumbs={crumbs} />}
+          </div>
+        )}
         {(title || actions) && (
           <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
             <div className="min-w-0 space-y-1">

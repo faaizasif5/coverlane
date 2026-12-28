@@ -11,10 +11,11 @@ const EXPLANATIONS: Record<string, string> = {
   not_a_pdf: "This is not a PDF. Choose a certificate in PDF format.",
   file_too_large: "The file is larger than 4 MB.",
   upload_limit:
-    "You have uploaded 5 certificates today. You can upload again tomorrow, or check a sample now.",
+    "You have uploaded 5 certificates today. You can upload again tomorrow.",
   sample_limit:
     "You have checked 20 samples today. You can check more tomorrow.",
   not_for_guests: "The demo works with samples only. Sign in to do this.",
+  guests_only: "Samples are only in the demo.",
   break_it_off: "Checks cannot be broken on purpose here.",
   demo_full: "Many people are trying the demo. Please try again later.",
   check_running:
@@ -23,7 +24,7 @@ const EXPLANATIONS: Record<string, string> = {
   not_waiting: "Someone has already done this.",
   email_changed: "The email has changed. Please reload the page.",
   invalid_fields:
-    "Some values are not valid or not compared yet. Check that names have at most 200 characters, and tick each “Please check” value you compared.",
+    "Some values are not valid or not compared yet. Check that names have at most 200 characters, and confirm each section with a value marked “Please check”.",
 };
 
 /** Whether the API refused what was typed, and nothing else went wrong. */

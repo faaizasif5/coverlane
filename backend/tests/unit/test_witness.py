@@ -517,6 +517,48 @@ def test_the_insured_is_found_beside_the_insurers_if_its_label_is_unreadable() -
     assert agency[FieldName.INSURED_NAME].status is UNCONFIRMED
 
 
+HOLDER = FieldName.CERTIFICATE_HOLDER
+
+
+@pytest.mark.parametrize(
+    "below",
+    [
+        pytest.param({40: "and Example Property Partners"}, id="more companies"),
+        pytest.param({44: "of Greater Testville"}, id="slightly indented"),
+        pytest.param(
+            {40: "DBA Sample Builders", 310: "THE EXPIRATION DATE"}, id="notice beside it"
+        ),
+    ],
+)
+@pytest.mark.parametrize("scale", [1, 1700 / 612])
+def test_a_holder_whose_name_goes_on_below_is_for_a_person(
+    below: dict[int, str], scale: float
+) -> None:
+    """The model can stop at the first line of a longer name."""
+    field = fields(page=PAGE | {671: below}, scale=scale)[HOLDER]
+
+    assert (field.status, field.value) == (UNCONFIRMED, "Sample General Contractors Inc.")
+    assert field.evidence
+
+
+@pytest.mark.parametrize(
+    "below",
+    [
+        pytest.param({671: {40: "12 Example Street"}}, id="street"),
+        pytest.param({671: {40: "P.O. Box A"}}, id="post box"),
+        pytest.param({671: {40: "PO BOX l2"}}, id="post box on a scan"),
+        pytest.param({671: {40: "Testville, NY"}}, id="city and state"),
+        pytest.param({671: {40: "Attn: Example Office"}}, id="attention"),
+        pytest.param({671: {40: "c/o Example Office"}}, id="care of"),
+        pytest.param({671: {40: "~ .l"}}, id="noise of a scan"),
+        pytest.param({671: {310: "SHOULD ANY OF THE ABOVE"}}, id="only the notice beside it"),
+        pytest.param({710: {40: "Something else"}}, id="far below"),
+    ],
+)
+def test_a_holder_with_an_address_or_nothing_below_is_found(below: Page) -> None:
+    assert fields(page=PAGE | below)[HOLDER].status is FOUND
+
+
 def test_without_a_name_the_field_is_for_a_person() -> None:
     result = fields(boxes(insured=None, certificate_holder=" "))
 
