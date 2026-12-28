@@ -10,6 +10,10 @@ class AlreadyHasOrganizationError(Exception):
     """The user belongs to an organization, and nobody can belong to two."""
 
 
+class NoWorkspaceError(Exception):
+    """The user has no organization that they could delete. A demo ends by itself."""
+
+
 def create_organization(connection: psycopg.Connection, name: str) -> None:
     """Create an organization, with sample requirements, for the transaction's user."""
     try:

@@ -30,6 +30,7 @@ TABLE_GRANTS = {
     (API, "audit_events", "SELECT"),
     (API, "audit_events", "INSERT"),
     (API, "jobs", "INSERT"),
+    (API, "deleted_checks", "SELECT"),
     (WORKER, "organizations", "SELECT"),
     (WORKER, "vendors", "SELECT"),
     (WORKER, "requirement_sets", "SELECT"),

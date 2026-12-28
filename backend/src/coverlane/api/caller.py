@@ -29,10 +29,6 @@ def _storage(request: Request) -> Storage:
     return request.app.state.storage
 
 
-def _can_break(request: Request) -> bool:
-    return request.app.state.break_it_enabled
-
-
 def _access_tokens(request: Request) -> AccessTokens:
     return request.app.state.access_tokens
 
@@ -44,8 +40,6 @@ def current_date() -> date:
 
 Pool = Annotated[ConnectionPool, Depends(_pool)]
 Today = Annotated[date, Depends(current_date)]
-# Whether samples can be broken on purpose (ADR 20).
-CanBreak = Annotated[bool, Depends(_can_break)]
 CertificateStorage = Annotated[Storage, Depends(_storage)]
 
 
@@ -71,7 +65,13 @@ def _user_with_account(caller: Caller) -> UUID:
     return caller.id
 
 
+def _can_break(request: Request, caller: Caller) -> bool:
+    return request.app.state.break_it_enabled and caller.is_guest
+
+
 CurrentUser = Annotated[UUID, Depends(_current_user)]
+# Whether samples can be broken on purpose (ADR 20). That only makes sense in the demo.
+CanBreak = Annotated[bool, Depends(_can_break)]
 # For what guests of the demo may not do.
 UserWithAccount = Annotated[UUID, Depends(_user_with_account)]
 

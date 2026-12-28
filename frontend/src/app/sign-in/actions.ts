@@ -9,7 +9,7 @@ import {
   isPasswordEnabled,
 } from "@/lib/sign-in-options";
 import { AuthUnavailableError } from "@/lib/supabase/client";
-import { createServerAuthClient, forgetSession } from "@/lib/supabase/server";
+import { createServerAuthClient, endSession } from "@/lib/supabase/server";
 
 export interface SignInState {
   // Shown again after a failed attempt, so only the password must be retyped.
@@ -126,14 +126,6 @@ export async function signInWithGoogle() {
 }
 
 export async function signOut() {
-  const { auth, withinTimeLimit } = await createServerAuthClient();
-  try {
-    const { error } = await withinTimeLimit(auth.signOut({ scope: "local" }));
-    if (error) console.warn("Sign-out failed", error.code ?? "no error code");
-  } catch (error) {
-    if (!(error instanceof AuthUnavailableError)) throw error;
-    console.warn("Sign-out failed", "unavailable");
-  }
-  await forgetSession();
+  await endSession();
   redirect("/sign-in");
 }

@@ -51,7 +51,7 @@ export default async function HomePage() {
               <Start />
               {showsDemo && (
                 <p className="text-sm text-muted-foreground">
-                  No account needed. Every company in it is made up.
+                  No account needed for the demo.
                 </p>
               )}
               <ApiWakeUp />
@@ -121,8 +121,9 @@ export default async function HomePage() {
             It can be wrong, so you confirm every certificate. “No issues found”
             still means: please review.
           </Fact>
-          <Fact title="No email leaves the app">
-            Approved emails go to a test inbox that you see on the page.
+          <Fact title="You send the email">
+            {brand.name} writes it, and you send it from your own email app once
+            you approve it. In the demo, it goes to a test inbox instead.
           </Fact>
           {isDemoEnabled() && (
             <Fact title="The demo uses saved AI replies">
@@ -133,11 +134,11 @@ export default async function HomePage() {
               .
             </Fact>
           )}
-          {(isGoogleEnabled() || isEmailLinkEnabled()) && (
+          {canSignUp() && (
             <Fact title="Your own PDFs are read live">
-              Sign in to upload 5 a day, with up to 5 pages each. Please use
-              made-up certificates. A scan works only if you can select its
-              text, and leaves more for you to fill in.
+              Sign in to upload your subcontractors’ certificates, 5 a day with
+              up to 5 pages each. A scan works only if you can select its text,
+              and leaves more for you to fill in.
             </Fact>
           )}
         </dl>
@@ -163,7 +164,12 @@ export default async function HomePage() {
   );
 }
 
-/** The one thing to do next, which depends on who is looking. */
+/** Whether new people can get an account. */
+function canSignUp(): boolean {
+  return isGoogleEnabled() || isEmailLinkEnabled();
+}
+
+/** What to do next, which depends on who is looking. */
 async function Start() {
   if (await hasAccount()) {
     return (
@@ -173,7 +179,21 @@ async function Start() {
     );
   }
   if (isDemoEnabled()) {
-    return <DemoButton open={openDemo}>Try the demo</DemoButton>;
+    return (
+      <div className="flex flex-wrap items-start gap-3 max-sm:flex-col max-sm:items-stretch">
+        <DemoButton open={openDemo}>Try the demo</DemoButton>
+        {canSignUp() && (
+          <Button
+            asChild
+            size="xl"
+            variant="outline"
+            className="bg-transparent max-sm:w-full"
+          >
+            <Link href="/sign-in">Check your own certificate</Link>
+          </Button>
+        )}
+      </div>
+    );
   }
   return (
     <Button asChild size="xl" className="max-sm:w-full">

@@ -45,16 +45,24 @@ def _started_today(
     connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [str(user_id)])
     [(started,)] = connection.execute(
         """
-        SELECT count(*) FROM app.audit_events AS event
-        JOIN app.check_runs AS run
-          ON run.organization_id = event.organization_id AND run.id = event.check_run_id
-        JOIN app.certificates AS certificate
-          ON certificate.organization_id = run.organization_id
-          AND certificate.id = run.certificate_id
-        WHERE event.organization_id = %s AND event.actor = %s AND event.action = 'check_started'
-          AND event.created_at >= date_trunc('day', now(), 'UTC')
-          AND (certificate.sample IS NOT NULL) = %s
+        SELECT (
+          SELECT count(*) FROM app.audit_events AS event
+          JOIN app.check_runs AS run
+            ON run.organization_id = event.organization_id AND run.id = event.check_run_id
+          JOIN app.certificates AS certificate
+            ON certificate.organization_id = run.organization_id
+            AND certificate.id = run.certificate_id
+          WHERE event.organization_id = %(organization)s AND event.actor = %(user)s
+            AND event.action = 'check_started'
+            AND event.created_at >= date_trunc('day', now(), 'UTC')
+            AND (certificate.sample IS NOT NULL) = %(samples)s
+        ) + (
+          -- Deleting a vendor gives nothing back.
+          SELECT count(*) FROM app.deleted_checks
+          WHERE organization_id = %(organization)s AND actor = %(user)s
+            AND started_at >= date_trunc('day', now(), 'UTC') AND was_sample = %(samples)s
+        )
         """,
-        [organization_id, str(user_id), samples],
+        {"organization": organization_id, "user": str(user_id), "samples": samples},
     ).fetchall()
     return started

@@ -2,6 +2,36 @@
 
 Notable changes to Coverlane, one entry per release.
 
+## v0.10.0 - 2026-12-28
+
+Clients can check their own certificates. Until now, the site called itself a demonstration and asked for made-up ones. People with an account can delete their data and send approved emails themselves, and the texts say what an early version means. How the app reads and checks certificates did not change.
+
+### Added
+
+- "Delete vendor" on its edit page, with its checks, certificates and emails, and "Delete everything" in the settings, with the account. Both ask first, and neither can be undone. Checks of a deleted vendor still count for the day's limits ([ADR 35](docs/adr/0035-clients-control-their-data.md))
+- People with an account open an approved email in their own email app or copy its text. An email about a sample is never offered for sending, because the vendor can be real
+- Terms, with a link on every page outside the app ([ADR 36](docs/adr/0036-an-early-version-for-clients.md))
+- "Check your own certificate" on the landing page
+
+### Changed
+
+- The site calls itself an early version. The upload form asks only for certificates that a person may share, and says that an outside AI service reads them
+- The privacy page says how to delete everything, that the AI service gets a certificate's text as it is, that a person's name can stay visible in the picture, and that there are no backups
+- "Break it" is only in the demo, and only there do emails go to the test inbox that people see
+
+### Migration
+
+`20261228120000_delete_vendors_and_workspaces.sql` adds one table and the functions for deleting, and changes how `app.delete_ended_demos` is written, not what it deletes. It deletes nothing when it is applied, and v0.9.0 works with it.
+
+### Known gaps
+
+- There are no backups. A fault can lose data, so people must keep their originals.
+- While a certificate is being read, nothing can be deleted. The app asks to try again in a minute.
+- If someone uploads or decides in another tab in the moment of deleting, the files can be gone while the vendor or workspace stays. Deleting again removes the rest.
+- An account that never named a company cannot delete itself. The privacy page says where to write.
+- A deleted account can be created again on the same day, with a fresh upload limit.
+- A lawyer has not checked the terms.
+
 ## v0.9.0 - 2026-12-28
 
 The public pages show what the app finds, and corrected fields or a changed email are no longer lost when a person opens another page of the app. An audit of the live app found that the landing and sign-in pages looked plain, and nine bugs. All nine are fixed. How the app reads and checks certificates did not change.

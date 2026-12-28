@@ -31,7 +31,7 @@ export function VendorForm({
       <FormSection
         id="details"
         title="Details"
-        description="We compare the name with each certificate. Emails that you approve only go to a test inbox in this demo."
+        description="We compare the name with each certificate, and write emails to the address."
         footer={
           <>
             <SubmitButton pending={pending}>

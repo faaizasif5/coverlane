@@ -137,3 +137,12 @@ An audit of the live app found that the landing and sign-in pages looked plain a
 |---|---|---|
 | Done | `feat/public-pages` | A landing page that starts with the gap, new sign-in, welcome and demo-ended pages, a short privacy page, a picture for shared links, and "Open the app" for people who are signed in (ADR 33) |
 | Done | `fix/ui-bugs` | Typed values stay while a person moves around (ADR 34), "Reject" asks first, own pages for a wrong address and a crash, a loading view, the keyboard focus after saving, one style for dates, also in emails, and the phone view of the demo |
+
+## Phase 10: Early version for clients
+
+The app called itself a demonstration and asked for made-up certificates, although it is meant for real ones. **Done when** a client can delete their data and send an approved email themselves, and no text of the app asks for made-up certificates.
+
+| Status | Branch | Delivers |
+|---|---|---|
+| Done | `feat/client-data` | Deleting a vendor or the whole account, approved emails to copy or open in one's own email app, and "Break it" only in the demo (ADR 35) |
+| Done | `feat/early-version-texts` | Texts for clients on every page, a longer privacy page, and terms (ADR 36) |

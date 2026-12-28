@@ -145,6 +145,13 @@ def create_tenant(admin: psycopg.Connection, name: str) -> Tenant:
         organization_id,
         check_run_id,
     )
+    insert(
+        """
+        INSERT INTO app.deleted_checks (organization_id, actor, was_sample, started_at)
+        VALUES (%s, 'test', false, now()) RETURNING id
+        """,
+        organization_id,
+    )
     return Tenant(
         organization_id, vendor_id, user_id, requirement_set_id, certificate_id, check_run_id
     )

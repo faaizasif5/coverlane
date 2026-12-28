@@ -13,6 +13,7 @@ from coverlane.api.run_streams import TooManyStreamsError
 from coverlane.api.uploads import NotAPdfError, UploadTooLargeError
 from coverlane.application.approvals import DraftNotFoundError, NotAwaitingApprovalError
 from coverlane.application.checks import CannotRetryError, CheckNotFoundError
+from coverlane.application.deletion import CheckRunningError
 from coverlane.application.demos import DemoFullError
 from coverlane.application.fields import InvalidFieldsError, NotAwaitingConfirmationError
 from coverlane.application.limits import (
@@ -21,7 +22,7 @@ from coverlane.application.limits import (
     SampleLimitError,
     UploadLimitError,
 )
-from coverlane.application.members import AlreadyHasOrganizationError
+from coverlane.application.members import AlreadyHasOrganizationError, NoWorkspaceError
 from coverlane.application.requirements import (
     RequirementsChangedError,
     RequirementsNotFoundError,
@@ -90,6 +91,16 @@ _ANSWERS: dict[type[Exception], tuple[int, str, str]] = {
         status.HTTP_403_FORBIDDEN,
         "no_organization",
         "Your account does not belong to an organization.",
+    ),
+    NoWorkspaceError: (
+        status.HTTP_403_FORBIDDEN,
+        "no_organization",
+        "There is no organization to delete.",
+    ),
+    CheckRunningError: (
+        status.HTTP_409_CONFLICT,
+        "check_running",
+        "A check is running. Please try again in a minute.",
     ),
     DemoEndedError: (status.HTTP_403_FORBIDDEN, "demo_ended", "This demo has ended."),
     DemoOffError: (status.HTTP_403_FORBIDDEN, "demo_off", "There is no demo here."),

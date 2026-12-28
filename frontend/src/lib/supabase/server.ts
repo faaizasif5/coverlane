@@ -2,7 +2,11 @@ import "server-only";
 
 import { cookies } from "next/headers";
 
-import { createAuthClient, isSessionCookie } from "./client";
+import {
+  AuthUnavailableError,
+  createAuthClient,
+  isSessionCookie,
+} from "./client";
 
 /** Makes this browser forget its session, even if Supabase cannot be told. */
 export async function forgetSession() {
@@ -28,4 +32,17 @@ export async function createServerAuthClient() {
       }
     },
   });
+}
+
+/** Signs out in this browser. */
+export async function endSession() {
+  const { auth, withinTimeLimit } = await createServerAuthClient();
+  try {
+    const { error } = await withinTimeLimit(auth.signOut({ scope: "local" }));
+    if (error) console.warn("Sign-out failed", error.code ?? "no error code");
+  } catch (error) {
+    if (!(error instanceof AuthUnavailableError)) throw error;
+    console.warn("Sign-out failed", "unavailable");
+  }
+  await forgetSession();
 }

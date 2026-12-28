@@ -26,19 +26,6 @@ def api_pool(api_url: str) -> Iterator[ConnectionPool]:
         yield pool
 
 
-@pytest.fixture
-def guest_accounts(admin: psycopg.Connection) -> Iterator[None]:
-    """The part of Supabase Auth's table that deletion uses. Test databases have none."""
-    admin.execute("CREATE SCHEMA auth")
-    admin.execute(
-        """
-        CREATE TABLE auth.users (id uuid PRIMARY KEY, is_anonymous boolean, created_at timestamptz)
-        """
-    )
-    yield
-    admin.execute("DROP SCHEMA auth CASCADE")
-
-
 def end(admin: psycopg.Connection, organization_id: UUID, ago: str) -> None:
     """Turn an organization into a demo that ended this long ago."""
     admin.execute(

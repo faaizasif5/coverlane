@@ -5,7 +5,6 @@ import { cn } from "cn";
 
 import { BrandLink } from "@/components/brand-link";
 import { Button } from "@/components/ui/button";
-import { brand } from "@/lib/brand";
 import { hasAccount } from "@/lib/session";
 
 const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"] });
@@ -56,14 +55,23 @@ export function Footer({ className }: { className?: string }) {
           className,
         )}
       >
-        <p>{brand.name} is a demonstration, not insurance or legal advice.</p>
-        <Link
-          href="/privacy"
-          className="rounded-sm font-medium text-link underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          Privacy
-        </Link>
+        <p>An early version. Not insurance or legal advice.</p>
+        <div className="flex gap-6">
+          <FooterLink href="/terms">Terms</FooterLink>
+          <FooterLink href="/privacy">Privacy</FooterLink>
+        </div>
       </div>
     </footer>
+  );
+}
+
+function FooterLink({ href, children }: { href: string; children: string }) {
+  return (
+    <Link
+      href={href}
+      className="rounded-sm font-medium text-link underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {children}
+    </Link>
   );
 }

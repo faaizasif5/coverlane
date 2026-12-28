@@ -1,8 +1,10 @@
 import {
   CircleAlert,
+  CircleCheck,
   CircleX,
   Clock,
   type LucideIcon,
+  Mail,
   MailCheck,
 } from "lucide-react";
 
@@ -10,14 +12,20 @@ import { LocalTime } from "@/components/local-time";
 import { Card, CardTitle } from "@/components/ui/card";
 import type { Email } from "@/lib/api/checks";
 
+import type { Delivery } from "./delivery";
+import { SendYourself } from "./send-yourself";
+
 export function DecidedEmail({
   email,
   hasFailed,
+  delivery,
 }: {
   email: Email;
   hasFailed: boolean;
+  delivery: Delivery;
 }) {
-  const { title, icon: Icon, color } = outcomeOf(email, hasFailed);
+  const { title, icon: Icon, color } = outcomeOf(email, hasFailed, delivery);
+  const isSent = delivery === "test_inbox" && email.sent_at;
   return (
     <section aria-labelledby="email">
       <Card>
@@ -25,8 +33,8 @@ export function DecidedEmail({
           <Icon aria-hidden className={`mt-0.5 size-4 shrink-0 ${color}`} />
           <div className="min-w-0">
             <CardTitle id="email">{title}</CardTitle>
-            {email.sent_at ? (
-              <LocalTime label="Sent" value={email.sent_at} />
+            {isSent ? (
+              <LocalTime label="Sent" value={isSent} />
             ) : (
               email.decided_at && (
                 <LocalTime
@@ -56,6 +64,9 @@ export function DecidedEmail({
             </dd>
           </div>
         </dl>
+        {email.decision === "approved" && delivery === "by_person" && (
+          <SendYourself email={email} />
+        )}
       </Card>
     </section>
   );
@@ -64,11 +75,26 @@ export function DecidedEmail({
 function outcomeOf(
   email: Email,
   hasFailed: boolean,
+  delivery: Delivery,
 ): { title: string; icon: LucideIcon; color: string } {
   if (email.decision === "rejected") {
     return {
       title: "Email rejected, not sent",
       icon: CircleX,
+      color: "text-muted-foreground",
+    };
+  }
+  if (delivery === "by_person") {
+    return {
+      title: "Send it from your own email app",
+      icon: Mail,
+      color: "text-info",
+    };
+  }
+  if (delivery === "sample") {
+    return {
+      title: "Email approved, not sent because this was a sample",
+      icon: CircleCheck,
       color: "text-muted-foreground",
     };
   }

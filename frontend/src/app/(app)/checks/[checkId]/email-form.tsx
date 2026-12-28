@@ -1,6 +1,6 @@
 "use client";
 
-import { Send } from "lucide-react";
+import { Check, Send } from "lucide-react";
 import {
   type ReactNode,
   startTransition,
@@ -35,6 +35,7 @@ import { useHydrated } from "@/lib/use-hydrated";
 import { useWrongField } from "@/lib/use-wrong-field";
 
 import { decide } from "../actions";
+import type { Delivery } from "./delivery";
 import { typedEmails } from "./forget-sent";
 import { focusWork } from "./workspace";
 
@@ -51,16 +52,26 @@ const DRAFTED_BY: Record<Email["written_by"], string> = {
   person: "A person changed this draft. Read it and change anything you like.",
 };
 
+const AFTER_APPROVAL: Record<Delivery, string> = {
+  test_inbox:
+    "This is a demo, so it goes to a test inbox and not to the vendor.",
+  by_person:
+    "Nothing is sent from here. Once you approve it, you send it from your own email app.",
+  sample: "This is about a sample, so it is not sent.",
+};
+
 type Choice = "approved" | "rejected";
 
 export function EmailForm({
   checkId,
   email,
   isBroken,
+  delivery,
 }: {
   checkId: string;
   email: Email;
   isBroken: boolean;
+  delivery: Delivery;
 }) {
   const work = useKept(
     typedEmails(checkId) + email.id,
@@ -95,6 +106,7 @@ export function EmailForm({
   );
 
   const form = useWrongField(result);
+  const isSent = delivery === "test_inbox";
   const recipientError = pending ? undefined : result.recipientError;
 
   function change(typed: Partial<typeof work.value>) {
@@ -120,8 +132,7 @@ export function EmailForm({
         <CardHeader>
           <CardTitle id="email">Email to the vendor</CardTitle>
           <CardDescription>
-            {DRAFTED_BY[email.written_by]} This is a demo, so it goes to a test
-            inbox and not to the vendor.
+            {DRAFTED_BY[email.written_by]} {AFTER_APPROVAL[delivery]}
           </CardDescription>
         </CardHeader>
         <Line id="recipient" label="To" error={recipientError}>
@@ -164,10 +175,12 @@ export function EmailForm({
           <FormError>{pending ? null : result.error}</FormError>
           <div className="flex flex-wrap gap-3">
             <SubmitButton pending={pending} disabled={!hydrated}>
-              <Send aria-hidden />
+              {isSent ? <Send aria-hidden /> : <Check aria-hidden />}
               {pending && choice === "approved"
                 ? "Approving…"
-                : "Approve and send"}
+                : isSent
+                  ? "Approve and send"
+                  : "Approve"}
             </SubmitButton>
             <AlertDialog
               open={isAsking}
