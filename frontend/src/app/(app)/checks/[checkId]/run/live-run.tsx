@@ -47,20 +47,22 @@ const PEOPLE = {
 /** `children` stands next to the steps, below what a person can do now. */
 export function LiveRun({
   loaded,
+  isGuest,
   children,
 }: {
   loaded: Run;
+  isGuest: boolean;
   children?: ReactNode;
 }) {
   const { run, hasStream } = useLiveRun(loaded);
-  const [now, ...next] = remaining(run);
+  const [now, ...next] = remaining(run, isGuest);
   const failed = run.status === "failed";
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       {!hasStream && !isFinished(run) && <RefreshWhileChecking />}
       <Card className="min-w-0">
         <ol aria-label="Steps" className="px-5 pt-5 text-sm">
-          {listSteps(run).map(({ action, by, at, label, msLater }) => (
+          {listSteps(run, isGuest).map(({ action, by, at, label, msLater }) => (
             <Step
               // Two steps never have the same action and time.
               key={`${action} ${at}`}

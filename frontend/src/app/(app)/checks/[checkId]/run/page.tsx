@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 
 import { Page } from "@/components/page";
 import { SampleNote } from "@/components/sample-note";
+import { LoadProblem } from "@/components/load-problem";
 import { getRun } from "@/lib/api/checks";
+import { getOrganization } from "@/lib/api/organization";
 import { brand } from "@/lib/brand";
 import { formatDate } from "@/lib/dates";
 
@@ -17,11 +19,22 @@ export default async function RunPage({
   params,
 }: PageProps<"/checks/[checkId]/run">) {
   const { checkId } = await params;
-  const result = await getRun(checkId);
+  const [result, organization] = await Promise.all([
+    getRun(checkId),
+    getOrganization(),
+  ]);
   if (result.status !== "ok") {
     return (
       <Page>
         <CheckProblem problem={result} />
+      </Page>
+    );
+  }
+
+  if (organization.status !== "ok") {
+    return (
+      <Page>
+        <LoadProblem />
       </Page>
     );
   }
@@ -50,7 +63,11 @@ export default async function RunPage({
       {/* A check that was broken on purpose opens this page after each decision. */}
       <ForgetSent checkId={run.id} status={run.status} />
       {/* Breaking a check opens another run on this same page. */}
-      <LiveRun key={run.id} loaded={run}>
+      <LiveRun
+        key={run.id}
+        loaded={run}
+        isGuest={organization.data.demo_ends_at !== null}
+      >
         {run.can_break && <BreakIt vendorId={run.vendor.id} />}
       </LiveRun>
     </Page>

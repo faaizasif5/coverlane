@@ -9,6 +9,10 @@ interface Stage {
   isAboutEmail?: true;
 }
 
+const SENDING = "Sending the email";
+// People with an account send it themselves (ADR 35).
+const GETTING_READY = "Getting the email ready to send";
+
 const STAGES: Stage[] = [
   { doneBy: ["fields_extracted"], label: "Reading the certificate" },
   {
@@ -29,7 +33,7 @@ const STAGES: Stage[] = [
     label: "A person decides on the email",
     isAboutEmail: true,
   },
-  { doneBy: ["email_sent"], label: "Sending the email", isAboutEmail: true },
+  { doneBy: ["email_sent"], label: SENDING, isAboutEmail: true },
 ];
 
 export function isFinished({ status }: Run): boolean {
@@ -37,7 +41,7 @@ export function isFinished({ status }: Run): boolean {
 }
 
 /** What was done, or null for an event that only says what the run waits for. */
-function describe(action: string, run: Run): string | null {
+function describe(action: string, run: Run, isGuest: boolean): string | null {
   switch (action) {
     case "check_started":
       return run.sample ? "Sample check started" : "Certificate uploaded";
@@ -62,7 +66,7 @@ function describe(action: string, run: Run): string | null {
     case "email_rejected":
       return "Email rejected";
     case "email_sent":
-      return "Email sent to the test inbox";
+      return isGuest ? "Email sent to the test inbox" : "Email ready to send";
     case "fault_happened":
       return run.fault && FAULTS[run.fault].happened;
     case "run_continued":
@@ -93,10 +97,10 @@ type ListedStep = Run["steps"][number] & {
 };
 
 /** The steps that are worth showing. */
-export function listSteps(run: Run): ListedStep[] {
+export function listSteps(run: Run, isGuest: boolean): ListedStep[] {
   const steps: ListedStep[] = [];
   for (const step of run.steps) {
-    const label = describe(step.action, run);
+    const label = describe(step.action, run, isGuest);
     if (!label) continue;
     const previous = steps.at(-1);
     steps.push({
@@ -120,9 +124,11 @@ export function formatLater(ms: number): string {
 }
 
 /** What is left, starting with what happens now. Empty once the check has finished. */
-export function remaining(run: Run): string[] {
+export function remaining(run: Run, isGuest: boolean): string[] {
   if (run.status === "completed") return [];
-  const left = stagesLeft(run);
+  const left = stagesLeft(run).map((label) =>
+    label === SENDING && !isGuest ? GETTING_READY : label,
+  );
   return run.fault && isWaitingAfterFault(run)
     ? [FAULTS[run.fault].waiting, ...left]
     : left;
