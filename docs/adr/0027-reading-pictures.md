@@ -45,6 +45,6 @@ The wrong value was a yes that the model made up. A column now confirms only an 
 ## Consequences
 
 - Groq now receives pictures. **Covering can miss something:** a crooked scan can have its labels elsewhere, and a scan of another layout has the agent's name and the signature in other places. On a turned scan, some scanning software writes nonsense as normal text. The app then does not notice that the page is turned, and covers the wrong places. The privacy page says so, and the app still asks people not to upload real certificates (changed by ADR 36).
-- Groq's free limit is about one certificate a minute and an estimated 40 to 50 a day, for all users together. After that, scans are read from their text, with worse results.
+- Groq's free limit is about one certificate a minute and an estimated 40 to 50 a day, for all users together. After that, scans are read from their text, with worse results. The check then says so, and asks the person to look before they say that a value is not on the certificate. The audit log keeps this as `read_without_picture`, which needed no new column.
 - The samples and CI use no pictures from the real model. CI uses invented replies, because the same page can give slightly different picture files on different computers.
 - Scans without hidden text are still refused. Nothing could confirm what the model reads there.

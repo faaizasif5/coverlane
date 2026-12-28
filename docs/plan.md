@@ -68,7 +68,7 @@ Login comes first, because every screen needs to know the user's organization. E
 | Status | Branch | Delivers |
 |---|---|---|
 | Done | `feat/accounts-and-settings` | Sign-in by emailed link or Google (both off by default), which also creates accounts, naming your company, editing requirements (ADR 18) |
-| Done | `feat/guest-demo` | "Try the demo" without an account, in a workspace that lasts 24 hours. Samples with saved and labeled LLM replies. Five uploads a day for each signed-in user. "Try again later" when the LLM quota runs out. Deleting ended demos with their checkpoints and guest accounts (ADR 19). |
+| Done | `feat/guest-demo` | "Try the demo" without an account, in a workspace that lasts 24 hours. Samples with saved and labeled LLM replies. Five uploads a day for each signed-in user, ten since Phase 12. "Try again later" when the LLM quota runs out. Deleting ended demos with their checkpoints and guest accounts (ADR 19). |
 | Done | `feat/break-it` | A "Break it" panel that starts a sample's check with one fault: a tool timeout, a corrupted LLM reply, an email that is sent but times out, or a crash. Each happens once and affects only that visitor's run (ADR 20). |
 
 ## Phase 5: Launch
@@ -166,4 +166,4 @@ The owner tested v0.11.0 live and made seven more remarks. **Done when** a compu
 | Status | Branch | Delivers |
 |---|---|---|
 | Done | `fix/review-details` | One certificate on a computer that follows the fields, US dates in every date field, a bar that ends at the bottom, the result at the top after confirming, and local times in the technical details (ADRs 22 and 26) |
-| Next | `feat/uploads-left` | A setting for uploads per day, how many are left, and a note if a scan was read without its picture |
+| Done | `feat/uploads-left` | A setting for uploads per day, how many are left, and a note if a certificate was read without its picture (ADRs 19 and 27) |

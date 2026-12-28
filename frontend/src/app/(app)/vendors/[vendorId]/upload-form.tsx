@@ -15,11 +15,13 @@ import { SubmitButton } from "@/components/submit-button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { Uploads } from "@/lib/api/vendors";
 import { readUsDate, writeUsDate } from "@/lib/dates";
 import type { ActionResult } from "@/lib/explain-problem";
 import { useHydrated } from "@/lib/use-hydrated";
 
 import { upload } from "../actions";
+import { UploadsLeft } from "./uploads-left";
 
 // The API has the same limit. Checked here too, because our web server refuses to pass on a
 // larger request at all.
@@ -43,7 +45,13 @@ interface Choice {
   finishLooking: (problem?: string) => void;
 }
 
-export function UploadForm({ vendorId }: { vendorId: string }) {
+export function UploadForm({
+  vendorId,
+  uploads,
+}: {
+  vendorId: string;
+  uploads: Uploads | null;
+}) {
   const fileRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
   // Kept, so that a page left open past midnight does not replace the chosen date.
@@ -116,6 +124,7 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
           <CardTitle id="upload">Upload a certificate</CardTitle>
         </CardHeader>
         <div className="space-y-5 p-5">
+          {uploads && <UploadsLeft {...uploads} />}
           <div className="space-y-2">
             <Label htmlFor="certificate">PDF file</Label>
             {choice && choice.file.size <= MAX_FILE_BYTES && (
@@ -143,10 +152,9 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
             </div>
             <p id="certificate-hint" className="text-sm text-muted-foreground">
               A US certificate of liability insurance, usually the ACORD 25
-              form. Choose a file or drop it here. Up to 4 MB, 5 pages and 5
-              files a day. Leave out attachments, because too much text is
-              refused. Upload only certificates that you may share. An outside
-              AI service reads them.
+              form. Choose a file or drop it here. Up to 4 MB and 5 pages. Leave
+              out attachments, because too much text is refused. Upload only
+              certificates that you may share. An outside AI service reads them.
             </p>
           </div>
           <div className="space-y-2">

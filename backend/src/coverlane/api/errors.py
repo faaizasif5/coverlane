@@ -18,7 +18,6 @@ from coverlane.application.demos import DemoFullError
 from coverlane.application.fields import InvalidFieldsError, NotAwaitingConfirmationError
 from coverlane.application.limits import (
     SAMPLES_PER_DAY,
-    UPLOADS_PER_DAY,
     SampleLimitError,
     UploadLimitError,
 )
@@ -172,7 +171,7 @@ _ANSWERS: dict[type[Exception], tuple[int, str, str]] = {
     UploadLimitError: (
         status.HTTP_429_TOO_MANY_REQUESTS,
         "upload_limit",
-        f"You can upload {UPLOADS_PER_DAY} certificates a day.",
+        "You have used all your uploads of today.",
     ),
     UploadTooLargeError: (
         status.HTTP_413_CONTENT_TOO_LARGE,

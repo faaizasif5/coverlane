@@ -17,12 +17,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from processes import wait_until
 from pydantic import SecretStr
-from runs import EXPIRED, IN_FORCE, add_run
+from runs import EXPIRED, IN_FORCE, add_event, add_run
 from tenants import Tenant, create_tenant
 
 from coverlane.api.app import build_app
 from coverlane.api.run_streams import RunStreams
-from coverlane.application.audit import SYSTEM
 from coverlane.settings import ApiSettings
 from tests.auth_server import AuthServer
 from tests.storage_server import SECRET_KEY
@@ -36,18 +35,6 @@ def headers(auth: AuthServer, tenant: Tenant) -> dict[str, str]:
 @pytest.fixture
 def run_id(admin: psycopg.Connection, tenant: Tenant) -> UUID:
     return add_run(admin, tenant, as_of=IN_FORCE)
-
-
-def add_event(
-    admin: psycopg.Connection, tenant: Tenant, run_id: UUID, action: str, actor: str = SYSTEM
-) -> None:
-    admin.execute(
-        """
-        INSERT INTO app.audit_events (organization_id, check_run_id, actor, action)
-        VALUES (%s, %s, %s, %s)
-        """,
-        [tenant.organization_id, run_id, actor, action],
-    )
 
 
 def set_status(admin: psycopg.Connection, run_id: UUID, status: str) -> None:

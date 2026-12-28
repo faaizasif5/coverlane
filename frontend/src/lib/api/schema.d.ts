@@ -687,6 +687,8 @@ export interface components {
             /** Fields */
             fields: components["schemas"]["FieldResponse"][];
             remarks: components["schemas"]["RemarksResponse"] | null;
+            /** Read Without Picture */
+            read_without_picture: boolean;
             /** Confirmed At */
             confirmed_at: string | null;
             /** Findings */
@@ -774,6 +776,21 @@ export interface components {
              */
             at: string;
         };
+        /**
+         * UploadsResponse
+         * @description What the user can still upload today, counted for all vendors together.
+         */
+        UploadsResponse: {
+            /** Limit */
+            limit: number;
+            /** Left */
+            left: number;
+            /**
+             * Again At
+             * Format: date-time
+             */
+            again_at: string;
+        };
         /** VendorDetails */
         VendorDetails: {
             /** Name */
@@ -812,6 +829,7 @@ export interface components {
             latest_result: components["schemas"]["ResultResponse"] | null;
             /** Checks */
             checks: components["schemas"]["CheckInHistoryResponse"][];
+            uploads: components["schemas"]["UploadsResponse"] | null;
         };
     };
     responses: never;

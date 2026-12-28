@@ -155,3 +155,18 @@ def test_a_database_on_this_computer_needs_no_encryption(
     monkeypatch.setenv(variable, "postgresql://user:secret@127.0.0.1:54322/app")
 
     load()
+
+
+def test_ten_uploads_a_day_unless_the_setting_says_otherwise(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("API_DATABASE_URL", "postgresql://user:secret@127.0.0.1:54322/app")
+    monkeypatch.delenv("UPLOADS_PER_DAY", raising=False)
+    assert load_api_settings().uploads_per_day == 10
+
+    monkeypatch.setenv("UPLOADS_PER_DAY", "25")
+    assert load_api_settings().uploads_per_day == 25
+
+    monkeypatch.setenv("UPLOADS_PER_DAY", "0")
+    with pytest.raises(ValidationError, match="uploads_per_day"):
+        load_api_settings()

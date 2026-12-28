@@ -8,6 +8,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 from tenants import Tenant
 
+from coverlane.application.audit import SYSTEM
 from coverlane.domain.certificate import FieldName
 
 # Every policy is in force on the first date. Only general liability has expired by the second.
@@ -193,4 +194,16 @@ def events(admin: psycopg.Connection, run_id: UUID) -> list[object]:
         admin,
         "SELECT action FROM app.audit_events WHERE check_run_id = %s ORDER BY created_at",
         run_id,
+    )
+
+
+def add_event(
+    admin: psycopg.Connection, tenant: Tenant, run_id: UUID, action: str, actor: str = SYSTEM
+) -> None:
+    admin.execute(
+        """
+        INSERT INTO app.audit_events (organization_id, check_run_id, actor, action)
+        VALUES (%s, %s, %s, %s)
+        """,
+        [tenant.organization_id, run_id, actor, action],
     )

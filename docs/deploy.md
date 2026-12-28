@@ -77,6 +77,7 @@ Never run `supabase config push`. `supabase/config.jsonc` has the settings for t
 
 ## Changing it
 
+- **Uploads per day (ADR 19):** 10 for each user. To change it, set `UPLOADS_PER_DAY` in Render, which restarts the API. The web app needs no change.
 - **Reading pictures (ADR 27)** has been on since 2026-12-25, after both hosts ran v0.6.0. To turn it on for a new service, set `GROQ_VISION_MODEL=qwen/qwen3.8-27b` in Render. The worker's log then says `reads_pictures: true` when it starts. Upload a made-up scan and check that the log has no `picture_not_used`, which would mean that the text was read instead. To turn it off, remove the setting.
 - **New migration:** nothing to do by hand. The `migrate` job applies it when you merge the release. Its log names the server and each migration that it applies, or says that the database is up to date.
 - **Add or rename a CI job:** Vercel, GitHub's branch protection and the release steps in `.claude/skills/release/SKILL.md` know a job only by its name. Vercel offers a new name only after the job has run on `main`. So remove an old name there before the release, and add the new one after it. Vercel does not wait for that job in between.

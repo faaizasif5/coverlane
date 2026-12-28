@@ -71,7 +71,9 @@ class UnsureReader(CertificateReader):
             place = fields[FieldName.CERTIFICATE_HOLDER].evidence
             assert place
             remark = replace(place, quote="Event on 10/03/2026 through 10/11/2026")
-            return Reading(fields, Remarks((remark,), frozenset(dates | umbrella)))
+            return Reading(
+                fields, Remarks((remark,), frozenset(dates | umbrella)), without_picture=True
+            )
         if file.sha256 == UNSURE_FILE:
             auto, umbrella = (
                 FieldName.AUTO_LIABILITY_POLICY_NUMBER,
@@ -137,6 +139,20 @@ def let_wait() -> None:
         )
 
 
+def use_up_uploads() -> None:
+    """Let whoever started a check have started ten more today."""
+    with psycopg.connect(url_of(DATABASE)) as connection:
+        connection.execute(
+            """
+            INSERT INTO app.audit_events (organization_id, check_run_id, actor, action)
+            SELECT organization_id, check_run_id, actor, 'check_started'
+            FROM app.audit_events, generate_series(1, 10)
+            WHERE check_run_id = %s AND action = 'check_started'
+            """,
+            [sys.argv[2]],
+        )
+
+
 def clean() -> None:
     """Remove the files this database knows of, the database, and the accounts of the test."""
     with psycopg.connect(url_of(DATABASE)) as connection, _storage() as storage:
@@ -171,5 +187,6 @@ if __name__ == "__main__":
         "clean": clean,
         "sample": turn_into_sample,
         "waiting": let_wait,
+        "used-up": use_up_uploads,
     }
     commands[sys.argv[1]]()

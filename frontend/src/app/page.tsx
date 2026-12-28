@@ -140,9 +140,9 @@ export default async function HomePage() {
           )}
           {canSignUp() && (
             <Fact title="Your own PDFs are read live">
-              Sign in to upload your subcontractors’ certificates, 5 a day with
-              up to 5 pages each. A scan works only if you can select its text,
-              and leaves more for you to fill in.
+              Sign in to upload your subcontractors’ certificates, with up to 5
+              pages each. A scan works only if you can select its text, and
+              leaves more for you to fill in.
             </Fact>
           )}
         </dl>

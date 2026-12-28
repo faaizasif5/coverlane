@@ -69,6 +69,10 @@ from tests.storage_server import SECRET_KEY, storage_server
 Values = Mapping[FieldName, FieldValue | None]
 Fields = dict[FieldName, ExtractedField]
 EXPIRY = FieldName.GENERAL_LIABILITY_EXPIRY_DATE
+WITHOUT_PICTURE = """
+    SELECT actor FROM app.audit_events
+    WHERE organization_id = %s AND action = 'read_without_picture'
+"""
 UNTIL_CONFIRMATION = ["fields_extracted", "confirmation_requested"]
 
 
@@ -759,6 +763,7 @@ def test_a_scan_is_read_from_its_picture(
 
     assert states[FieldName.GENERAL_LIABILITY_POLICY_NUMBER] == "unconfirmed"
     assert states[EXPIRY] == states[FieldName.AUTO_LIABILITY_POLICY_NUMBER] == "found"
+    assert read(admin, WITHOUT_PICTURE, tenant.organization_id) == []
 
 
 def test_the_remarks_of_a_scan_are_saved_with_their_place(
@@ -791,6 +796,8 @@ def test_a_scan_is_read_from_its_text_if_the_picture_model_is_used_up(
     assert llm.requests == 1
     assert states[FieldName.INSURED_NAME] == "found"
     assert "unconfirmed" not in states.values()
+    # So that the person knows that the app may have missed values.
+    assert read(admin, WITHOUT_PICTURE, tenant.organization_id) == ["system"]
 
 
 def test_a_sample_never_uses_the_picture_model() -> None:
