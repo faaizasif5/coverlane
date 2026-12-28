@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -109,6 +110,7 @@ test("a new user has a certificate with an issue corrected", async ({
     await expect(steps.getByText(step, { exact: true })).toBeVisible();
   }
   expect(refreshes).toBe(0);
+  const firstCheck = page.url();
 
   await page.goto("/dashboard");
   await expect(group(page, "Issues found")).toContainText(VENDOR);
@@ -167,6 +169,7 @@ test("a new user has a certificate with an issue corrected", async ({
   await expect(page.getByRole("link", { name: VENDOR })).toBeVisible();
 
   await expectOnlyCertificatesAreTaken(page, vendorUrl);
+  await expectOldSampleIsNotSent(page, firstCheck);
   await deleteVendor(page, vendorUrl);
   await deleteEverything(page);
 
@@ -305,6 +308,42 @@ async function signOut(page: Page) {
   await expect(page.getByRole("link", { name: "Open the app" })).toHaveCount(0);
 }
 
+/** The vendor is real, so nobody should get an email about a certificate that is made up. */
+async function expectOldSampleIsNotSent(page: Page, checkUrl: string) {
+  await page.goto(checkUrl);
+  await expect(
+    page.getByRole("link", { name: "Open in email app" }),
+  ).toBeVisible();
+  execFileSync(
+    "uv",
+    [
+      "run",
+      "python",
+      "tests/integration/e2e_stack.py",
+      "sample",
+      path.basename(checkUrl),
+    ],
+    {
+      cwd: path.join(import.meta.dirname, "../../backend"),
+      env: {
+        ...process.env,
+        SUPABASE_SECRET_KEY: process.env.E2E_STORAGE_KEY,
+      },
+    },
+  );
+  await page.reload();
+  await expect(
+    page.getByRole("heading", {
+      name: "Email approved, not sent because this was a sample",
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: /email app/ })).toHaveCount(0);
+  // Only the demo offers to break it.
+  await expect(
+    page.getByRole("link", { name: "See each step", exact: true }),
+  ).toBeVisible();
+}
+
 /** What cannot be read is said before it uses up one of the day's uploads, if the browser knows. */
 async function expectOnlyCertificatesAreTaken(page: Page, vendorUrl: string) {
   await page.goto(vendorUrl);
@@ -329,7 +368,19 @@ async function expectOnlyCertificatesAreTaken(page: Page, vendorUrl: string) {
   await choose(page, "large.pdf", Buffer.alloc(4 * 1024 * 1024 + 1));
   await expect(problem).toContainText("larger than 4 MB");
   await send.click();
-  // Neither of them became a check.
+  // Sent before the browser has looked at it.
+  const looker = /pdf\.worker/;
+  await page.reload();
+  await page.route(looker, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await choose(page, "six-pages.pdf", pdfOf(Array(6).fill("Certificate")));
+  await send.click();
+  await expect(page.getByRole("button", { name: "Uploading…" })).toBeVisible();
+  await expect(problem).toContainText("has 6 pages");
+  await page.unroute(looker);
+  // None of them became a check.
   await expect(send).toBeEnabled();
   await page.reload();
   await expect(checks.getByRole("link", { name: /^Coverage/ })).toHaveCount(
@@ -338,12 +389,18 @@ async function expectOnlyCertificatesAreTaken(page: Page, vendorUrl: string) {
 
   // The browser cannot draw it, but only the API may judge that.
   await choose(page, "damaged.pdf", Buffer.from("%PDF-1.7 damaged"));
+  await expect(page.locator(".react-pdf__message--error")).toBeAttached();
   await expect(problem).toHaveCount(0);
   await expect(picture).toHaveCount(0);
 
   await choose(page, "invoice.pdf", pdfOf(["INVOICE 20931, total due $950"]));
   await expect(picture).toBeVisible();
   await expect(page.getByText("1 page", { exact: true })).toBeVisible();
+  const top = async (part: typeof picture) =>
+    (await part.boundingBox())?.y ?? 0;
+  expect(await top(picture)).toBeLessThan(
+    await top(page.getByLabel("PDF file")),
+  );
   await send.click();
   const newest = checks.getByRole("link", { name: /^Coverage/ });
   await expect(newest).toHaveCount(before + 1);

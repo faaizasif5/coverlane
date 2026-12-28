@@ -16,6 +16,10 @@ import { upload } from "../actions";
 // The API has the same limit. Checked here too, because our web server refuses to pass on a
 // larger request at all.
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
+const TOO_LARGE = "The file is larger than 4 MB. Please choose another one.";
+
+// Looking at a file must never keep anyone from uploading it.
+const MAX_LOOKING_MS = 5000;
 
 // Only once a file is chosen, because it is large. Its worker exists only in a browser.
 const FilePreview = dynamic(() => import("./file-preview"), { ssr: false });
@@ -26,6 +30,9 @@ interface Choice {
   file: File;
   /** Why it cannot be read, as far as the browser can tell. */
   problem?: string;
+  /** The same, once the browser has looked. */
+  looked: Promise<string | undefined>;
+  finishLooking: (problem?: string) => void;
 }
 
 export function UploadForm({ vendorId }: { vendorId: string }) {
@@ -37,6 +44,13 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
   const [choice, setChoice] = useState<Choice>();
   const [result, submit, pending] = useActionState(
     async (_previous: ActionResult, form: FormData): Promise<ActionResult> => {
+      const file = form.get("certificate");
+      // Also for a file that was chosen before this code had loaded.
+      if (file instanceof File && file.size > MAX_FILE_BYTES) {
+        return { error: TOO_LARGE };
+      }
+      // A slow connection can still be loading what looks at it. The form then shows the problem.
+      if (choice && (await within(MAX_LOOKING_MS, choice.looked))) return {};
       const outcome = await upload(vendorId, form);
       if (!outcome.error) {
         formRef.current?.reset();
@@ -48,19 +62,23 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
   );
 
   function choose(file: File | undefined) {
-    setChoice(
-      (previous) =>
-        file && {
-          number: (previous?.number ?? 0) + 1,
-          file,
-          ...(file.size > MAX_FILE_BYTES && {
-            problem: "The file is larger than 4 MB. Please choose another one.",
-          }),
-        },
-    );
+    if (!file) return setChoice(undefined);
+    let finishLooking: Choice["finishLooking"] = () => {};
+    const looked = new Promise<string | undefined>((resolve) => {
+      finishLooking = resolve;
+    });
+    setChoice((previous) => ({
+      number: (previous?.number ?? 0) + 1,
+      file,
+      ...(file.size > MAX_FILE_BYTES && { problem: TOO_LARGE }),
+      looked,
+      finishLooking,
+    }));
   }
 
-  function report(number: number, problem: string) {
+  function report({ number, finishLooking }: Choice, problem?: string) {
+    finishLooking(problem);
+    if (!problem) return;
     // An answer about an earlier file comes too late.
     setChoice((current) =>
       current?.number === number ? { ...current, problem } : current,
@@ -87,6 +105,13 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
         <div className="space-y-5 p-5">
           <div className="space-y-2">
             <Label htmlFor="certificate">PDF file</Label>
+            {choice && choice.file.size <= MAX_FILE_BYTES && (
+              <FilePreview
+                key={choice.number}
+                file={choice.file}
+                onLooked={(problem) => report(choice, problem)}
+              />
+            )}
             <Input
               ref={fileRef}
               id="certificate"
@@ -100,13 +125,6 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
               onChange={(event) => choose(event.target.files?.[0])}
               required
             />
-            {choice && choice.file.size <= MAX_FILE_BYTES && (
-              <FilePreview
-                key={choice.number}
-                file={choice.file}
-                onProblem={(problem) => report(choice.number, problem)}
-              />
-            )}
             <div id="certificate-problem">
               <FormError>{choice?.problem}</FormError>
             </div>
@@ -144,6 +162,14 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
       </Card>
     </form>
   );
+}
+
+/** What the promise gives, or nothing if that takes too long. */
+function within<T>(ms: number, promise: Promise<T>): Promise<T | undefined> {
+  const tooLong = new Promise<undefined>((resolve) => {
+    setTimeout(() => resolve(undefined), ms);
+  });
+  return Promise.race([promise, tooLong]);
 }
 
 function localDate(date: Date): string {

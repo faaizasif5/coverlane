@@ -102,9 +102,32 @@ def test_a_damaged_scan_is_never_refused(share: float) -> None:
     assert is_certificate(document(damaged(FORM, share), scanned=True))
 
 
-def test_a_plain_layout_with_the_title_is_a_certificate() -> None:
+OWN_LAYOUT = """
+Insured: Northline Drywall Inc.
+Policy number GL-7702914, limit $1,000,000
+Policy number AU-1180, limit $1,000,000
+Insurance company: Meadow Mutual Insurance Company
+"""
+
+
+@pytest.mark.parametrize("scanned", [True, False])
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Certificate of Insurance",
+        # Whatever stands at the same height is on the same line.
+        "Certificate of Insurance Date: 03/01/2026 Page 1 of 1",
+        "Meadow Mutual CERTIFICATE OF LIABILITY INSURANCE",
+    ],
+)
+def test_a_plain_layout_with_the_title_is_a_certificate(title: str, scanned: bool) -> None:
     """Not every insurer uses the standard form."""
-    assert is_certificate(document("Certificate of Insurance\nInsured: Northline Drywall Inc."))
+    assert is_certificate(document(title + OWN_LAYOUT, scanned=scanned))
+
+
+@pytest.mark.parametrize("title", ["CERTIFICATE 0F INSURANCE", "CERTlFlCATE OF lNSURANCE"])
+def test_a_scan_can_have_mistakes_in_its_title(title: str) -> None:
+    assert is_certificate(document(title + OWN_LAYOUT, scanned=True))
 
 
 @pytest.mark.parametrize("name", ["complete_table", "expired", "sparse"])

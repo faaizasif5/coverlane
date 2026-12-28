@@ -19,10 +19,11 @@ const WIDTH = 96;
  */
 export default function FilePreview({
   file,
-  onProblem,
+  onLooked,
 }: {
   file: File;
-  onProblem: (problem: string) => void;
+  /** Called once it is known whether the file has a problem that the browser can see. */
+  onLooked: (problem?: string) => void;
 }) {
   const [pageCount, setPageCount] = useState(0);
   return (
@@ -34,19 +35,21 @@ export default function FilePreview({
       error={null}
       // Otherwise the browser would ask for the password.
       onPassword={() => {
-        onProblem(
+        onLooked(
           "This file is protected with a password. Please choose one without a password.",
         );
         throw new Error("Protected with a password");
       }}
       onLoadSuccess={({ numPages }) => {
         setPageCount(numPages);
-        if (numPages > MAX_PAGES) {
-          onProblem(
-            `This file has ${numPages} pages. Please choose only the certificate, with up to ${MAX_PAGES} pages.`,
-          );
-        }
+        onLooked(
+          numPages > MAX_PAGES
+            ? `This file has ${numPages} pages. Please choose only the certificate, with up to ${MAX_PAGES} pages.`
+            : undefined,
+        );
       }}
+      // Also after a password, whose problem was reported first and stays.
+      onLoadError={() => onLooked()}
       className="flex items-center gap-4"
     >
       <div

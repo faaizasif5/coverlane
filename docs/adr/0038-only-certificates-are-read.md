@@ -12,10 +12,10 @@ The owner tested the live app with real certificates. Three things about uploads
 
 ## Decision
 
-- **Plain code decides whether a file is a certificate,** in `recognition.py`, after the PDF is read and before any AI call. A certificate has a title on a line of its own, or three of the labels that the standard form prints. Anything else stops with `not_a_certificate`, and a retry is not offered.
-- **A scan gets the benefit of the doubt.** Its text can be damaged. So it passes with two whole sentences of the form, of which 30% of the letters may be wrong, and also if too few ordinary words are left to say what it is.
+- **Plain code decides whether a file is a certificate,** in `recognition.py`, after the PDF is read and before any AI call. A certificate has a title with little else on its line, or three of the labels that the standard form prints. Anything else stops with `not_a_certificate`, and a retry is not offered.
+- **A scan gets the benefit of the doubt.** Its text can be damaged. So its title may have mistakes, or it passes with two whole sentences of the form, of which 30% of the letters may be wrong. It passes also if too few ordinary words are left to say what it is.
 - **Only guests of the demo can start samples.** The API refuses them for accounts. Checks of samples that an account already has stay visible and labeled.
-- **The browser draws the first page of the chosen file** and counts its pages. It refuses too many pages, a password and a large file before the upload. If it cannot draw a file, it stays silent, because only the API decides.
+- **The browser draws the first page of the chosen file** and counts its pages. It refuses too many pages, a password and a large file before the upload. If it cannot draw a file, it stays silent, because only the API decides. If it is still loading, the upload waits up to 5 seconds for it.
 
 ## Evidence
 
@@ -24,11 +24,10 @@ Measured on this computer with real, public certificates, which are not in the r
 | Files | Refused |
 |---|---|
 | 65 different real certificates, 44 of them scans | 0 |
-| 260 copies of them as scans with 2% to 20% of the letters damaged, at each of five levels | 0 |
-| The same with 30% damaged | 1 of 260 |
+| 260 copies of them as scans, for each of eight shares of damaged letters from 2% to 60% | 0 |
 | 6 pages of contracts and council papers, and 3 made-up documents (an invoice, a policy page, a property form) | 8 of 9 |
 
-The real certificates had at least 5 of the 8 labels.
+The real certificates had at least 5 of the 8 labels. None of them has an insurer's own layout, so those are covered only by made-up tests.
 
 ## Alternatives
 
