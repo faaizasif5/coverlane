@@ -97,12 +97,12 @@ Percentages are rounded, and each test used the newest version at that time. Fou
 
 Reading a synthetic certificate from its text took about 5 seconds on the live hosts, measured once. Reading a picture was not timed there. [How we test, what fails and why](docs/evals.md)
 
-**Tests:** more than 1,500 backend tests and 62 browser tests run on every pull request. Some of them kill the real worker in the middle of a run.
+**Tests:** more than 1,500 backend tests and 76 browser tests run on every pull request. Some of them kill the real worker in the middle of a run.
 
 ## Scope
 
 - **A person stays in the loop.** We would only change that at 90% confirmed fields and no wrong value, on real certificates.
-- **It reads PDFs of up to five pages that contain text.** Longer files, files with very much text, scans without a text layer and filled-in PDF forms are refused with a message.
+- **It reads one kind of document: certificates of liability insurance (ACORD 25),** as PDFs of up to five pages that contain text. Other documents, longer files, files with very much text, scans without a text layer and filled-in PDF forms are refused with a message.
 - **It is an early version.** It runs on free plans without backups or monitoring, so keep your originals. It does not send emails itself: the demo has a test inbox, and people with an account send them from their own email app. When the shared free AI limit is used up, scans are read from their text only, with worse results.
 
 ## Run it locally
