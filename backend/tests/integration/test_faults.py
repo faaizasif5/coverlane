@@ -206,12 +206,28 @@ def test_a_run_can_be_broken_only_if_that_is_turned_on(
     assert admin.execute("SELECT count(*) FROM app.check_runs").fetchone() == (1 + enabled,)
 
 
+def test_only_guests_can_break_a_run(
+    admin: psycopg.Connection, api_url: str, auth: AuthServer, tenant: Tenant
+) -> None:
+    with client_for(api_url, auth.url, UNUSED, break_it_enabled=True) as client:
+        client.headers["Authorization"] = f"Bearer {auth.token(tenant.user_id)}"
+        check_id = start(client, str(tenant.vendor_id), "expired")
+        run = client.get(f"/checks/{check_id}/run").json()
+        broken = client.post(
+            f"/vendors/{tenant.vendor_id}/samples",
+            json={"sample": "expired", "fault": "pdf_timeout"},
+        )
+
+    assert run["can_break"] is False
+    assert (broken.status_code, broken.json()["code"]) == (403, "break_it_off")
+
+
 def test_an_uploaded_certificate_cannot_be_broken(
     admin: psycopg.Connection, api_url: str, auth: AuthServer, tenant: Tenant
 ) -> None:
     run_id = add_run(admin, tenant, as_of=IN_FORCE)
     with client_for(api_url, auth.url, break_it_enabled=True) as client:
-        client.headers["Authorization"] = f"Bearer {auth.token(tenant.user_id)}"
+        client.headers["Authorization"] = f"Bearer {auth.token(tenant.user_id, is_anonymous=True)}"
         run = client.get(f"/checks/{run_id}/run").json()
 
     assert run["can_break"] is False
