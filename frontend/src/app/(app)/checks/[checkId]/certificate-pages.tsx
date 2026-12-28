@@ -213,6 +213,8 @@ export default function CertificatePages({ url }: { url: string }) {
         // Lets a keyboard scroll it.
         tabIndex={0}
         onScroll={findCurrent}
+        // Tells use-reached-section.ts that the person reads here.
+        data-document
         className="max-h-[calc(100dvh-12rem)] [scrollbar-gutter:stable_both-edges] overflow-auto bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset lg:max-h-[calc(100dvh-8.5rem)]"
       >
         <Document

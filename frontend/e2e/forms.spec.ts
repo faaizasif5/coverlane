@@ -132,6 +132,9 @@ test("what the API refused still waits, also in a check that was broken on purpo
   await number.fill("Example\u0007");
   await confirm.click();
   await expect(page.getByText("Some values are not valid")).toBeVisible();
+  // Only a result starts at the top.
+  await expect(confirm).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   await openFromMenu(page, "Vendors");
   await page.goBack();
   await expect(number).toHaveValue("Example\u0007");

@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { openEmail, openSample } from "./demo";
+import { openEmail, openSample, settled } from "./demo";
 
 import { deliveryOf } from "../src/app/(app)/checks/[checkId]/delivery";
 import type { ReviewedField } from "../src/lib/api/checks";
@@ -180,8 +180,67 @@ test("the document goes to the section that a person reaches", async ({
   await expect(mark(page)).toBeInViewport();
 
   // A chosen field is marked alone, also if the page moves for it.
+  const evidence = page.locator("[data-evidence]");
   await page.getByLabel("Insured", { exact: true }).focus();
-  await expect(page.locator("[data-evidence]")).toHaveCount(1);
+  await settled(page);
+  await expect(evidence).toHaveCount(1);
+  await page.mouse.wheel(0, 60);
+  await settled(page);
+  await expect(evidence).toHaveCount(1);
+  // Until the person goes on.
+  await page.mouse.wheel(0, 300);
+  await expect(evidence).not.toHaveCount(1);
+
+  // The calendar belongs to its field.
+  await umbrella
+    .getByRole("button", {
+      name: "Choose from a calendar: Umbrella, Expiry date",
+    })
+    .click();
+  await settled(page);
+  await expect(evidence).toHaveCount(1);
+});
+
+test("the document goes to a section although its doubtful values have no place", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openSample(page, "Hidden instructions");
+  await expect(page.locator("canvas").first()).toBeVisible();
+  const policy = page.getByRole("group", { name: "General liability" });
+  await expect(policy).toContainText("Find it in the document");
+  await page.mouse.move(1000, 400);
+  await expect(async () => {
+    await page.mouse.wheel(0, 40);
+    // The four values that were read. Two limits are unclear.
+    await expect(page.locator("[data-evidence]")).toHaveCount(4, {
+      timeout: 200,
+    });
+  }).toPass();
+  await expect(policy).toBeInViewport({ ratio: 0.5 });
+  await expect(mark(page)).toBeInViewport();
+});
+
+test("scrolling past the end of the document does not move it away", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openSample(page);
+  await expect(page.locator("canvas").first()).toBeVisible();
+  const view = page.getByRole("region", { name: "Pages of the certificate" });
+  await view.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  await page.mouse.move(300, 450);
+  await expect(async () => {
+    await page.mouse.wheel(0, 100);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(400);
+  }).toPass();
+  await settled(page);
+  await expect(mark(page)).toHaveCount(0);
+
+  await page.mouse.move(1000, 400);
+  await page.waitForTimeout(500);
+  await page.mouse.wheel(0, 100);
+  await expect(mark(page)).toBeVisible();
 });
 
 for (const size of [PHONE, { width: 1280, height: 720 }]) {

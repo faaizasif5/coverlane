@@ -154,6 +154,7 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
             <DateInput
               ref={dateRef}
               id="as_of"
+              about="Check coverage on"
               value={day}
               onValue={(text) => {
                 setTypedDate(text);

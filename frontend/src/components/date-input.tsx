@@ -14,17 +14,28 @@ import { readUsDate, writeUsDate } from "@/lib/dates";
 export function DateInput({
   value,
   onValue,
+  about,
+  onFocus,
   ref,
   ...props
-}: Omit<ComponentProps<typeof Input>, "value" | "onChange" | "type"> & {
+}: Omit<
+  ComponentProps<typeof Input>,
+  "value" | "onChange" | "onFocus" | "type"
+> & {
   value: string;
   onValue: (text: string) => void;
+  /** Names the field for people who hear the button without seeing where it is. */
+  about: string;
+  /** Also for the button, which belongs to the field. */
+  onFocus?: () => void;
 }) {
   const ownId = useId();
   const id = props.id ?? ownId;
   const calendarRef = useRef<HTMLInputElement>(null);
 
   function openCalendar() {
+    // Some browsers do not focus a button that is clicked.
+    onFocus?.();
     try {
       calendarRef.current?.showPicker();
     } catch {
@@ -42,6 +53,7 @@ export function DateInput({
         type="text"
         value={value}
         onChange={(event) => onValue(event.target.value)}
+        onFocus={onFocus}
         placeholder="MM/DD/YYYY"
         autoComplete="off"
         className="pr-10 tabular-nums"
@@ -63,11 +75,12 @@ export function DateInput({
         variant="ghost"
         size="icon-sm"
         title="Choose from a calendar"
+        onFocus={onFocus}
         onClick={openCalendar}
         className="absolute top-0.5 right-0.5 text-muted-foreground"
       >
         <CalendarDays aria-hidden />
-        <span className="sr-only">Choose from a calendar</span>
+        <span className="sr-only">Choose from a calendar: {about}</span>
       </Button>
     </div>
   );

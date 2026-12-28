@@ -127,10 +127,11 @@ export function FieldsForm({
     if (section === REMARKS) return show([REMARKS]);
     const group = FIELD_GROUPS.find(({ title }) => title === section);
     const names = group?.fields.map(({ name }) => name) ?? [];
-    const doubtful = names.filter(
-      (name) => byName.get(name)?.status !== "found",
-    );
-    // Without a doubt, all of them are still to be compared.
+    const doubtful = names.filter((name) => {
+      const field = byName.get(name);
+      return field?.status !== "found" && field?.evidence;
+    });
+    // Otherwise all of them, which are at least near what is unclear or missing.
     show(doubtful.length > 0 ? doubtful : names);
   });
   const lastOpened = useRef(-1);
@@ -376,6 +377,7 @@ function Group({
               key={name}
               field={field}
               label={label}
+              section={group.title}
               text={texts[name] ?? ""}
               isAbsent={absent.has(isMissing ? group.title : name)}
               isCompared={compared.has(name)}
@@ -419,6 +421,7 @@ function Group({
 function Field({
   field,
   label,
+  section,
   text,
   isAbsent,
   isCompared,
@@ -429,6 +432,7 @@ function Field({
 }: {
   field: ReviewedField;
   label: string;
+  section: string;
   text: string;
   isAbsent: boolean;
   isCompared: boolean;
@@ -485,6 +489,7 @@ function Field({
             {...props}
             value={text}
             onValue={(typed) => onChange(name, typed)}
+            about={`${section}, ${label}`}
           />
         ) : (
           <Input

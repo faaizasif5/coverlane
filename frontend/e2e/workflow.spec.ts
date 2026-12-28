@@ -9,6 +9,7 @@ import {
   breakCheck,
   openDemo,
   openFromMenu,
+  settled,
   tryDemo,
   VENDOR,
 } from "./demo";
@@ -669,6 +670,18 @@ async function settleUnsureValues(page: Page) {
   await umbrella.getByLabel("Limit ($)", { exact: true }).focus();
   await view.scrollIntoViewIfNeeded();
   await expect(view.locator("[data-mark]").first()).toBeInViewport();
+  // A place that only the person found stays in view while they type what it says.
+  const found = auto.getByRole("region", {
+    name: "Auto liability on the certificate",
+  });
+  await found.scrollIntoViewIfNeeded();
+  await expect(found.locator("canvas")).toBeVisible();
+  await found.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  const place = await found.evaluate((element) => element.scrollTop);
+  expect(place).toBeGreaterThan(0);
+  await auto.getByLabel("Policy number", { exact: true }).focus();
+  await settled(page);
+  expect(await found.evaluate((element) => element.scrollTop)).toBe(place);
   if (desktop) await page.setViewportSize(desktop);
 
   await confirmFields(page);
