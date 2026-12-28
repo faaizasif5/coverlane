@@ -24,7 +24,7 @@ const EXPLANATIONS: Record<string, string> = {
   not_waiting: "Someone has already done this.",
   email_changed: "The email has changed. Please reload the page.",
   invalid_fields:
-    "Some values are not valid or not compared yet. Check that names have at most 200 characters, and tick each “Please check” value you compared.",
+    "Some values are not valid or not compared yet. Check that names have at most 200 characters, and confirm each section with a value marked “Please check”.",
 };
 
 /** Whether the API refused what was typed, and nothing else went wrong. */

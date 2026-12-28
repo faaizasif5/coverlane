@@ -150,7 +150,7 @@ test("a new user has a certificate with an issue corrected", async ({
   await expect(group(page, "Issues found")).toContainText(VENDOR);
 
   await page.goto(vendorUrl);
-  // With this comment, the test's worker is unsure of two values.
+  // With this comment, the test's worker is unsure of five values in three sections.
   await upload(page, "complete_table.pdf", "\n%unsure\n");
   const secondCheck = page.url();
   await page.goto("/dashboard");
@@ -612,33 +612,79 @@ async function startUpload(page: Page, certificate: string, comment = "") {
   await page.waitForURL("**/checks/*");
 }
 
-/** A value that nothing confirms needs a tick or a correction, also on a phone. */
+/** One answer for each section with a value that nothing confirms, also on a phone. */
 async function settleUnsureValues(page: Page) {
   const desktop = page.viewportSize();
   const auto = page.getByRole("group", { name: "Auto liability" });
   const umbrella = page.getByRole("group", { name: "Umbrella" });
   const progress = page.getByRole("region", { name: "Progress" });
-  await expect(page.getByText("Please check", { exact: true })).toHaveCount(2);
-  await expect(progress).toContainText("2 need you");
+  const toCheck = page.getByText("Please check", { exact: true });
+  const match = { name: /^These match the certificate/ };
+  await expect(toCheck).toHaveCount(5);
+  await expect(progress).toContainText("5 to compare");
+  await expect(progress).toContainText("3 of 6 sections ready");
+  // Sections without a doubt need nothing.
+  await expect(page.getByRole("button", match)).toHaveCount(3);
+
+  // The app knows where the umbrella policy is, but not the number of the auto policy.
+  const part = umbrella.getByRole("region", {
+    name: "Umbrella on the certificate",
+  });
+  await part.scrollIntoViewIfNeeded();
+  await expect(part.locator("canvas")).toBeVisible();
+  await expect(part.locator("[data-mark]").first()).toBeInViewport();
+  await expect(auto).toContainText("does not know the exact place");
+  await expect(
+    page.getByRole("region", { name: "Other terms on the certificate" }),
+  ).toHaveCount(0);
+
+  // Both names are in view, although one is at the top of the page and the other at the bottom.
+  const names = page.getByRole("group", { name: "Names" });
+  await names.scrollIntoViewIfNeeded();
+  const nameMarks = names.locator("[data-mark]");
+  await expect(nameMarks).toHaveCount(2);
+  for (const mark of await nameMarks.all()) await expect(mark).toBeInViewport();
+  await names.getByRole("button", match).click();
+  await expect(names.getByText("Compared by you")).toHaveCount(2);
 
   await confirmFields(page);
   await expect(
     page.getByText("2 things need your attention above."),
   ).toBeVisible();
-  const autoTick = auto.getByLabel(/^I compared it with the certificate/);
-  await expect(autoTick).toBeFocused();
+  await expect(auto.getByRole("button", match)).toBeFocused();
   await auto.getByLabel("Policy number", { exact: true }).fill("Corrected 1");
-  await expect(autoTick).toHaveCount(0);
-  await expect(progress).toContainText("1 needs you");
+  await expect(auto.getByRole("button", match)).toHaveCount(0);
+  await expect(progress).toContainText("2 to compare");
 
   await page.setViewportSize({ width: 375, height: 812 });
   await progress.getByRole("button", { name: "Go to the next one" }).click();
-  const tick = umbrella.getByLabel(/^I compared it with the certificate/);
-  await expect(tick).toBeFocused();
+  const both = umbrella.getByRole("button", match);
+  await expect(both).toBeFocused();
   await page.keyboard.press("Space");
-  await expect(umbrella.getByText("Compared by you")).toBeVisible();
-  await expect(page.getByText("Please check", { exact: true })).toHaveCount(0);
-  await expect(progress).not.toContainText("need");
+  await expect(both).toHaveAttribute("aria-pressed", "true");
+  await expect(umbrella.getByText("Compared by you")).toHaveCount(2);
+  await expect(toCheck).toHaveCount(0);
+  await expect(progress).not.toContainText("to compare");
+  // It can be taken back.
+  await page.keyboard.press("Space");
+  await expect(toCheck).toHaveCount(2);
+  // An answer that was taken back does not return with the value.
+  const number = umbrella.getByLabel("Policy number", { exact: true });
+  const original = await number.inputValue();
+  await both.click();
+  await number.fill("Changed 1");
+  await number.fill(original);
+  await expect(toCheck).toHaveCount(1);
+  await number.fill("Changed 1");
+  await both.click();
+  await expect(both).toHaveAttribute("aria-pressed", "false");
+  await number.fill(original);
+  await expect(toCheck).toHaveCount(2);
+  await both.click();
+  await expect(progress).toContainText("24 of 24 filled in");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(375);
   if (desktop) await page.setViewportSize(desktop);
 }
 
@@ -664,7 +710,9 @@ async function answerForRemarks(page: Page) {
   // A screen reader says the text too, because the focus can go right to the answers.
   await expect(question).toHaveAccessibleDescription(/Event on 10\/03\/2026/);
   await expect(toCheck).toHaveCount(2);
-  await expect(progress).toContainText("17 of 24 filled in, 8 need you");
+  await expect(progress).toContainText(
+    "1 question to answer, 2 to compare, 5 to fill in",
+  );
 
   await confirmFields(page);
   await expect(question.getByText("then choose an answer")).toBeVisible();
@@ -672,11 +720,11 @@ async function answerForRemarks(page: Page) {
   await expect(page.locator("[data-evidence]")).toHaveCount(1);
   await page.keyboard.press("Space");
   await expect(toCheck).toHaveCount(0);
-  await expect(progress).toContainText("19 of 24 filled in, 5 need you");
+  await expect(progress).toContainText("5 to fill in");
   const none = umbrella.getByLabel("The certificate has no umbrella policy");
   await none.check();
   await auto.getByLabel("Expiry date", { exact: true }).fill("2027-08-01");
-  await expect(progress).not.toContainText("need");
+  await expect(progress).not.toContainText(/to (answer|compare|fill in)/);
 
   await page.keyboard.press("Shift+Tab");
   await yes.check();
@@ -688,7 +736,7 @@ async function answerForRemarks(page: Page) {
   await no.check();
   await expect(none).toBeChecked();
   await expect(progress).toContainText("19 of 24 filled in, 5 not on the");
-  await expect(progress).not.toContainText("need");
+  await expect(progress).not.toContainText(/to (answer|compare|fill in)/);
 }
 
 async function checkSample(page: Page, name: string) {

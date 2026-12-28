@@ -9,9 +9,9 @@ A remark or another page can say that a policy ends earlier or covers less. So a
 ## Decision
 
 - **The page shows such lines and asks once** whether they change or add a date or limit of the policies. The answers are "No, it is about something else" and "Yes, or I'm not sure". None is chosen at first.
-- **"No" settles only the fields that have no other doubt.** An unconfirmed value then counts as found, and an unclear field as missing, so a missing policy still needs its own tick. After "Yes", every value needs its own answer as before.
+- **"No" settles only the fields that have no other doubt.** An unconfirmed value then counts as found, and an unclear field as missing, so a missing policy still needs its own tick. After "Yes", each section with such values needs its answer (ADR 26), and every empty field its own.
 - **The fields are saved as before,** and next to them the lines, their places and the names of those fields. So the doubt stays until a person removes it.
-- **The API checks the answer too.** It accepts an unticked value only if the person said "No" and the saved list has that field. It refuses a "No" if there was no question.
+- **The API checks the answer too.** It accepts a value that was not compared only if the person said "No" and the saved list has that field. It refuses a "No" if there was no question.
 - **A "No" has its own entry in the audit log,** before the confirmation.
 - **A line on the certificate's page is asked about only if it is surely below the table.** On a scan, the label of the remarks can be unreadable. If the layout of the form (ADR 29) does not show their place either, those lines are not asked about, because a "No" could then set aside a row of the table. Lines on other pages are always asked about.
 - **More than five lines are not asked about.** Nobody reads a long list with care, so each value needs its own answer then.

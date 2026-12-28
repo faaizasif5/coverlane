@@ -19,6 +19,7 @@ A model that reads the picture has other problems. It is sure of itself when it 
 - **One gray page, as two overlapping halves.** Halves were read much better than one whole page. The page is drawn in the same limited process that reads PDFs (ADR 10).
 - **Nothing depends on this model.** It is `qwen/qwen3.8-27b` on Groq, a preview that can disappear. If it fails or its limit is used up, the text is read as before.
 - **It is off unless `GROQ_VISION_MODEL` is set.** Both hosts must run ADR 26 first.
+- **A holder whose name seems to go on in the next line is for a person** (since 2026-12-28). The model can stop after the first line. An address, a post box or "Attn" there is no doubt. On our 60 real certificates, 39 holders counted as read, and 30 still do. One of the other nine was wrong. No other field changed.
 
 ## Measured
 

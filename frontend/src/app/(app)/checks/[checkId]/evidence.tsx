@@ -8,6 +8,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import type { PDFDocumentProxy } from "pdfjs-dist";
 
 import { Button } from "@/components/ui/button";
 import type { FieldName, ReviewedField } from "@/lib/api/checks";
@@ -34,6 +35,9 @@ interface Highlight extends State {
   bringIntoView: (names: Name[]) => void;
   evidenceFor: (names: Name[]) => Evidence[];
   open: (part: Part) => void;
+  /** The certificate, or null if it cannot be shown. Undefined while it loads. */
+  pdf: PDFDocumentProxy | null | undefined;
+  setPdf: (pdf: PDFDocumentProxy | null) => void;
 }
 
 const HighlightContext = createContext<Highlight | null>(null);
@@ -59,6 +63,7 @@ export function HighlightProvider({
     isRequested: false,
     part: "work",
   });
+  const [pdf, setPdf] = useState<PDFDocumentProxy | null>();
   const evidenceFor = useCallback(
     (names: Name[]) => [
       ...(names.includes(REMARKS) ? remarks : []),
@@ -71,6 +76,8 @@ export function HighlightProvider({
   const highlight = useMemo(
     () => ({
       ...state,
+      pdf,
+      setPdf,
       evidenceFor,
       show: (names: Name[]) =>
         setState((current) => ({
@@ -87,7 +94,7 @@ export function HighlightProvider({
       open: (part: Part) =>
         setState((current) => ({ ...current, part, isRequested: false })),
     }),
-    [state, evidenceFor],
+    [state, pdf, evidenceFor],
   );
   return <HighlightContext value={highlight}>{children}</HighlightContext>;
 }

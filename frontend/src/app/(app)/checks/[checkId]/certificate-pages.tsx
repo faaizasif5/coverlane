@@ -18,14 +18,18 @@ import { Button } from "@/components/ui/button";
 import { MAX_PAGES, PDFJS_ASSETS } from "@/lib/pdf";
 
 import { CertificateUnavailable } from "./certificate-unavailable";
-import { type Evidence, useHighlight } from "./evidence";
+import { useHighlight } from "./evidence";
+import {
+  heightAt,
+  Highlights,
+  type PageSize,
+  sharpness,
+  visibleSize,
+} from "./page-marks";
 
 // In percent of the width that fits.
 const ZOOMS = [50, 75, 100, 125, 150, 200];
 const FITS = 100;
-
-// A sharp, enlarged page has many of them, and five pages would use too much memory.
-const MAX_PIXELS = 4_000_000;
 
 // Has to be set in the file that draws the pages.
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -33,14 +37,8 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   import.meta.url,
 ).toString();
 
-/** The size of a page in points, as our own reader measures it. */
-interface PageSize {
-  width: number;
-  height: number;
-}
-
 export default function CertificatePages({ url }: { url: string }) {
-  const { shown, isRequested, part } = useHighlight();
+  const { shown, isRequested, part, setPdf } = useHighlight();
   const containerRef = useRef<HTMLDivElement>(null);
   const [fittingWidth, setFittingWidth] = useState<number>();
   const [zoom, setZoom] = useState(FITS);
@@ -222,7 +220,11 @@ export default function CertificatePages({ url }: { url: string }) {
           suspense={false}
           loading={<Message />}
           error={<CertificateUnavailable />}
-          onLoadSuccess={({ numPages }) => setPageCount(numPages)}
+          onLoadSuccess={(pdf) => {
+            setPageCount(pdf.numPages);
+            // The sections beside it show parts of the same document.
+            setPdf(pdf);
+          }}
           className="w-fit min-w-full space-y-3"
         >
           {width !== undefined &&
@@ -310,48 +312,4 @@ function Message() {
 
 function pagesIn(container: HTMLElement): HTMLElement[] {
   return [...container.querySelectorAll<HTMLElement>("[data-page]")];
-}
-
-function heightAt(width: number, size: PageSize): number {
-  return Math.floor((width * size.height) / size.width);
-}
-
-/** As sharp as the screen allows, unless the page is too large for that. */
-function sharpness(width: number, size: PageSize): number {
-  return Math.min(
-    window.devicePixelRatio,
-    Math.sqrt(MAX_PIXELS / (width * heightAt(width, size))),
-  );
-}
-
-function visibleSize(view: number[], rotate: number): PageSize {
-  const [left = 0, bottom = 0, right = 0, top = 0] = view;
-  const [width, height] = [right - left, top - bottom];
-  return rotate % 180 === 0
-    ? { width, height }
-    : { width: height, height: width };
-}
-
-function Highlights({
-  size,
-  evidence,
-}: {
-  size: PageSize | undefined;
-  evidence: Evidence[];
-}) {
-  if (!size) return null;
-  const percent = (part: number, whole: number) => `${(part / whole) * 100}%`;
-  return evidence.map(({ box }) => (
-    <div
-      key={`${box.left} ${box.top}`}
-      data-evidence
-      className="pointer-events-none absolute z-10 -m-1 box-content rounded-sm border-2 border-teal bg-teal/20 p-0.5 mix-blend-multiply"
-      style={{
-        left: percent(box.left, size.width),
-        top: percent(box.top, size.height),
-        width: percent(box.right - box.left, size.width),
-        height: percent(box.bottom - box.top, size.height),
-      }}
-    />
-  ));
 }
