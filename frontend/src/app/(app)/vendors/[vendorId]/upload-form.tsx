@@ -1,7 +1,13 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { startTransition, useActionState, useRef, useState } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { FormError } from "@/components/form-error";
 import { SubmitButton } from "@/components/submit-button";
@@ -44,11 +50,6 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
   const [choice, setChoice] = useState<Choice>();
   const [result, submit, pending] = useActionState(
     async (_previous: ActionResult, form: FormData): Promise<ActionResult> => {
-      const file = form.get("certificate");
-      // Also for a file that was chosen before this code had loaded.
-      if (file instanceof File && file.size > MAX_FILE_BYTES) {
-        return { error: TOO_LARGE };
-      }
       // A slow connection can still be loading what looks at it. The form then shows the problem.
       if (choice && (await within(MAX_LOOKING_MS, choice.looked))) return {};
       const outcome = await upload(vendorId, form);
@@ -60,6 +61,14 @@ export function UploadForm({ vendorId }: { vendorId: string }) {
     },
     {},
   );
+
+  // A file can be chosen before this code has loaded, and a browser can restore one.
+  useEffect(() => {
+    const input = fileRef.current;
+    if (input?.files?.length) {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }, []);
 
   function choose(file: File | undefined) {
     if (!file) return setChoice(undefined);

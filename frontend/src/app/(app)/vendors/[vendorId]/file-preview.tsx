@@ -68,12 +68,10 @@ export default function FilePreview({
           renderTextLayer={false}
         />
       </div>
-      <div className="min-w-0 text-sm">
-        <p className="font-medium break-words">{file.name}</p>
-        <p className="text-muted-foreground">
-          {pageCount === 1 ? "1 page" : `${pageCount} pages`}
-        </p>
-      </div>
+      {/* The file's name is in the box below. */}
+      <p className="text-sm text-muted-foreground">
+        {pageCount === 1 ? "1 page" : `${pageCount} pages`}
+      </p>
     </Document>
   );
 }
