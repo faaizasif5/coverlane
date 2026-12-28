@@ -156,11 +156,18 @@ function Step({
 }
 
 /** In the user's own time zone, which the server does not know. */
-function Time({ value }: { value: string }) {
+export function Time({ value }: { value: string }) {
   const hydrated = useHydrated();
   if (!hydrated) return null;
   return (
-    <time dateTime={value}>
+    <time
+      dateTime={value}
+      // For comparing it with the logs of the servers.
+      title={new Date(value)
+        .toISOString()
+        .replace("T", " ")
+        .replace("Z", " UTC")}
+    >
       {new Date(value).toLocaleString("en-US", {
         month: "short",
         day: "numeric",

@@ -16,3 +16,24 @@ export function withReadableDates(reason: string): string {
     ? reason
     : reason.replace(/\b\d{4}-\d{2}-\d{2}\b/g, formatDate);
 }
+
+/** Writes 2027-06-30 as 06/30/2027, as US certificates do. */
+export function writeUsDate(date: string): string {
+  const [year, month, day] = date.split("-");
+  return `${month}/${day}/${year}`;
+}
+
+/** Reads a date that a person typed as 06/30/2027 or 2027-06-30, or null if it is no real day. */
+export function readUsDate(typed: string): string | null {
+  const text = typed.trim();
+  const us = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(text);
+  const iso = us
+    ? `${us[3]}-${us[1]?.padStart(2, "0")}-${us[2]?.padStart(2, "0")}`
+    : text;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const day = new Date(iso);
+  // February 30 would otherwise become a day in March.
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(iso)
+    ? iso
+    : null;
+}

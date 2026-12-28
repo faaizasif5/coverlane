@@ -9,6 +9,7 @@ import {
   breakCheck,
   openDemo,
   openFromMenu,
+  settled,
   tryDemo,
   VENDOR,
 } from "./demo";
@@ -16,8 +17,9 @@ import {
 const CERTIFICATES = path.join(import.meta.dirname, "../../backend/evals/data");
 const COMPANY = "Sample General Contractors Inc.";
 const EMAIL = process.env.E2E_EMAIL ?? "";
+const PHONE = { width: 375, height: 812 };
 // General liability expired before this day on the first certificate, but not on the second.
-const COVERAGE_DATE = "2027-01-15";
+const COVERAGE_DATE = "01/15/2027";
 
 test("a new user has a certificate with an issue corrected", async ({
   page,
@@ -607,7 +609,13 @@ async function startUpload(page: Page, certificate: string, comment = "") {
     mimeType: "application/pdf",
     buffer: Buffer.concat([file, Buffer.from(comment)]),
   });
-  await page.getByLabel("Check coverage on").fill(COVERAGE_DATE);
+  const day = page.getByLabel("Check coverage on");
+  await expect(day).toHaveValue(/^\d{2}\/\d{2}\/\d{4}$/);
+  await day.fill("13/45/2026");
+  await page.getByRole("button", { name: "Upload and check" }).click();
+  await expect(page.getByText("Enter a date between 2000")).toBeVisible();
+  await expect(day).toBeFocused();
+  await day.fill(COVERAGE_DATE);
   await page.getByRole("button", { name: "Upload and check" }).click();
   await page.waitForURL("**/checks/*");
 }
@@ -626,7 +634,13 @@ async function settleUnsureValues(page: Page) {
   // Sections without a doubt need nothing.
   await expect(page.getByRole("button", match)).toHaveCount(3);
 
+  // A large screen has the whole certificate beside the fields.
+  const small = page.getByRole("region", { name: / on the certificate/ });
+  await expect(small).toHaveCount(0);
+  await expect(auto).toContainText("Find it in the document");
+
   // The app knows where the umbrella policy is, but not the number of the auto policy.
+  await page.setViewportSize(PHONE);
   const part = umbrella.getByRole("region", {
     name: "Umbrella on the certificate",
   });
@@ -647,6 +661,29 @@ async function settleUnsureValues(page: Page) {
   await names.getByRole("button", match).click();
   await expect(names.getByText("Compared by you")).toHaveCount(2);
 
+  // Scrolled away by accident, it comes back with the field.
+  const view = umbrella.getByRole("region", {
+    name: "Umbrella on the certificate",
+  });
+  await view.evaluate((element) => element.scrollTo(0, 0));
+  await expect(view.locator("[data-mark]").first()).not.toBeInViewport();
+  await umbrella.getByLabel("Limit ($)", { exact: true }).focus();
+  await view.scrollIntoViewIfNeeded();
+  await expect(view.locator("[data-mark]").first()).toBeInViewport();
+  // A place that only the person found stays in view while they type what it says.
+  const found = auto.getByRole("region", {
+    name: "Auto liability on the certificate",
+  });
+  await found.scrollIntoViewIfNeeded();
+  await expect(found.locator("canvas")).toBeVisible();
+  await found.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  const place = await found.evaluate((element) => element.scrollTop);
+  expect(place).toBeGreaterThan(0);
+  await auto.getByLabel("Policy number", { exact: true }).focus();
+  await settled(page);
+  expect(await found.evaluate((element) => element.scrollTop)).toBe(place);
+  if (desktop) await page.setViewportSize(desktop);
+
   await confirmFields(page);
   await expect(
     page.getByText("2 things need your attention above."),
@@ -656,7 +693,7 @@ async function settleUnsureValues(page: Page) {
   await expect(auto.getByRole("button", match)).toHaveCount(0);
   await expect(progress).toContainText("2 to compare");
 
-  await page.setViewportSize({ width: 375, height: 812 });
+  await page.setViewportSize(PHONE);
   await progress.getByRole("button", { name: "Go to the next one" }).click();
   const both = umbrella.getByRole("button", match);
   await expect(both).toBeFocused();

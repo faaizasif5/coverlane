@@ -65,8 +65,14 @@ export default function PageWindow({
   }, []);
 
   const { left, top, right, bottom } = goal ?? {};
+  const isAbout = focused.length > 0;
+  const lastShown = useRef(shown);
   useEffect(() => {
     const view = viewRef.current;
+    const isNews = lastShown.current !== shown;
+    lastShown.current = shown;
+    // The person may have scrolled to a place that the app does not know, and types what it says.
+    if (isNews && !isAbout) return;
     if (!view || !width || !size || view.clientWidth === 0) return;
     if (
       left === undefined ||
@@ -86,8 +92,9 @@ export default function PageWindow({
       top: top * scale - Math.max(space, 16),
       ...(isBeside && { left: left * scale - 16 }),
     });
-    // "part" runs this again once a small screen shows it.
-  }, [left, top, right, bottom, width, size, usualTop, part]);
+    // "part" runs this again once a small screen shows it, and "shown" once a field is chosen,
+    // because a person can have scrolled it away.
+  }, [left, top, right, bottom, width, size, usualTop, part, shown, isAbout]);
 
   if (hasFailed) {
     return (

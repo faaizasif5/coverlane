@@ -1,11 +1,16 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { openEmail, openSample } from "./demo";
+import { openEmail, openSample, settled } from "./demo";
 
 import { deliveryOf } from "../src/app/(app)/checks/[checkId]/delivery";
 import type { ReviewedField } from "../src/lib/api/checks";
 import type { Organization } from "../src/lib/api/organization";
-import { formatDate, withReadableDates } from "../src/lib/dates";
+import {
+  formatDate,
+  readUsDate,
+  withReadableDates,
+  writeUsDate,
+} from "../src/lib/dates";
 import {
   comparing,
   FIELD_GROUPS,
@@ -103,6 +108,7 @@ for (const [problem, prepare] of [
 ] as const) {
   test(`the fields still work if the browser ${problem}`, async ({ page }) => {
     await prepare(page);
+    await page.setViewportSize(PHONE);
     await openSample(page, "Hidden instructions");
     const policy = page.getByRole("group", { name: "General liability" });
     await expect(policy).toContainText("This part could not be shown");
@@ -113,6 +119,151 @@ for (const [problem, prepare] of [
     await expect(
       page.getByRole("button", { name: "Confirm fields" }),
     ).toBeVisible();
+  });
+}
+
+test("dates are written as in the US, whatever the browser prefers", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ locale: "en-GB" });
+  const page = await context.newPage();
+  await openSample(page);
+  const policy = page.getByRole("group", { name: "General liability" });
+  const expiry = policy.getByLabel("Expiry date", { exact: true });
+  await expect(expiry).toHaveValue("02/28/2026");
+
+  await expiry.fill("13/45/2026");
+  await page.getByRole("button", { name: "Confirm fields" }).click();
+  await expect(expiry).toBeFocused();
+  await expect(policy).toContainText("Enter the date as MM/DD/YYYY");
+
+  // The calendar writes it the same way.
+  await policy.locator("input[type=date]").last().fill("2027-07-04");
+  await expect(expiry).toHaveValue("07/04/2027");
+  await expect(policy.getByText("Changed by you")).toBeVisible();
+  await context.close();
+});
+
+test("a typed date is read only if it is a real day in the US order", () => {
+  for (const [typed, day] of [
+    ["07/04/2027", "2027-07-04"],
+    ["7/4/2027", "2027-07-04"],
+    [" 07-04-2027 ", "2027-07-04"],
+    ["2027-07-04", "2027-07-04"],
+    ["02/29/2028", "2028-02-29"],
+    ["02/29/2027", null],
+    ["13/01/2027", null],
+    ["07/04/27", null],
+    ["07/04/20270", null],
+    ["July 4", null],
+    ["", null],
+  ] as const) {
+    expect(readUsDate(typed), typed).toBe(day);
+  }
+  expect(writeUsDate("2027-07-04")).toBe("07/04/2027");
+});
+
+test("the document goes to the section that a person reaches", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openSample(page);
+  await expect(page.locator("canvas").first()).toBeVisible();
+  await expect(mark(page)).toHaveCount(0);
+  const umbrella = page.getByRole("group", { name: "Umbrella" });
+  await page.mouse.move(1000, 400);
+  await expect(async () => {
+    await page.mouse.wheel(0, 150);
+    await expect(umbrella).toBeInViewport({ ratio: 0.9, timeout: 200 });
+  }).toPass();
+  await expect(page.locator("[data-evidence]")).toHaveCount(5);
+  await expect(mark(page)).toBeInViewport();
+
+  // A chosen field is marked alone, also if the page moves for it.
+  const evidence = page.locator("[data-evidence]");
+  await page.getByLabel("Insured", { exact: true }).focus();
+  await settled(page);
+  await expect(evidence).toHaveCount(1);
+  await page.mouse.wheel(0, 60);
+  await settled(page);
+  await expect(evidence).toHaveCount(1);
+  // Until the person goes on.
+  await page.mouse.wheel(0, 300);
+  await expect(evidence).not.toHaveCount(1);
+
+  // The calendar belongs to its field.
+  await umbrella
+    .getByRole("button", {
+      name: "Choose from a calendar: Umbrella, Expiry date",
+    })
+    .click();
+  await settled(page);
+  await expect(evidence).toHaveCount(1);
+});
+
+test("the document goes to a section although its doubtful values have no place", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openSample(page, "Hidden instructions");
+  await expect(page.locator("canvas").first()).toBeVisible();
+  const policy = page.getByRole("group", { name: "General liability" });
+  await expect(policy).toContainText("Find it in the document");
+  await page.mouse.move(1000, 400);
+  await expect(async () => {
+    await page.mouse.wheel(0, 40);
+    // The four values that were read. Two limits are unclear.
+    await expect(page.locator("[data-evidence]")).toHaveCount(4, {
+      timeout: 200,
+    });
+  }).toPass();
+  await expect(policy).toBeInViewport({ ratio: 0.5 });
+  await expect(mark(page)).toBeInViewport();
+});
+
+test("scrolling past the end of the document does not move it away", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openSample(page);
+  await expect(page.locator("canvas").first()).toBeVisible();
+  const view = page.getByRole("region", { name: "Pages of the certificate" });
+  await view.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  await page.mouse.move(300, 450);
+  await expect(async () => {
+    await page.mouse.wheel(0, 100);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(400);
+  }).toPass();
+  await settled(page);
+  await expect(mark(page)).toHaveCount(0);
+
+  await page.mouse.move(1000, 400);
+  await page.waitForTimeout(500);
+  await page.mouse.wheel(0, 100);
+  await expect(mark(page)).toBeVisible();
+});
+
+for (const size of [PHONE, { width: 1280, height: 720 }]) {
+  test(`the bar ends at the bottom and a result starts at the top, ${size.width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await openSample(page, "Corrected certificate");
+    const bar = page.getByRole("region", { name: "Progress" });
+    for (const isEnd of [false, true]) {
+      if (isEnd) {
+        await page.evaluate(() =>
+          window.scrollTo(0, document.documentElement.scrollHeight),
+        );
+      }
+      const box = await bar.boundingBox();
+      expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(size.height);
+    }
+    await page.getByRole("button", { name: "Confirm fields" }).click();
+    await expect(
+      page.getByRole("heading", { name: "No issues found, please review" }),
+    ).toBeInViewport();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 }
 
@@ -429,6 +580,10 @@ test("a finished review compares the confirmed dates with the day", async ({
   await expect(details).toBeHidden();
   await page.getByText("Technical details").first().click();
   await expect(details).toContainText("fields_extracted");
+  // The same time as in the list above, and the exact one for whoever needs it.
+  const time = details.locator("time").first();
+  await expect(time).toHaveText(/^[A-Z][a-z]{2} \d+, \d+:\d{2}:\d{2}\s[AP]M$/);
+  await expect(time).toHaveAttribute("title", /^\d{4}-\d{2}-\d{2} .* UTC$/);
 });
 
 /** Shows five pages in place of the sample's one. The fields stay the same. */

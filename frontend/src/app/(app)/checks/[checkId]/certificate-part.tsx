@@ -17,8 +17,9 @@ const PageWindow = dynamic(
 const TALLEST = 90;
 
 /**
- * Shows where the certificate states the values that need a look, right above them. Values that
- * are far apart, such as both names, get a window each.
+ * On a small screen, shows where the certificate states the values that need a look, right above
+ * them. Values that are far apart, such as both names, get a window each. A large screen has the
+ * whole certificate beside them, which goes to the same places.
  */
 export function CertificatePart({
   title,
@@ -42,46 +43,54 @@ export function CertificatePart({
   );
   if (pdf === null) return null;
   return (
-    <div className="@container divide-y border-b">
-      {parts.length > 0 ? (
-        parts.map((marks, index) => (
-          <Place
-            key={index}
-            label={
-              parts.length === 1
-                ? `${title} on the certificate`
-                : `${title} on the certificate, part ${index + 1} of ${parts.length}`
-            }
-            marks={marks}
-            target={marks}
-            page={page}
-            usualTop={usualTop}
-            isSmall={parts.length > 1}
-          />
-        ))
-      ) : (
-        <Place
-          label={`${title} on the certificate`}
-          marks={[]}
-          target={others}
-          page={page}
-          usualTop={usualTop}
-          isSmall={false}
-        />
-      )}
-      <p className="bg-muted/60 px-5 py-2 text-xs text-muted-foreground @min-[480px]:hidden">
-        Scroll the picture sideways to see the rest of the row.
-      </p>
+    <>
       {known.length < doubtful.length && (
-        <p className="bg-muted/60 px-5 py-2 text-xs text-muted-foreground">
-          The app does not know the exact place of every value. Scroll the
-          picture to find it.
-          {pdf &&
-            pdf.numPages > 1 &&
-            ` It shows page ${known[0]?.page ?? others[0]?.page ?? page} of ${pdf.numPages}, so also look at the whole certificate.`}
+        <p className="border-b bg-muted/60 px-5 py-2 text-xs text-muted-foreground max-lg:hidden">
+          The app does not know the exact place of every value. Find it in the
+          document.
         </p>
       )}
-    </div>
+      <div className="@container divide-y border-b lg:hidden">
+        {parts.length > 0 ? (
+          parts.map((marks, index) => (
+            <Place
+              key={index}
+              label={
+                parts.length === 1
+                  ? `${title} on the certificate`
+                  : `${title} on the certificate, part ${index + 1} of ${parts.length}`
+              }
+              marks={marks}
+              target={marks}
+              page={page}
+              usualTop={usualTop}
+              isSmall={parts.length > 1}
+            />
+          ))
+        ) : (
+          <Place
+            label={`${title} on the certificate`}
+            marks={[]}
+            target={others}
+            page={page}
+            usualTop={usualTop}
+            isSmall={false}
+          />
+        )}
+        <p className="bg-muted/60 px-5 py-2 text-xs text-muted-foreground @min-[480px]:hidden">
+          Scroll the picture sideways to see the rest of the row.
+        </p>
+        {known.length < doubtful.length && (
+          <p className="bg-muted/60 px-5 py-2 text-xs text-muted-foreground">
+            The app does not know the exact place of every value. Scroll the
+            picture to find it.
+            {pdf &&
+              pdf.numPages > 1 &&
+              ` It shows page ${known[0]?.page ?? others[0]?.page ?? page} of ${pdf.numPages}, so also look at the whole certificate.`}
+          </p>
+        )}
+      </div>
+    </>
   );
 }
 

@@ -18,9 +18,10 @@ The first screens used one narrow column, the system font and one accent color. 
 - **Review progress counts answers, never a review.** "1 to fill in, 5 of 6 sections ready" is something the app knows. Whether a person compared a value with the document is not, so it never says "checked". The count and the confirmation use the same function, so they cannot disagree.
 - **A small screen hides the document or the fields and keeps both loaded.** Nothing typed is lost, and the document is not loaded again.
 - **An enlarged page is drawn with at most 4 million pixels.** Five sharp pages at 200% would otherwise use too much memory.
+- **Date fields are our own `DateInput`,** always MM/DD/YYYY as on US certificates. A browser's date field follows the language of the browser, so 07/04 could mean April 7. The calendar is still the browser's, so this needs no library.
 - **Durations are shown only for automatic steps.** The time before a person's step is waiting, not work.
 - **Pages outside the app share one frame,** `PublicPage`, with a notice in every footer, now that this is an early version (ADR 36). On the dark top, `data-on-forest` changes the color variables, so buttons and texts need no second version.
-- **The landing page shows the real review screen,** taken from a sample. A phone gets a picture of the phone view. The pictures avoid date fields, because browsers write dates differently in each country.
+- **The landing page shows the real review screen,** taken from a sample. A phone gets a picture of the phone view.
 
 ## Alternatives
 

@@ -21,7 +21,7 @@ import type { Run } from "@/lib/api/checks";
 import { explainFailure } from "@/lib/failure-reasons";
 
 import { FAULTS, hasRecovered } from "./faults";
-import { StepList } from "./step-list";
+import { StepList, Time } from "./step-list";
 import { isFinished } from "./steps";
 import { useLiveRun } from "./use-live-run";
 
@@ -77,7 +77,7 @@ function TechnicalDetails({ run }: { run: Run }) {
           <TableRow>
             <TableHead>Event</TableHead>
             <TableHead>By</TableHead>
-            <TableHead>Time (UTC)</TableHead>
+            <TableHead>Time</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -86,7 +86,7 @@ function TechnicalDetails({ run }: { run: Run }) {
               <TableCell className="py-2 wrap-anywhere">{action}</TableCell>
               <TableCell className="py-2">{by}</TableCell>
               <TableCell className="py-2 tabular-nums">
-                {new Date(at).toISOString().replace("T", " ").replace("Z", "")}
+                <Time value={at} />
               </TableCell>
             </TableRow>
           ))}

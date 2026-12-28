@@ -122,21 +122,24 @@ test("what the API refused still waits, also in a check that was broken on purpo
   await page.getByRole("link", { name: "See each step, or break it" }).click();
   await breakCheck(page, "The email is sent, but the answer is lost");
   await page.getByRole("link", { name: "Confirm the fields" }).click();
-  const expiry = page
+  const number = page
     .getByRole("group", { name: "Auto liability" })
-    .getByLabel("Expiry date", { exact: true });
+    .getByLabel("Policy number", { exact: true });
   const confirm = page.getByRole("button", { name: "Confirm fields" });
   await expect(confirm).toBeEnabled();
-  const before = await expiry.inputValue();
-  // A browser accepts this year, but the API does not.
-  await expiry.fill("20270-01-01");
+  const before = await number.inputValue();
+  // Pasted text can have a character that nobody sees. Only the API looks for it.
+  await number.fill("Example\u0007");
   await confirm.click();
   await expect(page.getByText("Some values are not valid")).toBeVisible();
+  // Only a result starts at the top.
+  await expect(confirm).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   await openFromMenu(page, "Vendors");
   await page.goBack();
-  await expect(expiry).toHaveValue("20270-01-01");
+  await expect(number).toHaveValue("Example\u0007");
 
-  await expiry.fill(before);
+  await number.fill(before);
   await confirm.click();
   await page.getByRole("link", { name: "Decide on the email" }).click();
   const recipient = page.getByRole("textbox", { name: "To", exact: true });
