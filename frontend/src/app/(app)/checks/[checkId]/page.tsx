@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { CheckStatus } from "@/components/check-status";
 import { LocalTime } from "@/components/local-time";
 import { LoadProblem } from "@/components/load-problem";
 import { Notice } from "@/components/notice";
-import { Page } from "@/components/page";
+import { ALL_VENDORS, Page } from "@/components/page";
 import { RefreshWhileChecking } from "@/components/refresh-while-checking";
 import { RetryButton } from "@/components/retry-button";
 import { SampleNote } from "@/components/sample-note";
@@ -26,6 +27,7 @@ import { HighlightProvider } from "./evidence";
 import { FieldsForm } from "./fields-form";
 import { Findings } from "./findings";
 import { ForgetSent } from "./forget-sent";
+import { NextCheck } from "./next-check";
 import { PolicyDates } from "./policy-dates";
 import { Workspace } from "./workspace";
 
@@ -60,7 +62,7 @@ export default async function CheckPage({
     <Page
       isWide
       crumbs={[
-        { label: "Vendors", href: "/vendors" },
+        ALL_VENDORS,
         { label: review.vendor.name, href: `/vendors/${review.vendor.id}` },
       ]}
       title={`Coverage on ${formatDate(review.as_of)}`}
@@ -167,6 +169,11 @@ function Work({ review, delivery }: { review: Review; delivery: Delivery }) {
           )
         ))}
       {review.confirmed_at && <ConfirmedFields fields={fields} />}
+      {status === "completed" && (
+        <Suspense>
+          <NextCheck />
+        </Suspense>
+      )}
     </>
   );
 }

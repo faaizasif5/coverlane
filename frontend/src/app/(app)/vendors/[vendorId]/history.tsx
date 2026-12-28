@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { cn } from "cn";
 
-import { CheckStatus } from "@/components/check-status";
+import { CheckStatus, OpenCheck } from "@/components/check-status";
 import { LocalTime } from "@/components/local-time";
 import { RefreshWhileChecking } from "@/components/refresh-while-checking";
 import { RetryButton } from "@/components/retry-button";
@@ -67,8 +67,14 @@ export function History({
                       {check.sample && <SampleNote />}
                     </div>
                     {/* Announces the newest check's progress to screen readers. */}
-                    <div role={index === 0 ? "status" : undefined}>
-                      <CheckStatus status={check.status} />
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div role={index === 0 ? "status" : undefined}>
+                        <CheckStatus status={check.status} />
+                      </div>
+                      <OpenCheck
+                        check={check}
+                        about={`Coverage on ${formatDate(check.as_of)}`}
+                      />
                     </div>
                   </div>
                   {check.status === "failed" && <Failure check={check} />}

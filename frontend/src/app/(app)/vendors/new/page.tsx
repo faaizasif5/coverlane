@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { Page } from "@/components/page";
+import { ALL_VENDORS, Page } from "@/components/page";
 import { brand } from "@/lib/brand";
 
 import { saveNewVendor } from "../actions";
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: `Add vendor | ${brand.name}` };
 export default function NewVendorPage() {
   return (
     <Page
-      crumbs={[{ label: "Vendors", href: "/vendors" }]}
+      crumbs={[ALL_VENDORS]}
       title="Add vendor"
       description="You can upload a certificate in the next step."
     >

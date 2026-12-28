@@ -134,6 +134,18 @@ export function quoteIfDifferent(field: ReviewedField): string | null {
   return [field.value, shown].includes(quote) ? null : quote;
 }
 
+/** Where the certificate states a field, and how, if that differs from the value. */
+export function sourceOf(field: ReviewedField): string | null {
+  if (!field.evidence) return null;
+  const { page } = field.evidence;
+  const quote = quoteIfDifferent(field);
+  if (!quote) return `Page ${page}`;
+  // The form has a narrow column with one letter for some answers.
+  return kindOf(field.name) === "answer" && /^[a-z]$/i.test(quote)
+    ? `Marked “${quote.toUpperCase()}” on page ${page}`
+    : `Page ${page}: “${quote}”`;
+}
+
 /** The text of a field's input before a person changes it. */
 export function editable(name: FieldName, value: string | null): string {
   if (value === null) return "";
