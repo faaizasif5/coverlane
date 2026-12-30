@@ -2,6 +2,24 @@
 
 Notable changes to Coverlane, one entry per release.
 
+## v0.11.2 - 2026-12-30
+
+Two small fixes from testing v0.11.1. The upload form says below the file box how many uploads are left, and the button at the end of a check says which check it opens.
+
+### Changed
+
+- The number of uploads left today is below the file box, and screen readers read it together with the box
+- At the end of a check, the button leads to another vendor's waiting check first. For the same vendor, it says "Review an earlier check" or "a newer check" with its time, because the vendor's name alone read like a link to the page that was open
+
+### Migration
+
+None.
+
+### Known gaps
+
+- For other vendors, that button knows only the check that the vendor list shows. An older one that still waits behind it is not offered.
+- The gaps of v0.11.1 remain.
+
 ## v0.11.1 - 2026-12-29
 
 Fixes from a second round of testing. The certificate shows only once next to the fields, the result is at the top after confirming, and the upload form says how many uploads are left today.
