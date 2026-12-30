@@ -52,6 +52,7 @@ test("a new user has a certificate with an issue corrected", async ({
   await page.route("**/run/events", (route) => route.fulfill({ status: 503 }));
   const left = page.getByText("10 of 10 uploads left today");
   await expect(left).toBeVisible();
+  await expect(hint).toHaveAccessibleDescription(/10 uploads left today/);
   const area = await hint.boundingBox();
   expect((await left.boundingBox())?.y).toBeGreaterThanOrEqual(
     (area?.y ?? Infinity) + (area?.height ?? 0),

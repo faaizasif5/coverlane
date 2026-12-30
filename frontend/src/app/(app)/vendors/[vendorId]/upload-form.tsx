@@ -141,7 +141,7 @@ export function UploadForm({
               accept="application/pdf,.pdf"
               // A browser also takes a file that is dropped on it.
               className="h-auto cursor-pointer border-dashed bg-muted/50 px-3 py-6 file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-border file:bg-card file:px-3 hover:bg-accent"
-              aria-describedby="certificate-hint certificate-problem"
+              aria-describedby="certificate-problem certificate-uploads certificate-hint"
               aria-invalid={Boolean(choice?.problem)}
               onChange={(event) => choose(event.target.files?.[0])}
               required
@@ -149,7 +149,11 @@ export function UploadForm({
             <div id="certificate-problem">
               <FormError>{choice?.problem}</FormError>
             </div>
-            {uploads && <UploadsLeft {...uploads} />}
+            {uploads && (
+              <div id="certificate-uploads">
+                <UploadsLeft {...uploads} />
+              </div>
+            )}
             <p id="certificate-hint" className="text-sm text-muted-foreground">
               A US certificate of liability insurance, usually the ACORD 25
               form. Choose a file or drop it here. Up to 4 MB and 5 pages. Leave
