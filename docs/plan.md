@@ -167,3 +167,4 @@ The owner tested v0.11.0 live and made seven more remarks. **Done when** a compu
 |---|---|---|
 | Done | `fix/review-details` | One certificate on a computer that follows the fields, US dates in every date field, a bar that ends at the bottom, the result at the top after confirming, and local times in the technical details (ADRs 22 and 26) |
 | Done | `feat/uploads-left` | A setting for uploads per day, how many are left, and a note if a certificate was read without its picture (ADRs 19 and 27) |
+| Done | `fix/uploads-left-place` | The uploads left below the file box, and a button to the next check that says which one it opens |
