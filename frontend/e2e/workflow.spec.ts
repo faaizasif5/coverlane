@@ -50,7 +50,13 @@ test("a new user has a certificate with an issue corrected", async ({
   await expect(hint).not.toHaveAccessibleDescription(/real|made-up|demo/);
   // Without live steps, nothing but the upload itself can have updated the page before.
   await page.route("**/run/events", (route) => route.fulfill({ status: 503 }));
-  await expect(page.getByText("10 of 10 uploads left today")).toBeVisible();
+  const left = page.getByText("10 of 10 uploads left today");
+  await expect(left).toBeVisible();
+  await expect(hint).toHaveAccessibleDescription(/10 uploads left today/);
+  const area = await hint.boundingBox();
+  expect((await left.boundingBox())?.y).toBeGreaterThanOrEqual(
+    (area?.y ?? Infinity) + (area?.height ?? 0),
+  );
   await startUpload(page, "expired.pdf");
   await page.goBack();
   await expect(page.getByRole("link", { name: /^Coverage on/ })).toBeVisible();
