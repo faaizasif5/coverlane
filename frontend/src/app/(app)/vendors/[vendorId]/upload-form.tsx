@@ -124,7 +124,6 @@ export function UploadForm({
           <CardTitle id="upload">Upload a certificate</CardTitle>
         </CardHeader>
         <div className="space-y-5 p-5">
-          {uploads && <UploadsLeft {...uploads} />}
           <div className="space-y-2">
             <Label htmlFor="certificate">PDF file</Label>
             {choice && choice.file.size <= MAX_FILE_BYTES && (
@@ -150,6 +149,7 @@ export function UploadForm({
             <div id="certificate-problem">
               <FormError>{choice?.problem}</FormError>
             </div>
+            {uploads && <UploadsLeft {...uploads} />}
             <p id="certificate-hint" className="text-sm text-muted-foreground">
               A US certificate of liability insurance, usually the ACORD 25
               form. Choose a file or drop it here. Up to 4 MB and 5 pages. Leave
