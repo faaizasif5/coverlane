@@ -82,8 +82,17 @@ test("an older check of the same vendor is not forgotten", async ({ page }) => {
   await expect(earlier).toBeVisible();
   const finished = page.url();
   await page.setViewportSize({ width: 375, height: 812 });
-  const text = earlier.locator("span").first();
-  expect(await text.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+  // The longest time, because the real one depends on when the test runs.
+  const cutOff = await earlier.locator("span").evaluate((text) => {
+    const time = text.querySelector("time");
+    if (!time) throw new Error("It shows no time.");
+    const shown = time.textContent;
+    time.textContent = "Nov 30, 10:00 PM";
+    const width = text.scrollWidth - text.clientWidth;
+    time.textContent = shown;
+    return width;
+  });
+  expect(cutOff).toBe(0);
   await earlier.click();
   await expect(page).toHaveURL(older);
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -91,6 +100,13 @@ test("an older check of the same vendor is not forgotten", async ({ page }) => {
   await page.goto(`${vendor}/edit`);
   await expect(waiting).toBeVisible();
   await expect(page.getByText("A check is in progress")).toHaveCount(0);
+
+  await openSampleOf(page, `${vendor}`);
+  const newer = page.url();
+  await page.goto(older);
+  await page.getByRole("button", { name: "Approve and send" }).click();
+  await page.getByRole("link", { name: /^Review a newer check: / }).click();
+  await expect(page).toHaveURL(newer);
 
   // Another vendor comes first.
   await openSampleOfNewVendor(page);
