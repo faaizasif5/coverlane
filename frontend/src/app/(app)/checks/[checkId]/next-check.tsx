@@ -51,9 +51,12 @@ function NextLink({
   children: ReactNode;
 }) {
   return (
-    <Button className="max-w-full" asChild>
+    <Button
+      className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal"
+      asChild
+    >
       <Link href={`/checks/${checkId}`}>
-        <span className="truncate">{children}</span>
+        <span className="min-w-0 wrap-anywhere">{children}</span>
         <ArrowRight aria-hidden />
       </Link>
     </Button>

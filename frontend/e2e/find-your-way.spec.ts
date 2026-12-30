@@ -81,7 +81,7 @@ test("an older check of the same vendor is not forgotten", async ({ page }) => {
   });
   await expect(earlier).toBeVisible();
   const finished = page.url();
-  await page.setViewportSize({ width: 375, height: 812 });
+  await page.setViewportSize({ width: 320, height: 812 });
   // The longest time, because the real one depends on when the test runs.
   const cutOff = await earlier.locator("span").evaluate((text) => {
     const time = text.querySelector("time");
